@@ -2,6 +2,12 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 02/12/2026 — README reorganizado e devlog por commit
+
+- **Mudança.** O README da raiz foi refeito: logo, shields, stack, arquitetura, estrutura de pastas, scripts, versionamento SemVer e um bloco de devlog com um dropdown por commit (autor, versão, link e arquivos). O conteúdo antigo foi preservado em `docs/historico/README-anterior.md`, com os links ajustados. O `CHANGELOG.md` ganhou o bloco de versões automático acima do histórico anterior.
+- **Como funciona.** O workflow `.github/workflows/devlog.yml` roda `scripts/devlog.mjs` a cada push na `main`, grava `docs/devlog.json`, atualiza `package.json`, README e CHANGELOG e cria a tag `vX.Y.Z`. Até o primeiro push, o bloco mostra um aviso e a versão é `0.0.0`.
+- **Verificação local.** `node --test scripts/devlog.test.mjs` passou (5 testes), `devlog.mjs --render` reproduziu os blocos sem alterar o texto e todos os links relativos do README novo e do histórico existem. O workflow não foi executado no GitHub: esta cópia local não é um repositório git, então a geração real por commit ainda precisa ser conferida no primeiro push.
+
 ## 28/11/2026 — Estratégia de copy para anúncios em vídeo
 
 - **Mudança.** O [[Estúdio de Vídeo]] usa briefing, campanha vinculada e evidência registrada para preparar o argumento comercial conforme o tipo de oferta e o momento do público. O fluxo sob demanda gera duas aberturas com o mesmo corpo. A revisão salva segue no briefing do Claude com as condições, a prova e o CTA.

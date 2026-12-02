@@ -1,0 +1,45 @@
+name: Devlog e versão
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: devlog-main
+  cancel-in-progress: false
+jobs:
+  devlog:
+    # Pushes feitos com o GITHUB_TOKEN não disparam workflows; a checagem evita laço se um PAT for usado.
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test scripts/devlog.test.mjs
+      - name: Registrar commits e calcular versão
+        run: node scripts/devlog.mjs --print-new-tags > "$RUNNER_TEMP/tags.txt"
+      - name: Publicar devlog, versão e tags
+        run: |
+          if git diff --quiet; then
+            echo "Nada novo para registrar."
+            exit 0
+          fi
+          version=$(node -p "require('./package.json').version")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md CHANGELOG.md package.json package-lock.json docs/devlog.json
+          git commit -m "chore(release): v${version} [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          while read -r tag sha; do
+            [ -z "$tag" ] && continue
+            if ! git rev-parse -q --verify "refs/tags/v$tag" >/dev/null; then
+              git tag -a "v$tag" "$sha" -m "v$tag"
+              git push origin "v$tag"
+            fi
+          done < "$RUNNER_TEMP/tags.txt"

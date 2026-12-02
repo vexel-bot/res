@@ -1,5 +1,15 @@
 # Changelog
 
+Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workflows/devlog.yml), seguindo [SemVer](https://semver.org/lang/pt-BR/) e Conventional Commits. Não edite o bloco abaixo à mão.
+
+<!-- versions:start -->
+_Sem versões registradas ainda._
+<!-- versions:end -->
+
+---
+
+# Histórico anterior ao versionamento automático
+
 ## Atualização do repositório — 2026-10-25
 
 - Publicação da integração experimental do Gemini no Motion, por solicitação
