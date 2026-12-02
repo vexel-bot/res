@@ -46,6 +46,12 @@ test('authentication protects private routes and completes signup, verification,
   assert.deepEqual(bypassPayload.accounts.map((account: { type: string }) => account.type).sort(), ['company', 'personal']);
   assert.equal(bypassPayload.user.role, 'master');
   assert.equal((await json('/session')).status, 200);
+  for (const untrustedHeaders of [{ Origin: 'https://attacker.example' }, { Origin: 'null' },
+    { 'X-Forwarded-For': '127.0.0.1' }, { Forwarded: 'for=127.0.0.1' }, { 'Sec-Fetch-Site': 'cross-site' }]) {
+    for (const route of ['/auth/session', '/session']) {
+      assert.equal((await fetch(base + route, { headers: untrustedHeaders })).status, 401);
+    }
+  }
   const personalWorkspaceId = bypassPayload.accounts.find((account: { type: string }) => account.type === 'personal').workspaceId;
   const switchedBypass = await json('/auth/session/workspace', 'POST', { workspaceId: personalWorkspaceId });
   assert.equal(switchedBypass.status, 200);

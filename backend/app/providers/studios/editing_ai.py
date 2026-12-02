@@ -22,6 +22,9 @@ class EditingAdapterSpec:
 
 
 ADAPTERS = {
+    "local_image": EditingAdapterSpec(
+        "local.sd-turbo", "SD-Turbo local", ("generate_image",), "local_preview_text_to_image",
+    ),
     "runway": EditingAdapterSpec(
         "runway.editing-video",
         "Runway",

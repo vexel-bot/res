@@ -362,6 +362,7 @@ export interface ApprovalHistoryEntry {
 export interface ContentApprovalItem {
   id: string;
   workspaceId: string;
+  clientId?: string;
   contentId: string;
   title: string;
   copy: string;
@@ -612,6 +613,7 @@ export interface LibraryAsset {
   contentId?: string;
   url?: string;
   description?: string;
+  libraryFolderId?: string;
   mimeType?: string;
   size?: number;
   createdAt: string;

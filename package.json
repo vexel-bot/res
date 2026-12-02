@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx server.ts",
     "dev:local": "node scripts/dev-local.mjs",
+    "local:owner": "node scripts/dev-local.mjs --owner",
     "dev:status": "node scripts/dev-local.mjs status",
     "dev:stop": "node scripts/dev-local.mjs stop",
     "dev:reset": "node scripts/dev-reset.mjs",

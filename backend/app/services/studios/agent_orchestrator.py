@@ -1,7 +1,7 @@
 """Backend coordination over existing document, event, connection and job stores.
 
-This stage admits only deterministic tools or an explicitly configured local
-Ollama model. The existing Gemini KLIC and paid admission policy are untouched.
+The editorial workflow defaults to local tools. Optional Claude refinement
+uses a scoped connection and the shared external spending ledger.
 """
 
 import math
@@ -26,7 +26,7 @@ from ...domain.studios.local_composition import LocalLayerStyle, validate_compos
 from ...models import BrandProfile, CreativeDocument, StudioDomainEvent, StudioGenerationJob
 from ...providers.studios.local_composition import raster
 from ...providers.studios.universal_llm import validate_endpoint
-from . import local_agents, timeline_editor
+from . import local_agents, motion_editorial, timeline_editor
 from .compatibility import composition_to_canvas, record_to_contract
 from .contextual_editing import lock_editing_budget
 from .craft import scoped_asset
@@ -340,6 +340,7 @@ def commit_commands(db, document, request: LocalCommandsRequest, user, key, *, s
 def task_out(job, db=None):
     result = {
         "id": job.id,
+        "requestKey": job.idempotency_key,
         "documentId": job.document_id,
         "workspaceId": job.workspace_id,
         "status": job.status,
@@ -347,7 +348,7 @@ def task_out(job, db=None):
         "documentRevision": job.request_payload["documentRevision"],
         "provider": job.provider,
         "model": job.request_payload.get("model"),
-        "externalCostUsd": 0,
+        "externalCostUsd": (job.result_payload or {}).get("measuredCostUsd", 0),
         "result": job.result_payload,
         "errorCode": job.error_code,
         "requestedBy": job.requested_by,
@@ -411,8 +412,17 @@ def create_task(db, document, request, user, key):
         payload.pop("durationSeconds", None)
     if not payload.get("probe"):
         payload.pop("probe", None)
+    if not payload.get("creativePlanAuthorized"):
+        payload.pop("creativePlanAuthorized", None)
     if not payload.get("selectedLayerIds"):
         payload.pop("selectedLayerIds", None)  # Preserve replay hashes of pre-selection tasks.
+    if payload.get("editorial") is None:
+        payload.pop("editorial", None)  # Preserve hashes of earlier planner modes.
+    else:
+        for field in ("connectionId", "cutEffort", "creativeCut", "creativeReplayTaskId", "sceneDirection", "timelineProofAssetId",
+                      "openEdit", "purpose", "references"):
+            if payload["editorial"].get(field) is None:
+                payload["editorial"].pop(field, None)
     fingerprint = timeline_editor.digest(payload)
     existing = db.scalar(
         select(StudioGenerationJob).where(
@@ -437,21 +447,36 @@ def create_task(db, document, request, user, key):
     roles = configuration(db, contract.workspace_id)
     binding = roles[role]
     experimental = request.planner == "gemini_experimental"
+    editorial = request.editorial is not None
+    if editorial and request.editorial.connection_id:
+        raise ValueError("craft_native_ai_required")
+    if editorial and role != "audiovisual":
+        raise ValueError("editorial_experiment_video_required")
     history_output = (
         None
-        if experimental
+        if experimental or editorial
         else local_agents.history_undo(contract, request.instruction, document.versions, request.selected_layer_ids)
     )
     model, provider = None, None
     experiment_row, proof = None, None
     if experimental:
-        from ...domain.studios.motion_gemini import MotionAgentOutput
+        from ...domain.studios.motion_gemini import MotionCreativePlanV1
         from . import motion_gemini
+        from .motion_plan_compiler import COMPILER_VERSION, compile_motion_plan, require_empty_motion
 
         if role != "audiovisual":
             raise ValueError("motion_gemini_motion_only")
         experiment_row, provider, model, proof = motion_gemini.admitted_planner(db, document, user)
-    elif history_output is None and binding["mode"] == "local_model" and request.planner != "deterministic":
+        if not request.creative_plan_authorized:
+            raise ValueError("motion_gemini_call_authorization_required")
+        initial_trial = not motion_gemini.has_valid_creative_plan(db, experiment_row)
+        if not request.probe:
+            require_empty_motion(contract)
+            if request.selected_layer_ids:
+                raise ValueError("motion_gemini_new_project_required")
+            if initial_trial and (request.duration_seconds or 5) > 8:
+                raise ValueError("motion_gemini_initial_trial_short_scene_required")
+    elif history_output is None and binding["mode"] == "local_model" and request.planner == "current":
         _connection, provider, model, _fingerprint = local_planner(db, contract.workspace_id, binding)
         require_installed_model(provider, model)
     lock_editing_budget(db, contract.workspace_id)
@@ -478,6 +503,11 @@ def create_task(db, document, request, user, key):
     ).all()
     if in_flight:
         raise ValueError("agent_workspace_busy_or_interrupted_task")
+    material_snapshot = motion_editorial.snapshot_materials(db, document, contract) if editorial else None
+    if editorial:
+        db.refresh(document)
+        if document.revision != request.expected_revision:
+            raise ValueError("studio_document_conflict")
     job = StudioGenerationJob(
         id=str(uuid4()),
         workspace_id=contract.workspace_id,
@@ -502,11 +532,23 @@ def create_task(db, document, request, user, key):
             "roleRevision": roles["revision"],
             "mode": "gemini_experimental"
             if experimental
+            else "editorial_experimental"
+            if editorial
             else "local_tools"
             if history_output is not None or request.planner == "deterministic"
             else binding["mode"],
             "model": model,
             "selectedLayerIds": request.selected_layer_ids,
+            **(
+                {
+                    "planningContract": "clicko.motion-creative-plan.v1",
+                    "creativePlanAuthorized": request.creative_plan_authorized,
+                }
+                if experimental
+                else {}
+            ),
+            **({"editorialVariant": request.editorial.variant,
+                "materialDigest": motion_editorial.fingerprint(material_snapshot)} if editorial else {}),
         },
     )
     if experimental:
@@ -534,6 +576,7 @@ def create_task(db, document, request, user, key):
         db.rollback()
         raise ValueError("agent_task_already_admitted") from error
     started, response = time.monotonic(), None
+    staged_previews = []
     try:
         if provider:
             context = {
@@ -541,7 +584,7 @@ def create_task(db, document, request, user, key):
                 "agentRole": role,
                 "selectedLayerIds": request.selected_layer_ids,
                 "project": contract.model_dump(mode="json", by_alias=True),
-                "outputSchema": (MotionAgentOutput if experimental else AgentOutput).model_json_schema(by_alias=True),
+                "outputSchema": AgentOutput.model_json_schema(by_alias=True),
                 "layerStyleSchema": LocalLayerStyle.model_json_schema(by_alias=True),
                 "maxOutputTokens": proof.max_output_tokens if experimental else 3000,
                 "maxPromptChars": 24000,
@@ -552,7 +595,7 @@ def create_task(db, document, request, user, key):
             }
             if experimental:
                 brand = db.scalar(select(BrandProfile).where(BrandProfile.workspace_id == contract.workspace_id))
-                context["brandIdentity"] = (
+                brand_identity = (
                     {
                         "name": brand.name,
                         "primaryColor": brand.primary_color,
@@ -562,34 +605,33 @@ def create_task(db, document, request, user, key):
                     if brand
                     else {}
                 )
-                context.update(
-                    requestedDurationSeconds=request.duration_seconds,
-                    renderer={
-                        "name": "Clicko local 2D / FFmpeg",
-                        "maxLayers": 24,
-                        "operations": [
-                            "composition.replace",
-                            "layer.upsert",
-                            "layer.remove",
-                            "project.duration",
-                            "project.background",
-                            "asset.attach",
-                        ],
-                        "kinds": ["text", "shape", "image"],
-                        "transitions": ["opacity fades via keyframes"],
-                        "easing": ["linear", "ease-out", "ease-in-out"],
-                        "true3D": False,
-                        "fonts": ["system", "Liberation Sans"],
-                        "audio": "recommendations only; do not synthesize or invent assets",
+                schema = MotionCreativePlanV1.model_json_schema(by_alias=True)
+                if initial_trial:
+                    schema["properties"]["scenes"]["maxItems"] = 1
+                context = {
+                    "instruction": request.instruction,
+                    "requestedDurationSeconds": request.duration_seconds or 5,
+                    "outputSchema": schema,
+                    "brandIdentity": brand_identity,
+                    "canvas": {
+                        "width": contract.composition.pages[0].width,
+                        "height": contract.composition.pages[0].height,
                     },
-                    creativeBrief=(
-                        "Plan concept, narrative, scenes/durations, text, graphic layers, palette, typography, "
-                        "movement, keyframes, available transitions, rhythm and audio recommendations. "
-                        "Put review notes in direction; put scene metadata in "
-                        "composition.narrative.localProduction.scenes. "
-                        "Use only supplied schemas and authorized project asset IDs."
-                    ),
-                )
+                    "motionExperimental": True,
+                    "creativeDirectionOnly": True,
+                    "maxOutputTokens": min(2400, proof.max_output_tokens),
+                    "maxPromptChars": 12000,
+                    "maxScenes": 1 if initial_trial else 6,
+                    "planningInstruction": "Return only concept, durationSeconds, identity and scenes matching "
+                    "outputSchema. Write short, legible Brazilian Portuguese text. Scene durations must sum to "
+                    "the requested duration. The Clicko backend compiles geometry, layers and keyframes. "
+                    "Do not return commands, code, asset IDs, paths, URLs, media or execution claims. "
+                    "Use system typography. Movements: fade/rise/slide. Transitions: cut/fade. "
+                    "Use visualMode continuous_silent only for explicitly silent continuous motion requests; "
+                    "Use editorial_depth_silent for an explicitly silent editorial stage with layered panels; "
+                    "otherwise omit visualMode or use standard. The continuous compiler reuses a graphic motif "
+                    "between scenes. Put the exact requested final on-screen phrase in the last headline.",
+                }
             if experimental and request.probe:
                 context = {
                     "instruction": "Connectivity check. Return commands:[] and rationale:ok. Do not propose edits.",
@@ -604,30 +646,53 @@ def create_task(db, document, request, user, key):
 
                 if decrypt(experiment_row) in response["text"]:
                     raise ValueError("motion_gemini_response_credential_rejected")
-            output = (MotionAgentOutput if experimental and not request.probe else AgentOutput).model_validate_json(
-                response["text"]
-            )
+            if experimental and not request.probe:
+                direction = MotionCreativePlanV1.model_validate_json(response["text"])
+                if local_agents.requests_silent_continuity(request.instruction):
+                    direction = direction.model_copy(update={"visual_mode": (
+                        "editorial_depth_silent" if local_agents.editorial_depth_requested(request.instruction)
+                        else "continuous_silent"
+                    )})
+                if initial_trial and (len(direction.scenes) != 1 or direction.duration_seconds > 8):
+                    raise ValueError("motion_gemini_initial_trial_short_scene_required")
+                output = compile_motion_plan(contract, direction, requested_seconds=request.duration_seconds or 5)
+            else:
+                output = AgentOutput.model_validate_json(response["text"])
             if request.probe and output.commands:
                 raise ValueError("motion_gemini_probe_must_not_edit")
             trace = {
                 "inference": "gemini_experimental" if experimental else "local_model",
                 "usage": response["usage"],
                 "delegations": [role],
+                **(
+                    {
+                        "planning": "creative_direction_compiled",
+                        "compiler": COMPILER_VERSION,
+                        "direction": direction.model_dump(mode="json", by_alias=True),
+                    }
+                    if experimental and not request.probe
+                    else {}
+                ),
             }
         else:
             image_agent = local_agents.ImageAgent()
             agent = image_agent if role == "image" else local_agents.AudiovisualAgent(image_agent)
-            output = (
-                history_output
-                if history_output is not None
-                else agent.plan(contract, request.instruction, request.selected_layer_ids)
-            )
+            def baseline():
+                return agent.plan(contract, request.instruction, request.selected_layer_ids)
+
+            editorial_result = None
+            if editorial:
+                output, editorial_result = motion_editorial.plan(db, document, contract, request, material_snapshot, baseline)
+            else:
+                output = history_output if history_output is not None else baseline()
             trace = {
                 "inference": "none",
                 "planning": "deterministic_rules",
                 "delegations": [role] + (["image"] if role != "image" and image_agent.requests else []),
                 "delegateRequests": image_agent.requests,
             }
+            if editorial_result is not None:
+                trace.update(planning="editorial_" + request.editorial.variant, editorial=editorial_result)
         if len(output.model_dump_json()) > 160000:
             raise ValueError("agent_plan_too_large")
         db.refresh(job)
@@ -658,6 +723,50 @@ def create_task(db, document, request, user, key):
         if output.commands:
             validate_selection_scope(output.commands, request.selected_layer_ids)
             proposal = proposed_document(db, contract, output.commands)
+            if editorial and request.editorial.variant == "orchestrated":
+                from .motion_editorial_review import persist_preview, render_and_review
+
+                def cancelled():
+                    db.refresh(job, attribute_names=["status"])
+                    return job.status != "running"
+
+                try:
+                    with render_and_review(db, document, proposal, editorial_result, cancelled) as (result, path):
+                        repaired = (
+                            motion_editorial.repair(proposal.composition, result["findings"])
+                            if result["status"] == "blocked" else None
+                        )
+                        if repaired is None and not cancelled():
+                            persist_preview(db, document, job, result, path, staged_previews)
+                    if repaired is not None:
+                        editorial_result["repairCount"] = 1
+                        editorial_result["initialFindings"] = result["findings"]
+                        output.commands[0].params["composition"] = repaired.model_dump(mode="json", by_alias=True)
+                        proposal = proposed_document(db, contract, output.commands)
+                        with render_and_review(db, document, proposal, editorial_result, cancelled) as (result, path):
+                            if not cancelled():
+                                persist_preview(db, document, job, result, path, staged_previews)
+                except InterruptedError:
+                    result = {"status": "cancelled", "findings": [{"code": "editorial_preview_cancelled"}]}
+                except (OSError, TimeoutError, ValueError) as error:
+                    if staged_previews:
+                        raise
+                    code = str(error).split(":", 1)[0]
+                    result = {"status": "inconclusive", "findings": [{
+                        "code": code if re.fullmatch(r"[a-z0-9_]{1,100}", code) else "editorial_preview_failed"
+                    }]}
+                if request.editorial.timeline_proof_asset_id and result["status"] == "passed_technical":
+                    proof = editorial_result.get("timelineProofReview", {})
+                    checks = (("visibleOperation", "timeline_operation_unconfirmed"),
+                              ("legibleAtPhoneSize", "timeline_phone_legibility_unconfirmed"))
+                    findings = [{"code":code} for field,code in checks if proof.get(field) is not True]
+                    if findings:
+                        result = {**result, "status":"blocked", "findings":[*result["findings"], *findings]}
+                editorial_result["preview"] = result
+                editorial_result["receipts"].append({"stage": "independent_technical_review", "status": result["status"]})
+                if result["status"] != "passed_technical":
+                    output.commands = []
+                    output.rationale = "A prévia precisa de revisão antes de aplicar a proposta."
             if experimental and request.duration_seconds:
                 t = proposal.composition.media_timeline
                 if (
@@ -667,11 +776,15 @@ def create_task(db, document, request, user, key):
                     > 0.05
                 ):
                     raise ValueError("motion_gemini_duration_mismatch")
-        job.status, job.progress = "succeeded", 100
+        db.refresh(job, attribute_names=["status"])
+        job.status, job.progress = ("cancelled" if job.status in {"cancelled", "cancel_requested"} else "succeeded"), 100
+        if job.status == "cancelled":
+            output.commands = []
         job.result_payload = {
             **output.model_dump(mode="json", by_alias=True),
             **trace,
-            "state": "planned" if output.commands else "unsupported",
+            "state": "cancelled" if job.status == "cancelled" else "planned" if output.commands else
+            "blocked" if editorial and editorial_result["preview"]["status"] in {"blocked", "inconclusive"} else "unsupported",
             "planningTimeMs": round((time.monotonic() - started) * 1000),
             **({"connectionProbe": True} if request.probe else {}),
             **({"billingAdmission": "verified_free_tier", "llmReservationUsd": 0} if experimental else {}),
@@ -689,6 +802,9 @@ def create_task(db, document, request, user, key):
             )
     except Exception as error:
         db.rollback()
+        for storage, key_path in staged_previews:
+            storage.delete(key_path)
+        staged_previews.clear()
         db.refresh(job)
         code = str(error)
         cancelled = job.status in {"cancel_requested", "cancelled"}
@@ -705,7 +821,7 @@ def create_task(db, document, request, user, key):
         job.error_message = "Não foi possível concluir o plano; nenhuma edição foi aplicada."
         job.result_payload = {
             "state": "cancelled" if cancelled else "failed",
-            "inference": "gemini_experimental" if experimental else binding["mode"],
+            "inference": "gemini_experimental" if experimental else "none" if editorial else binding["mode"],
             "usage": response.get("usage") if response else None,
             "planningTimeMs": round((time.monotonic() - started) * 1000),
         }
@@ -722,10 +838,16 @@ def create_task(db, document, request, user, key):
             "role": role,
             "errorCode": job.error_code,
             "commandCount": len((job.result_payload or {}).get("commands", [])),
-            "externalCostUsd": 0,
+            "externalCostUsd": (job.result_payload or {}).get("measuredCostUsd", 0),
         },
     )
-    db.commit()
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        for storage, key_path in staged_previews:
+            storage.delete(key_path)
+        raise
     return task_out(job, db)
 
 
@@ -742,11 +864,36 @@ def apply_task(db, document, task, request, user):
     output = AgentOutput.model_validate({key: task.result_payload[key] for key in ("commands", "rationale")})
     if not output.commands:
         raise ValueError("agent_operation_unsupported")
+    commands = LocalCommandsRequest(expected_revision=request.expected_revision, commands=output.commands)
+    apply_key = "agent-apply:" + task.id
+    if task.request_payload.get("editorialVariant"):
+        lock_editing_budget(db, document.workspace_id)
+        fingerprint = timeline_editor.digest(commands.model_dump(mode="json", by_alias=True))
+        replay = command_receipt(db, document, apply_key, fingerprint)
+        if replay:
+            db.rollback()
+            return replay
+        db.refresh(document)
+        if document.revision != request.expected_revision:
+            raise ValueError("studio_document_conflict")
+        motion_editorial.verify_bound_materials(
+            db, document, record_to_contract(document), task.request_payload["materialDigest"]
+        )
+        if task.request_payload.get("openEditSnapshot"):
+            from . import production_editing
+
+            production_editing.verify_bound_context(db, document, record_to_contract(document), task.request_payload["openEditSnapshot"])
+            editorial = task.result_payload.get("editorial", {})
+            review = editorial.get("openEditing", {}).get("humanReview", {})
+            if (review.get("verdict") != "approved"
+                    or review.get("renderChecksum") != editorial.get("preview", {}).get("renderChecksum")
+                    or review.get("proposalDigest") != timeline_editor.digest(task.result_payload["commands"])):
+                raise ValueError("open_edit_human_review_required")
     return commit_commands(
         db,
         document,
-        LocalCommandsRequest(expected_revision=request.expected_revision, commands=output.commands),
+        commands,
         user,
-        "agent-apply:" + task.id,
+        apply_key,
         selected_layer_ids=task.request_payload.get("selectedLayerIds", []),
     )

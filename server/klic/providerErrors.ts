@@ -44,7 +44,13 @@ export function providerFailure(error: unknown) {
   let httpStatus = 503;
   let retryable = true;
   let text = 'O serviço de IA não respondeu. Tente novamente em instantes.';
-  if (message.startsWith('FINANCE_')) {
+  if (message === 'KLIC_LOCAL_UNAVAILABLE') {
+    code = message;
+    text = 'O modelo local da KLIC ainda não está disponível. Aguarde ou reinicie a prévia. Nenhuma consulta foi enviada ao Gemini.';
+  } else if (message === 'KLIC_LOCAL_TEXT_ONLY') {
+    code = message; httpStatus = 422; retryable = false;
+    text = 'Nesta prévia, a KLIC responde por texto. Envie sua mensagem sem áudio ou arquivos que precisem de análise visual.';
+  } else if (message.startsWith('FINANCE_')) {
     code = 'KLIC_FINANCIAL_ADMISSION_REQUIRED'; retryable = false;
     httpStatus = message.includes('CONFLICT') ? 409 : 503;
     text = 'A operação não foi admitida pelo controle financeiro da Clicko. O responsável precisa revisar disponibilidade, tarifas e limites de orçamento.';

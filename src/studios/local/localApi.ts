@@ -2,7 +2,7 @@ import { apiFetch, apiFetchBlob } from '../../api';
 import type { CraftDocument } from '../craft/craftApi';
 import type { Timeline } from '../video/canonicalTimeline';
 export type LocalKey = {
-    property: 'x' | 'y' | 'scale' | 'rotation' | 'opacity';
+    property: 'x' | 'y' | 'scale' | 'rotation' | 'opacity' | 'revealProgress';
     frame: number;
     value: number;
     easing?: 'linear' | 'ease-out' | 'ease-in-out';
@@ -20,6 +20,8 @@ export type LocalStyle = {
     gradientEnd?: string | null;
     shape?: 'rectangle' | 'ellipse';
     radius?: number;
+    perspectiveTilt?: number;
+    revealDirection?: 'left' | 'right' | 'top' | 'bottom';
     align?: 'left' | 'center' | 'right';
     shadow?: boolean;
     assetId?: string;
@@ -66,12 +68,14 @@ export type LocalOperation = {
 };
 export type AgentTask = {
     id: string;
+    requestKey?: string;
     documentId: string;
     documentRevision: number;
     status: string;
     role: string;
     provider: string;
     model?: string;
+    externalCostUsd?: number | null;
     errorCode?: string;
     requestedBy?: string;
     instruction?: string;
@@ -84,6 +88,32 @@ export type AgentTask = {
         state: string;
         inference: string;
         planning?: string;
+        planningTimeMs?: number;
+        submissionOutcome?: string;
+        editorial?: {
+            variant: 'baseline' | 'knowledge' | 'orchestrated';
+            format: string;
+            knowledgeVersion?: string;
+            cardIds?: string[];
+            gaps?: unknown[];
+            receipts?: unknown[];
+            preview?: { downloadUrl?: string; status?: string; renderChecksum?: string };
+            humanVerdict?: string;
+            openEditing?: {
+                version: string;
+                purpose: 'advertisement'|'reference_study';
+                creativeStatus: string;
+                copyRevision?: number;
+                modelReview?: { findings?: {timeMs:number;dimension:string;severity:string;evidence:string}[]; limitations?:string };
+            };
+            claude?: {
+                cutEffort?: 'medium' | 'high' | 'xhigh';
+                cutFrames?: number[];
+                creativeCut?: boolean;
+                replayedTaskId?: string;
+                originalMeasuredCostUsd?: number;
+            };
+        };
     };
 };
 export type RoleBinding = {
@@ -101,7 +131,7 @@ const post = (body: unknown, key?: string): RequestInit => ({ method: 'POST', bo
     headers: key ? { 'Idempotency-Key': key } : undefined });
 export const localApi = {
     create: (body: unknown, key: string) => apiFetch<LocalDocument>(`${localBase}/agents/projects`, post(body, key)),
-    document: (id: string) => apiFetch<LocalDocument>(`${localBase}/documents/${encodeURIComponent(id)}`),
+    document: (id: string, signal?: AbortSignal) => apiFetch<LocalDocument>(`${localBase}/documents/${encodeURIComponent(id)}`, { signal }),
     list: (workspace: string, signal?: AbortSignal) => apiFetch<LocalDocument[]>(`${localBase}/documents?workspace_id=${encodeURIComponent(workspace)}`, { signal }),
     roles: (workspace: string, signal?: AbortSignal) => apiFetch<AgentRoles>(`${localBase}/agents/roles?workspace_id=${encodeURIComponent(workspace)}`, { signal }),
     configure: (workspace: string, roles: AgentRoles) => apiFetch<AgentRoles>(`${localBase}/agents/roles?workspace_id=${encodeURIComponent(workspace)}`, {

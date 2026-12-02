@@ -1,5 +1,7 @@
 import type { LocalKey, LocalLayer, AgentTask } from './localApi';
 
+export const MAX_LOCAL_LAYERS = 32;
+
 /** Map a contain-fit preview back to document coordinates, excluding letterboxing. */
 export function canvasDocumentPoint(x: number, y: number, boxWidth: number, boxHeight: number, width: number, height: number) {
     if (Math.min(boxWidth, boxHeight, width, height) <= 0) return undefined;
@@ -27,6 +29,13 @@ export function localRecoveryMatchesProject(requestedId: string | null, recovere
 }
 export function localError(message: string) {
     const messages: Record<string,string> = {
+        open_edit_approved_product_and_copy_required: 'Complete e aprove o dossiê em Produto, estratégia e copy do anúncio antes de gerar.',
+        open_edit_visual_reference_required: 'Selecione o arquivo de referência visual para o planejamento.',
+        open_edit_reference_range_exceeds_source: 'O trecho escolhido ultrapassa o vídeo de referência. Ajuste início e duração.',
+        open_edit_copy_revision_conflict: 'O produto ou a copy mudou. Prepare uma nova proposta com a versão atual.',
+        open_edit_human_review_required: 'Assista à prévia e registre a avaliação editorial antes de aplicar.',
+        open_edit_preview_duration_exceeds_30_seconds: 'Este fluxo de teste aceita vídeos de até 30 segundos.',
+        open_edit_preview_conflict: 'A avaliação não corresponde à prévia atual. Abra novamente a prévia antes de avaliar.',
         studio_document_conflict: 'O projeto mudou no servidor. Recarregue a versão salva para continuar.',
         agent_local_model_unavailable: 'O modelo local não está disponível. Confira se o Ollama e o modelo escolhido estão instalados.',
         agent_media_duration_use_timeline_editor: 'Ajuste a duração dos materiais e do áudio no editor canônico.',
@@ -69,7 +78,7 @@ export function newLayer(kind: LocalLayer['kind'], width: number, height: number
 
 export function duplicateLayer(layer: LocalLayer, layers: LocalLayer[]): LocalLayer {
     if (layer.locked) throw new Error('Desbloqueie o elemento antes de duplicar.');
-    if (layers.length >= 24) throw new Error('O projeto aceita até 24 camadas locais.');
+    if (layers.length >= MAX_LOCAL_LAYERS) throw new Error(`O projeto aceita até ${MAX_LOCAL_LAYERS} camadas locais.`);
     return { ...structuredClone(layer), id: crypto.randomUUID(), name: `${layer.name} · cópia`,
         x:layer.x+12, y:layer.y+12, zIndex:Math.max(...layers.map(row=>row.zIndex),0)+1 };
 }

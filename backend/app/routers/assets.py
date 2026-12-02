@@ -255,6 +255,10 @@ async def upload_asset(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> AssetOut:
+    return asset_out(await store_uploaded_asset(db, user, workspace_id, title, tags, file))
+
+
+async def store_uploaded_asset(db, user, workspace_id, title, tags, file, *, library_upload=False, folder_id=None):
     assert_access(db, user.id, workspace_id)
     extension = ALLOWED_UPLOAD_TYPES.get(file.content_type or "")
     if not extension:
@@ -297,17 +301,22 @@ async def upload_asset(
         media_type=stored.media_type,
         size_bytes=stored.size_bytes,
         checksum_sha256=stored.checksum_sha256,
-        object_metadata=stored.metadata,
+        object_metadata={**stored.metadata, **({"libraryUpload": True} if library_upload else {})},
     )
     try:
         db.add(item)
+        if folder_id:
+            from ..models import StudioLibraryPlacement
+
+            db.flush()
+            db.add(StudioLibraryPlacement(asset_id=item.id, folder_id=folder_id))
         db.commit()
         db.refresh(item)
     except Exception:
         db.rollback()
         storage.delete(storage_key)
         raise
-    return asset_out(item)
+    return item
 
 
 @router.get("/{asset_id}/content", response_model=None)

@@ -1,7 +1,7 @@
 import { providerJson } from '../http';
 import { normalizeSocialAnalytics } from '../analytics';
 import type { SocialProvider } from '../types';
-import { capabilities, configured, postForm, requireToken } from './shared';
+import { capabilities, configured, paginatedItems, postForm, requireToken } from './shared';
 
 const credentials = () => configured(process.env.GOOGLE_CLIENT_ID, process.env.GOOGLE_CLIENT_SECRET, process.env.GOOGLE_REDIRECT_URI);
 const readonly = 'https://www.googleapis.com/auth/youtube.readonly';
@@ -37,10 +37,11 @@ export const youtubeProvider: SocialProvider = {
     ...(input.codeVerifier ? { code_verifier: input.codeVerifier } : {}),
   }, signal)),
   accounts: async ({ fetch, signal }, token) => {
-    const data = await providerJson<{ items?: Array<{ id?: string; snippet?: { title?: string; customUrl?: string; thumbnails?: { default?: { url?: string } } } }> }>(fetch, 'https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true', {
+    type Channel = { id?: string; snippet?: { title?: string; customUrl?: string; thumbnails?: { default?: { url?: string } } } };
+    const items = await paginatedItems<Channel, { items?: Channel[]; nextPageToken?: string }>(fetch, 'https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true&maxResults=50', {
       headers: { Authorization: `Bearer ${token.accessToken}` }, signal,
-    });
-    return (data.items || []).filter(item => item.id).map(item => ({
+    }, 'pageToken', page => ({ items: page.items || [], next: page.nextPageToken }));
+    return [...new Map(items.filter(item => item.id).map(item => [item.id, item])).values()].map(item => ({
       id: item.id!, username: item.snippet?.customUrl, displayName: item.snippet?.title || 'Canal do YouTube', avatarUrl: item.snippet?.thumbnails?.default?.url,
       accountType: 'channel',
     }));

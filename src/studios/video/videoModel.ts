@@ -9,7 +9,7 @@ import type {
   CraftInspection,
 } from "../craft/craftApi";
 
-export type VideoArea = "ai" | "editor" | "motion" | "ad";
+export type VideoArea = "ai" | "editor" | "motion" | "ad" | "projects";
 export type VideoKind =
   "social" | "institutional" | "promo" | "product" | "education";
 export type AdPath = "own" | "assembly" | "avatar" | "generated";
@@ -20,7 +20,7 @@ export interface VideoBrief {
   script: string;
   style: string;
   kind: VideoKind;
-  aspect: "9:16" | "16:9" | "1:1";
+  aspect: "9:16" | "16:9" | "1:1" | "4:5";
   duration: number;
   locale: string;
   offer: string;
@@ -82,6 +82,7 @@ export function dimensions(aspect: VideoBrief["aspect"]) {
     ? [1920, 1080]
     : aspect === "1:1"
       ? [1080, 1080]
+      : aspect === "4:5" ? [1080, 1350]
       : [1080, 1920];
 }
 /** Safe, visible creation defaults. Never invent an advertising audience or offer. */
@@ -131,7 +132,7 @@ export function documentBrief(doc: CraftDocument): VideoBrief {
     offer: doc.brief.hook,
     benefit: doc.brief.promise,
     cta: doc.brief.cta,
-    aspect: ratio > 1.2 ? "16:9" : ratio < 0.8 ? "9:16" : "1:1",
+    aspect: ratio > 1.2 ? "16:9" : Math.abs(ratio - 0.8) < 0.015 ? "4:5" : ratio < 0.8 ? "9:16" : "1:1",
     duration: Math.max(
       1,
       doc.composition.mediaTimeline
@@ -164,6 +165,7 @@ export function videoDocumentInput(
   brief: VideoBrief,
   assets: AssetRecord[],
   motion = false,
+  sourceDurations: Readonly<Record<string, number>> = {},
 ): StudioDocumentCreate {
   const [width, height] = dimensions(brief.aspect);
   const durationFrames = Math.round(brief.duration * 30);
@@ -209,15 +211,13 @@ export function videoDocumentInput(
             const clip = {
               id: `clip-${index + 1}`,
               assetId: asset.id,
-              timeline: { startFrame: 0, durationFrames },
+              timeline: { startFrame: 0, durationFrames: Math.min(durationFrames, sourceDurations[asset.id] === undefined
+                ? durationFrames : Math.max(1, Math.floor(sourceDurations[asset.id] * 30))) },
               enabled: true,
               locked: false,
               label: asset.title,
               playbackRate: 1,
-              transform: {
-                originalAudioEnabled:
-                  asset.mediaType?.startsWith("video/") || false,
-              },
+              transform: asset.mediaType?.startsWith("audio/") ? {} : { originalAudioEnabled: asset.mediaType?.startsWith("video/") || false },
             };
             return asset.mediaType?.startsWith("audio/")
               ? {

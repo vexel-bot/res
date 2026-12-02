@@ -23,6 +23,7 @@ import { financialContext } from './server/finance/admission';
 import { governGemini } from './server/finance/gemini';
 import { devConfiguration, devNetworkBoundary } from './server/devMode';
 import { createDevelopmentRouter, devBridgeStatus } from './server/developmentRouter';
+import { localKlicEnabled, localKlicStatus, streamLocalKlic } from './server/klic/localChat';
 
 dotenv.config();
 
@@ -88,6 +89,11 @@ async function startServer() {
 
   const klic = createKlicRuntime({ conversationProvider: {
     async *stream(system, prompt, files, signal, requestId) {
+      if (localKlicEnabled()) {
+        if (files.length) throw new Error('KLIC_LOCAL_TEXT_ONLY');
+        yield* streamLocalKlic(system, prompt, signal);
+        return;
+      }
       const provider = klicProviderConfig();
       const startedAt = Date.now();
       console.info('KLIC_GENERATION_EVENT', { requestId, stage: 'text', event: 'started', provider: provider.mode, model: provider.model });
@@ -111,6 +117,7 @@ async function startServer() {
       console.info('KLIC_GENERATION_EVENT', { requestId, stage: 'text', event: 'completed', provider: provider.mode, model: provider.model, durationMs: Date.now() - startedAt, outputCharacters });
     },
     async transcribe(mimeType, data, signal, requestId) {
+      if (localKlicEnabled()) throw new Error('KLIC_LOCAL_TEXT_ONLY');
       const ai = getKlicAiClient();
       const provider = klicProviderConfig();
       const transcriptionModel = klicTranscriptionModel();
@@ -121,11 +128,17 @@ async function startServer() {
       }), signal, { requestId, provider: provider.mode, model: transcriptionModel, stage: 'transcribe' });
       return response.text || '';
     },
-  }, generate: async (system, message, attachments = []) => {
+  }, generate: async (system, message, attachments = [], config) => {
+    const signal = config?.signal || AbortSignal.timeout(localKlicEnabled() ? 18_000 : 20_000);
+    if (localKlicEnabled()) {
+      if (attachments.length) throw new Error('KLIC_LOCAL_TEXT_ONLY');
+      let text = '';
+      for await (const delta of streamLocalKlic(system, message, signal, fetch, config?.maxOutputTokens)) text += delta;
+      return assertKlicText(text, false);
+    }
     const ai = getKlicAiClient();
     const provider = klicProviderConfig();
-    const signal = AbortSignal.timeout(20000);
-    const response = await withKlicRetry(() => ai.models.generateContent({ model: provider.model, contents: [{ role: 'user', parts: [{ text: message }, ...attachments.map(inlineData => ({ inlineData }))] }], config: { systemInstruction: system, abortSignal: signal } }), signal, { provider: provider.mode, model: provider.model, stage: 'generate' });
+    const response = await withKlicRetry(() => ai.models.generateContent({ model: provider.model, contents: [{ role: 'user', parts: [{ text: message }, ...attachments.map(inlineData => ({ inlineData }))] }], config: { systemInstruction: system, abortSignal: signal, ...(config?.maxOutputTokens ? { maxOutputTokens: config.maxOutputTokens } : {}) } }), signal, { provider: provider.mode, model: provider.model, stage: 'generate' });
     return assertKlicText(response.text, Boolean(response.promptFeedback?.blockReason));
   } });
   app.use(klic.observe);
@@ -153,7 +166,7 @@ async function startServer() {
     }
   });
 
-  app.get('/api/capabilities', (_req, res) => {
+  app.get('/api/capabilities', async (_req, res) => {
     const klicProvider = klicProviderConfig();
     const metaConfigured = Boolean((process.env.META_APP_ID || process.env.META_CLIENT_ID) && (process.env.META_APP_SECRET || process.env.META_CLIENT_SECRET));
     const socialProviders = {
@@ -168,6 +181,7 @@ async function startServer() {
     };
     res.json({
       geminiConfigured: klicProvider.configured,
+      ...(localKlicEnabled() ? { klicLocal: await localKlicStatus() } : {}),
       klicProvider: { mode: klicProvider.mode, model: klicProvider.model, configured: klicProvider.configured, configurationIssue: klicProvider.configurationIssue },
       webhooksConfigured: Boolean(process.env.WEBHOOK_SIGNING_SECRET),
       analyticsConfigured: Object.values(socialProviders).some(Boolean),

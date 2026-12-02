@@ -245,6 +245,7 @@ export function imageJobInput(
   sourceId: string | undefined,
   referenceIds: string[],
   brandContext = "",
+  profile: "standard" | "local" = "standard",
 ): ImageJobInput {
   const error = imageDraftError(draft);
   if (error) throw new Error(error);
@@ -289,7 +290,7 @@ export function imageJobInput(
     sourceAssetId: mode === "edit" ? sourceId : undefined,
     referenceAssetIds: references,
     aspectRatio: draft.aspect,
-    imageSize: "1K",
+    ...(profile === "standard" ? { imageSize: "1K" as const } : {}),
     preserve: draft.preserve
       .split("\n")
       .map((line) => line.trim())

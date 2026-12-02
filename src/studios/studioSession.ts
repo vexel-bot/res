@@ -2,10 +2,11 @@
 const memory = new Map<string, unknown>();
 const prefix = 'clicko:studios-navigation:v1:';
 const maxBytes = 1_000_000;
-export function matchesStudioDraft(value: unknown, template: object): boolean {
+export function matchesStudioDraft(value: unknown, template: object, optionalStrings: readonly string[] = []): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   return Object.entries(template).every(([key, sample]) => {
     const item = (value as Record<string, unknown>)[key];
+    if (optionalStrings.includes(key)) return item === undefined || typeof item === 'string';
     return typeof item === typeof sample && (typeof item !== 'number' || Number.isFinite(item));
   });
 }

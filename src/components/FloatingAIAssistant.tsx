@@ -113,7 +113,14 @@ export function FloatingAIAssistant({
   const [input, setInput] = React.useState('');
   const [activeMode, setActiveMode] = React.useState<KlicModeId>('create');
   React.useEffect(() => {
-    const production = () => { setOpen(true); setActiveMode('local-production'); };
+    const production = (event: Event) => {
+      const draft = (event as CustomEvent<{ draft?: unknown }>).detail?.draft;
+      setOpen(true);
+      if (typeof draft === 'string' && draft.trim()) {
+        setActiveMode('create');
+        setInput(current => current.trim() ? current : draft.slice(0, 4000));
+      } else setActiveMode('local-production');
+    };
     window.addEventListener('clicko:klic-production-open', production);
     return () => window.removeEventListener('clicko:klic-production-open', production);
   }, []);

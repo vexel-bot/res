@@ -203,13 +203,18 @@ export class PostgresSocialIntegrationRepository implements SocialIntegrationRep
       const key = connectionKey(owner, input.provider, input.providerAccountId);
       const existing = await client.query<JsonRow<StoredSocialConnection>>('SELECT data FROM clicko_social_connections WHERE owner_type=$1 AND owner_id=$2 AND provider=$3 AND provider_account_id=$4 FOR UPDATE', key);
       const prior = existing.rows[0]?.data;
-      const connection: StoredSocialConnection = { ...input, clientId: prior?.clientId || input.clientId, id: prior?.id || `social-${randomUUID()}`, createdAt: prior?.createdAt || timestamp, updatedAt: timestamp };
+      const connection: StoredSocialConnection = { ...input, clientId: prior?.clientId || input.clientId,
+        selectedResourceIds: prior?.selectedResourceIds || input.selectedResourceIds,
+        syncPreferences: prior?.syncPreferences || input.syncPreferences,
+        id: prior?.id || `social-${randomUUID()}`, createdAt: prior?.createdAt || timestamp, updatedAt: timestamp };
       const saved = await client.query<JsonRow<StoredSocialConnection>>(`INSERT INTO clicko_social_connections(id,owner_type,owner_id,client_id,provider,provider_account_id,data,created_at,updated_at)
         VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9)
         ON CONFLICT(owner_type,owner_id,provider,provider_account_id)
         DO UPDATE SET data=(EXCLUDED.data - 'id' - 'createdAt' - 'clientId')
           || jsonb_build_object('id',clicko_social_connections.id,'createdAt',clicko_social_connections.data->'createdAt')
-          || CASE WHEN clicko_social_connections.data ? 'clientId' THEN jsonb_build_object('clientId',clicko_social_connections.data->'clientId') ELSE '{}'::jsonb END,
+          || CASE WHEN clicko_social_connections.data ? 'clientId' THEN jsonb_build_object('clientId',clicko_social_connections.data->'clientId') ELSE '{}'::jsonb END
+          || CASE WHEN clicko_social_connections.data ? 'selectedResourceIds' THEN jsonb_build_object('selectedResourceIds',clicko_social_connections.data->'selectedResourceIds') ELSE '{}'::jsonb END
+          || CASE WHEN clicko_social_connections.data ? 'syncPreferences' THEN jsonb_build_object('syncPreferences',clicko_social_connections.data->'syncPreferences') ELSE '{}'::jsonb END,
           updated_at=EXCLUDED.updated_at RETURNING data`, [connection.id, owner.ownerType, owner.ownerId, connection.clientId || '', input.provider, input.providerAccountId, JSON.stringify(connection), connection.createdAt, connection.updatedAt]);
       return structuredClone(saved.rows[0].data);
     });

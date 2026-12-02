@@ -54,7 +54,7 @@ type GovernanceContextValue = {
   resendInvite: (userId: string) => Promise<boolean>;
   changePlan: (planId: SaaSPlan['id'], billingCycle?: NonNullable<WorkspaceSubscription['billingCycle']>) => Promise<boolean>;
   recordOfferEvent: (payload: OfferEventPayload) => Promise<void>;
-  createApproval: (payload: Pick<ContentApprovalItem, 'contentId' | 'title' | 'copy' | 'platform' | 'format' | 'scheduledAt' | 'campaignId' | 'strategyId'>) => Promise<ContentApprovalItem | null>;
+  createApproval: (payload: Pick<ContentApprovalItem, 'clientId' | 'contentId' | 'title' | 'copy' | 'platform' | 'format' | 'scheduledAt' | 'campaignId' | 'strategyId'>) => Promise<ContentApprovalItem | null>;
   approvalAction: (approvalId: string, action: 'approve' | 'request_changes' | 'reject' | 'publish' | 'schedule' | 'reschedule' | 'comment', comment?: string, scheduledAt?: string) => Promise<ContentApprovalItem | null>;
   refresh: () => Promise<void>;
 };

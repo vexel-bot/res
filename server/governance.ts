@@ -3,7 +3,9 @@ import { AVATAR_TYPES, MAX_AVATAR_BYTES, normalizeProfileAvatar, profileAvatarUr
 import path from 'node:path';
 import { createHash, createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import { AtomicJsonStore } from './atomicJsonStore';
-import { devConfiguration, isLocalDevRequest, issueDevSession, resolveDevSession, revokeDevSession } from './devMode';
+import { serviceDiagnostics } from './serviceDiagnostics';
+import { createCreditPurchaseRouter, creditEvent, validCreditPurchases, validStripeSignature, type CreditPurchase, type AddOnTransport } from './billing/addOns';
+import { devConfiguration, isDirectLoopbackRequest, isLocalDevRequest, issueDevSession, resolveDevSession, revokeDevSession } from './devMode';
 import { DEV_WORKSPACE_ID, DEV_USER_ID, DEV_CLIENT_ID } from '../src/development/contracts';
 import { CLIENT_OPERATION_REQUIRED, type ClientOperationRecord } from '../src/clients/clientOperations';
 import { effectivePermissions, hasPermission, isPrivilegedRole, rolePresets } from '../src/security/accessControl';
@@ -63,7 +65,10 @@ type AuthSessionRecord = {
   workspaceId: string;
   createdAt: string;
   expiresAt: string;
+  device?: string;
 };
+type AccountSecurityEvent = { id: string; credentialId: string; action: string; createdAt: string; device?: string };
+const accountSecurityEvents: AccountSecurityEvent[] = [];
 type AuthActionToken = {
   tokenHash: string;
   credentialId: string;
@@ -211,6 +216,7 @@ type BillingCheckoutSession = {
 type ProcessedBillingEvent = { eventId: string; provider: 'stripe'; type: string; workspaceId?: string; processedAt: string };
 const billingCheckoutSessions: BillingCheckoutSession[] = [];
 const processedBillingEvents: ProcessedBillingEvent[] = [];
+const creditPurchases: CreditPurchase[] = [];
 
 export function workspaceOwnsClient(workspaceId: string, clientId: string) {
   return registeredClients.some(client => client.workspaceId === workspaceId && client.id === clientId);
@@ -408,6 +414,8 @@ function ensureGovernanceModel() {
 }
 
 type GovernanceSnapshot = {
+  creditPurchases?: CreditPurchase[];
+  accountSecurityEvents?: AccountSecurityEvent[];
   studioVideoUsageReceipts?: StudioVideoUsageReceipt[];
   studioImageUsageReceipts?: StudioImageUsageReceipt[];
   profileAvatars?: StoredProfileAvatar[];
@@ -431,8 +439,10 @@ type LegacyGovernanceSnapshot = Omit<GovernanceSnapshot, 'version' | 'authCreden
 type GovernanceSnapshotV2 = Omit<GovernanceSnapshot, 'version' | 'licenses' | 'usagePools' | 'billingCheckoutSessions' | 'processedBillingEvents'> & { version: 2 };
 type GovernanceSnapshotV3 = Omit<GovernanceSnapshot, 'version' | 'billingCheckoutSessions' | 'processedBillingEvents'> & { version: 3 };
 type StoredGovernanceSnapshot = GovernanceSnapshot | GovernanceSnapshotV3 | GovernanceSnapshotV2 | LegacyGovernanceSnapshot;
-const snapshot = (): GovernanceSnapshot => structuredClone({ version: 4, workspaces, users, subscriptions, approvals, auditLogs, inviteTokens: [...inviteTokens], authCredentials, authSessions, authActionTokens, profileAvatars, registeredClients, licenses, usagePools, studioImageUsageReceipts, studioVideoUsageReceipts, billingCheckoutSessions, processedBillingEvents });
+const snapshot = (): GovernanceSnapshot => structuredClone({ version: 4, workspaces, users, subscriptions, approvals, auditLogs, inviteTokens: [...inviteTokens], authCredentials, authSessions, authActionTokens, profileAvatars, registeredClients, licenses, usagePools, studioImageUsageReceipts, studioVideoUsageReceipts, billingCheckoutSessions, processedBillingEvents, creditPurchases, accountSecurityEvents });
 function restore(value: StoredGovernanceSnapshot) {
+  accountSecurityEvents.splice(0, accountSecurityEvents.length, ...(value.accountSecurityEvents || []));
+  creditPurchases.splice(0, creditPurchases.length, ...(value.creditPurchases || []));
   studioVideoUsageReceipts.splice(0, studioVideoUsageReceipts.length, ...(value.studioVideoUsageReceipts || []));
   studioImageUsageReceipts.splice(0, studioImageUsageReceipts.length, ...(value.studioImageUsageReceipts || []));
   profileAvatars.splice(0, profileAvatars.length, ...(value.profileAvatars || []));
@@ -455,6 +465,8 @@ function restore(value: StoredGovernanceSnapshot) {
 function validSnapshot(value: unknown): value is StoredGovernanceSnapshot {
   if (!value || typeof value !== 'object') return false;
   const state = value as StoredGovernanceSnapshot;
+  if (state.accountSecurityEvents !== undefined && (!Array.isArray(state.accountSecurityEvents) || !state.accountSecurityEvents.every(item => item && typeof item.id === 'string' && typeof item.credentialId === 'string' && typeof item.action === 'string' && Number.isFinite(Date.parse(item.createdAt))))) return false;
+  if (state.creditPurchases !== undefined && !validCreditPurchases(state.creditPurchases)) return false;
   if (state.studioVideoUsageReceipts !== undefined && (!Array.isArray(state.studioVideoUsageReceipts) || !state.studioVideoUsageReceipts.every(item => item && /^[a-f0-9]{64}$/.test(item.id) && /^[a-f0-9]{64}$/.test(item.fingerprint) && typeof item.workspaceId === 'string' && typeof item.memberId === 'string' && typeof item.periodStartedAt === 'string' && Number.isFinite(item.seconds) && item.seconds > 0 && Number.isFinite(item.chargedMinutes) && item.chargedMinutes >= 0 && ['reserved', 'accepted', 'settled', 'released'].includes(item.status)))) return false;
   if (state.studioImageUsageReceipts !== undefined && (!Array.isArray(state.studioImageUsageReceipts) || !state.studioImageUsageReceipts.every(item => item && /^[a-f0-9]{64}$/.test(item.id) && /^[a-f0-9]{64}$/.test(item.fingerprint) && typeof item.workspaceId === 'string' && typeof item.memberId === 'string' && typeof item.periodStartedAt === 'string' && typeof item.createdAt === 'string' && ['reserved', 'accepted'].includes(item.status) && (item.jobId === undefined || typeof item.jobId === 'string')))) return false;
   if (state.profileAvatars !== undefined && (!Array.isArray(state.profileAvatars) || !state.profileAvatars.every(item => item && typeof item.userId === 'string' && typeof item.workspaceId === 'string' && typeof item.data === 'string' && typeof item.version === 'string'))) return false;
@@ -533,11 +545,16 @@ function prepareDevGovernance() {
 }
 
 function devAuthPayload(expiresAt: string) {
+  const mode = devConfiguration()?.mode;
   const account = accountFromMembership({ userId: DEV_USER_ID, workspaceId: DEV_WORKSPACE_ID });
   const user = users.find(item => item.id === DEV_USER_ID && item.workspaceId === DEV_WORKSPACE_ID && item.status === 'active');
-  if (!account || !user) throw new Error('DEV_IDENTITY_UNAVAILABLE');
-  return { account: { ...account, role: 'Administrador de desenvolvimento' }, accounts: [{ ...account, role: 'Administrador de desenvolvimento' }],
-    user, development: { enabled: true, workspaceId: DEV_WORKSPACE_ID, clientId: DEV_CLIENT_ID, expiresAt } };
+  if (!mode || !account || !user) throw new Error('DEV_IDENTITY_UNAVAILABLE');
+  const profile = mode === 'owner'
+    ? { ...account, name: account.name === 'Clicko DEV' ? 'Clicko' : account.name, role: 'Proprietário', planName: 'Acesso local' }
+    : { ...account, role: 'Administrador de desenvolvimento' };
+  return { account: profile, accounts: [profile],
+    user: mode === 'owner' && user.name === 'Clicko Developer' ? { ...user, name: 'Proprietário Clicko' } : user,
+    development: { enabled: true, mode, workspaceId: DEV_WORKSPACE_ID, clientId: DEV_CLIENT_ID, expiresAt } };
 }
 
 export function developmentAuth(): AuthContext | undefined {
@@ -628,8 +645,9 @@ const accountFromMembership = (membership: { userId: string; workspaceId: string
   };
 };
 function resolveDevelopmentBypass(req: Request) {
-  if (process.env.CLICKO_DEV_MODE === 'true') return null;
+  if (process.env.CLICKO_DEV_MODE === 'true' || process.env.CLICKO_LOCAL_OWNER_MODE === 'true') return null;
   if (process.env.NODE_ENV !== 'development' || process.env.CLICKO_DEV_AUTH_BYPASS !== 'true') return null;
+  if (!isDirectLoopbackRequest(req)) return null;
   const baseAccounts = (['personal', 'company'] as const).map(type => {
     const workspace = workspaces.find(item => !item.parentWorkspaceId && (item.planId === 'solo' ? 'personal' : 'company') === type);
     const user = workspace && users.find(item => item.workspaceId === workspace.id && item.role === 'master' && item.status === 'active');
@@ -668,13 +686,25 @@ function resolveBrowserSession(req: Request) {
   const user = users.find(item => item.id === account.userId && item.workspaceId === account.workspaceId)!;
   return { token, record, credential, account, user };
 }
-function createBrowserSession(credential: AuthCredential, workspaceId: string, remember: boolean) {
+function securityDevice(req?: Request) {
+  const ua = req?.get('user-agent') || '';
+  if (!ua) return undefined;
+  const platform = /Android/i.test(ua) ? 'Android' : /iPhone|iPad/i.test(ua) ? 'iOS' : /Windows/i.test(ua) ? 'Windows' : /Macintosh/i.test(ua) ? 'macOS' : /Linux/i.test(ua) ? 'Linux' : 'Sistema não identificado';
+  const browser = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Navegador';
+  return `${browser} · ${platform}`;
+}
+function recordAccountSecurity(credentialId: string, action: string, req?: Request) {
+  accountSecurityEvents.unshift({ id: id('security'), credentialId, action, createdAt: nowIso(), device: securityDevice(req) });
+}
+function createBrowserSession(credential: AuthCredential, workspaceId: string, remember: boolean, req?: Request) {
   const membership = credential.memberships.find(item => item.workspaceId === workspaceId) || credential.memberships[0];
   if (!membership) throw new Error('AUTH_MEMBERSHIP_REQUIRED');
   const token = randomBytes(32).toString('base64url');
   const maxAgeSeconds = remember ? 30 * 86_400 : 12 * 3_600;
   const record: AuthSessionRecord = { id: id('session'), tokenHash: sha256(token), credentialId: credential.id, workspaceId: membership.workspaceId, createdAt: nowIso(), expiresAt: new Date(Date.now() + maxAgeSeconds * 1000).toISOString() };
   authSessions.push(record);
+  record.device = securityDevice(req);
+  recordAccountSecurity(credential.id, 'session.created', req);
   return { token, record, maxAgeSeconds };
 }
 function authPayload(credential: AuthCredential, activeWorkspaceId: string) {
@@ -755,6 +785,14 @@ export function memberHasScope(user: WorkspaceMember, kind: 'client' | 'socialAc
   if (kind === 'socialAccount') return scope.allSocialAccounts || scope.socialAccountIds.includes(resourceId);
   if (kind === 'project') return scope.allProjects || scope.projectIds.includes(resourceId);
   return scope.resourceIds.includes(resourceId);
+}
+
+function approvalVisibleTo(user: WorkspaceMember, approval: ContentApprovalItem) {
+  if (approval.workspaceId !== user.workspaceId) return false;
+  // Legacy records without a client must not be attributed to an arbitrary client.
+  return isPrivilegedRole(user.role) || (approval.clientId
+    ? memberHasScope(user, 'client', approval.clientId)
+    : user.scope?.allClients === true);
 }
 
 export function assertGovernanceAccess(auth: AuthContext, input: { permission?: OrganizationPermission; module?: WorkspaceModule; capability?: PlanCapability; clientId?: string | null; socialAccountId?: string | null }, options: { requireSubscription?: boolean } = {}) {
@@ -904,6 +942,13 @@ export function reconcileStudioVideoJob(auth: AuthContext, job: Record<string, a
   if (!receipt) return;
   if (job.status === 'succeeded' && typeof job.result?.generatedVideoSeconds === 'number' && job.result?.assetId && job.result?.checksumSha256)
     settleStudioVideoUsage(auth, receipt.id, { seconds: job.result.generatedVideoSeconds });
+  else if (job.status === 'succeeded' && job.jobType === 'avatar_video'
+    && job.result?.schemaVersion === 'studio.avatar-video-job-result.v2'
+    && job.result?.generationJobId === job.id && job.result?.documentId === job.documentId
+    && typeof job.result?.avatar?.durationMs === 'number' && job.result.avatar.durationMs > 0
+    && job.result?.assetId && /^[a-f0-9]{64}$/i.test(job.result?.checksumSha256 || '')
+    && job.result.avatar.artifactChecksumSha256 === job.result.checksumSha256)
+    settleStudioVideoUsage(auth, receipt.id, { seconds: job.result.avatar.durationMs / 1000 });
   else if (['failed', 'cancelled'].includes(job.status) && (!job.result?.submissionStarted || job.result?.submissionOutcome === 'rejected' || job.result?.responseKey))
     settleStudioVideoUsage(auth, receipt.id, { release: true });
 }
@@ -932,7 +977,7 @@ export function readKlicGovernance(auth: AuthContext) {
   return {
     accountType: workspace.kind === 'personal' ? 'personal' as const : 'company' as const,
     user: structuredClone(user),
-    approvals: hasPermission(user, 'content.approve') ? structuredClone(approvals.filter(item => item.workspaceId === workspace.id).slice(0, 80).map(({ id, workspaceId, contentId, title, stage, scheduledAt }) => ({ id, workspaceId, contentId, title, stage, scheduledAt }))) : [],
+    approvals: hasPermission(user, 'content.approve') ? structuredClone(approvals.filter(item => approvalVisibleTo(user, item)).slice(0, 80).map(({ id, workspaceId, clientId, contentId, title, stage, scheduledAt }) => ({ id, workspaceId, clientId, contentId, title, stage, scheduledAt }))) : [],
     team: hasPermission(user, 'members.read') ? users.filter(item => item.workspaceId === workspace.id).slice(0, 80).map(({ id, workspaceId, name, role, status }) => ({ id, workspaceId, name, role, status })) : [],
     history: auditLogs.filter(item => item.workspaceId === workspace.id && item.actorId === user.id).slice(0, 20).map(({ id, workspaceId, action, createdAt }) => ({ id, workspaceId, action, createdAt })),
   };
@@ -1033,16 +1078,7 @@ function transitionSubscription(workspaceId: string, status: SubscriptionStatus,
 }
 
 function stripeSignatureValid(req: Request, secret: string) {
-  const signatureHeader = String(req.header('stripe-signature') || '');
-  const parts = Object.fromEntries(signatureHeader.split(',').map(item => item.split('=', 2)).filter(pair => pair.length === 2));
-  const timestamp = Number(parts.t);
-  const signature = parts.v1;
-  const rawBody = (req as Request & { rawBody?: Buffer }).rawBody;
-  if (!rawBody || !Number.isFinite(timestamp) || !signature || Math.abs(Date.now() / 1000 - timestamp) > 300) return false;
-  const expected = createHmac('sha256', secret).update(`${timestamp}.${rawBody.toString('utf8')}`).digest('hex');
-  const actualBuffer = Buffer.from(signature, 'hex');
-  const expectedBuffer = Buffer.from(expected, 'hex');
-  return actualBuffer.length === expectedBuffer.length && timingSafeEqual(actualBuffer, expectedBuffer);
+  return validStripeSignature((req as Request & { rawBody?: Buffer }).rawBody, String(req.header('stripe-signature') || ''), secret);
 }
 
 function stripePriceId(planId: SaaSPlan['id']) {
@@ -1054,7 +1090,7 @@ function stripeAnnualPriceId(planId: SaaSPlan['id']) {
 }
 
 async function createStripeCheckout(req: Request, checkout: BillingCheckoutSession, billingEmail: string) {
-  if (process.env.CLICKO_DEV_MODE === 'true') throw Object.assign(new Error('DEV_EXTERNAL_PAYMENT_DISABLED'), { status: 403 });
+  if (process.env.CLICKO_DEV_MODE === 'true' || process.env.CLICKO_LOCAL_OWNER_MODE === 'true') throw Object.assign(new Error('DEV_EXTERNAL_PAYMENT_DISABLED'), { status: 403 });
   if (process.env.NODE_ENV === 'test' && process.env.STRIPE_TEST_CHECKOUT === 'true') {
     checkout.providerSessionId = `cs_test_${randomUUID()}`;
     return { id: checkout.providerSessionId, url: `https://checkout.stripe.test/${checkout.providerSessionId}` };
@@ -1091,7 +1127,7 @@ async function createStripeCheckout(req: Request, checkout: BillingCheckoutSessi
   return payload;
 }
 
-export function createGovernanceRouter(options: { dataFile?: string | null } = {}) {
+export function createGovernanceRouter(options: { dataFile?: string | null; addonTransport?: AddOnTransport } = {}) {
   const dev = devConfiguration();
   if (dev && options.dataFile !== undefined && path.resolve(options.dataFile || '') !== path.join(dev.root, 'governance.json'))
     throw new Error('DEV_GOVERNANCE_STORE_MUST_BE_ISOLATED');
@@ -1104,6 +1140,21 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
   ensureGovernanceModel();
   if (dev) repository?.save(snapshot());
   const router = Router();
+  // Isolated purchase paths commit synchronously at each state transition. They
+  // must not keep persistMutation's old snapshot across an awaited provider call.
+  router.use('/billing/add-ons', requireSameOrigin, createCreditPurchaseRouter({
+    authenticate,
+    authorize: (req: AuthenticatedRequest) => {
+      assertGovernanceAccess(req.auth!, { permission: 'subscription.manage' });
+      return { workspaceId: req.auth!.workspaceId, actorId: req.auth!.user.id };
+    },
+    purchases: creditPurchases, transport: options.addonTransport,
+    commit: change => {
+      const before = snapshot();
+      try { const result = change(); repository?.save(snapshot()); return result; }
+      catch (reason) { restore(before); throw reason; }
+    },
+  }));
   // Decode before taking the mutation snapshot: the existing commit/rollback
   // boundary remains synchronous even when multiple uploads are in flight.
   router.put('/profile/avatar', authenticate, requireSameOrigin,
@@ -1128,6 +1179,30 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
     if (!event.id || !event.type || !event.data?.object) return res.status(400).json({ error: 'Evento de cobrança inválido.', code: 'BILLING_EVENT_INVALID' });
     if (processedBillingEvents.some(item => item.eventId === event.id)) return res.json({ received: true, duplicate: true });
     const object = event.data.object;
+    if (object.metadata?.clickoAddOnPurchaseId || creditPurchases.some(item => item.providerSessionId && item.providerSessionId === object.id)) {
+      try {
+        const result = creditEvent(event as any, creditPurchases);
+        const purchase = result.purchase;
+        const subscription = subscriptionForWorkspace(purchase.workspaceId);
+        const pool = usagePools.find(item => item.workspaceId === purchase.workspaceId);
+        if (!subscription || !pool) throw Object.assign(new Error('ADDON_ACCOUNT_NOT_FOUND'), { status: 409, code: 'ADDON_ACCOUNT_NOT_FOUND' });
+        if (result.state === 'active' && !result.duplicate) {
+          const addOnId = 'addon-' + purchase.id;
+          if (subscription.addOns?.some(item => item.id === addOnId)) throw Object.assign(new Error('ADDON_RECEIPT_CONFLICT'), { status: 409, code: 'ADDON_RECEIPT_CONFLICT' });
+          subscription.addOns ||= [];
+          subscription.addOns.push({ id: addOnId, resource: 'klic_credits', quantity: purchase.credits, status: 'active', createdAt: nowIso() });
+          Object.assign(purchase, { status: 'active', activatedAt: nowIso(), providerEventId: event.id, paymentIntentId: result.paymentIntentId });
+          // Only KLIC credits. Image/video limits, receipts and consumption stay untouched.
+          pool.resources.klic_credits.limit = entitlementLimit(purchase.workspaceId, 'klic_credits');
+          auditLogs.unshift({ id: id('audit'), workspaceId: purchase.workspaceId, actorId: 'billing-provider', actorName: 'Stripe', action: 'billing.credit_purchase_confirmed', resource: purchase.id, detail: 'Créditos confirmados por evento assinado com integridade de sessão, valor, moeda e pagamento.', createdAt: nowIso() });
+        } else if (result.state === 'expired') purchase.status = 'expired';
+        processedBillingEvents.push({ eventId: event.id, provider: 'stripe', type: event.type, workspaceId: purchase.workspaceId, processedAt: nowIso() });
+        return res.json({ received: true, duplicate: result.state === 'active' && result.duplicate, status: purchase.status });
+      } catch (reason) {
+        const failure = reason as { status?: number; code?: string };
+        return res.status(failure.status || 422).json({ code: failure.code || 'ADDON_EVENT_INVALID', error: 'O evento não corresponde a uma compra de créditos válida. Nenhum crédito foi ativado.' });
+      }
+    }
     const managedClient = registeredClients.find(item =>
       (item.providerCheckoutSessionId && item.providerCheckoutSessionId === object.id)
       || (item.providerSubscriptionId && [object.id, object.subscription].includes(item.providerSubscriptionId)));
@@ -1335,7 +1410,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
       if (process.env.NODE_ENV !== 'production' && process.env.AUTH_DEV_EXPOSE_TOKENS === 'true') developmentToken = token;
       return res.status(201).json({ verificationRequired: true, deliveryConfigured: false, ...(developmentToken ? { developmentToken } : {}) });
     }
-    const session = createBrowserSession(credential, workspaceId, Boolean(req.body?.remember));
+    const session = createBrowserSession(credential, workspaceId, Boolean(req.body?.remember), req);
     res.setHeader('Set-Cookie', sessionCookie(session.token, session.maxAgeSeconds));
     return res.status(201).json({ verificationRequired: false, ...authPayload(credential, workspaceId) });
   });
@@ -1355,19 +1430,62 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
     const workspaceId = credential.memberships.some(item => item.workspaceId === preferredWorkspace) ? preferredWorkspace : credential.memberships[0]?.workspaceId;
     if (!workspaceId) return res.status(403).json({ error: 'Esta conta não possui um ambiente ativo.' });
     claimIndependentClientInvite(String(req.body?.clientInviteId || ''), String(req.body?.clientInviteToken || ''), credential.email, workspaceId);
-    const session = createBrowserSession(credential, workspaceId, Boolean(req.body?.remember));
+    const session = createBrowserSession(credential, workspaceId, Boolean(req.body?.remember), req);
     const user = users.find(item => credential.memberships.some(membership => membership.userId === item.id && membership.workspaceId === item.workspaceId));
     if (user) user.lastAccess = nowIso();
     res.setHeader('Set-Cookie', sessionCookie(session.token, session.maxAgeSeconds));
     return res.json(authPayload(credential, workspaceId));
   });
 
+  const securitySession = (req: Request, res: Response) => {
+    const current = resolveBrowserSession(req);
+    if (!current) res.status(401).json({ code: 'AUTH_REAL_SESSION_REQUIRED', error: 'Entre com uma conta cadastrada para gerenciar senha e sessões. A prévia local não representa uma credencial de usuário.' });
+    return current;
+  };
+  router.get('/auth/security', (req, res) => {
+    const current = securitySession(req, res); if (!current) return;
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ passwordChangeSupported: true, twoFactorSupported: false,
+      sessions: authSessions.filter(item => item.credentialId === current.credential.id && Date.parse(item.expiresAt) > Date.now())
+        .map(item => ({ id: item.id, current: item.id === current.record.id, device: item.device || 'Dispositivo não registrado', createdAt: item.createdAt, expiresAt: item.expiresAt })),
+      events: accountSecurityEvents.filter(item => item.credentialId === current.credential.id).slice(0, 100).map(({ credentialId: _id, ...event }) => event),
+    });
+  });
+  router.post('/auth/security/password', requireSameOrigin, (req, res) => {
+    const current = securitySession(req, res); if (!current) return;
+    if (!checkLoginThrottle(`password-change:${current.credential.id}`)) return res.status(429).json({ error: 'Muitas tentativas. Aguarde antes de tentar novamente.' });
+    const oldPassword = req.body?.currentPassword; const nextPassword = req.body?.newPassword;
+    if (typeof oldPassword !== 'string' || oldPassword.length > 1024 || !passwordMatches(oldPassword, current.credential.passwordHash)) return res.status(400).json({ error: 'A senha atual não foi confirmada.' });
+    if (typeof nextPassword !== 'string' || !isValidPassword(nextPassword) || nextPassword !== req.body?.confirmation || nextPassword === oldPassword) return res.status(400).json({ error: 'Informe uma nova senha forte e diferente da atual, e confirme-a corretamente.' });
+    current.credential.passwordHash = hashPassword(nextPassword);
+    for (let index = authSessions.length - 1; index >= 0; index--) if (authSessions[index].credentialId === current.credential.id) authSessions.splice(index, 1);
+    for (let index = authActionTokens.length - 1; index >= 0; index--) if (authActionTokens[index].credentialId === current.credential.id) authActionTokens.splice(index, 1);
+    const session = createBrowserSession(current.credential, current.record.workspaceId, false, req);
+    recordAccountSecurity(current.credential.id, 'password.changed', req);
+    res.setHeader('Set-Cookie', sessionCookie(session.token, session.maxAgeSeconds));
+    res.json({ changed: true, otherSessionsRevoked: true });
+  });
+  router.post('/auth/security/sessions/revoke-others', requireSameOrigin, (req, res) => {
+    const current = securitySession(req, res); if (!current) return;
+    for (let index = authSessions.length - 1; index >= 0; index--) if (authSessions[index].credentialId === current.credential.id && authSessions[index].id !== current.record.id) authSessions.splice(index, 1);
+    recordAccountSecurity(current.credential.id, 'sessions.others_revoked', req);
+    res.json({ revoked: true });
+  });
+  router.post('/auth/security/sessions/:sessionId/revoke', requireSameOrigin, (req, res) => {
+    const current = securitySession(req, res); if (!current) return;
+    const index = authSessions.findIndex(item => item.id === req.params.sessionId && item.credentialId === current.credential.id);
+    if (index < 0) return res.status(404).json({ error: 'Sessão não encontrada nesta conta.' });
+    const self = authSessions[index].id === current.record.id; authSessions.splice(index, 1);
+    recordAccountSecurity(current.credential.id, 'session.revoked', req);
+    if (self) res.setHeader('Set-Cookie', clearSessionCookie());
+    res.json({ revoked: true, currentSessionRevoked: self });
+  });
   router.post('/auth/logout', requireSameOrigin, (req, res) => {
     if (devConfiguration()) { revokeDevSession(req, res); return res.status(204).end(); }
     const token = cookieValue(req, SESSION_COOKIE);
     if (token) {
       const index = authSessions.findIndex(item => item.tokenHash === sha256(token));
-      if (index >= 0) authSessions.splice(index, 1);
+      if (index >= 0) { recordAccountSecurity(authSessions[index].credentialId, 'session.logged_out', req); authSessions.splice(index, 1); }
     }
     res.setHeader('Set-Cookie', clearSessionCookie());
     return res.status(204).end();
@@ -1408,7 +1526,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
     credential.verifiedAt = nowIso();
     for (let index = authSessions.length - 1; index >= 0; index -= 1) if (authSessions[index].credentialId === credential.id) authSessions.splice(index, 1);
     authActionTokens.splice(authActionTokens.indexOf(actionToken), 1);
-    const session = createBrowserSession(credential, credential.memberships[0].workspaceId, true);
+    const session = createBrowserSession(credential, credential.memberships[0].workspaceId, true, req);
     res.setHeader('Set-Cookie', sessionCookie(session.token, session.maxAgeSeconds));
     return res.json(authPayload(credential, session.record.workspaceId));
   });
@@ -1420,7 +1538,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
     if (!actionToken || !credential) return res.status(400).json({ error: 'Este link de verificação é inválido ou expirou.' });
     credential.verifiedAt = nowIso();
     authActionTokens.splice(authActionTokens.indexOf(actionToken), 1);
-    const session = createBrowserSession(credential, credential.memberships[0].workspaceId, true);
+    const session = createBrowserSession(credential, credential.memberships[0].workspaceId, true, req);
     res.setHeader('Set-Cookie', sessionCookie(session.token, session.maxAgeSeconds));
     return res.json(authPayload(credential, session.record.workspaceId));
   });
@@ -1490,6 +1608,11 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
   });
 
   router.use(authenticate);
+
+  router.get('/services/diagnostics', permissionOnly('organization.manage', { requireSubscription: false }), (_req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json(serviceDiagnostics());
+  });
 
   router.get('/billing/catalog', (_req, res) => res.json({ version: CATALOG_VERSION, plans }));
   router.get('/billing/status', (req: AuthenticatedRequest, res) => {
@@ -1594,10 +1717,17 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
 
   router.get('/session', (req: AuthenticatedRequest, res) => {
     const auth = req.auth!;
-    res.json({ currentUser: auth.user, workspace: workspaces.find((item) => item.id === auth.workspaceId) });
+    const owner = auth.workspaceId === DEV_WORKSPACE_ID && devConfiguration()?.mode === 'owner';
+    const workspace = workspaces.find((item) => item.id === auth.workspaceId);
+    res.json({ currentUser: owner && auth.user.name === 'Clicko Developer' ? { ...auth.user, name: 'Proprietário Clicko' } : auth.user,
+      workspace: owner && workspace?.name === 'Clicko DEV' ? { ...workspace, name: 'Clicko' } : workspace });
   });
 
-  router.get('/workspace', (req: AuthenticatedRequest, res) => res.json(workspaces.find((item) => item.id === req.auth!.workspaceId)));
+  router.get('/workspace', (req: AuthenticatedRequest, res) => {
+    const workspace = workspaces.find((item) => item.id === req.auth!.workspaceId);
+    return res.json(workspace?.id === DEV_WORKSPACE_ID && workspace.name === 'Clicko DEV' && devConfiguration()?.mode === 'owner'
+      ? { ...workspace, name: 'Clicko' } : workspace);
+  });
   router.get('/clients', permissionOnly('clients.read'), (req: AuthenticatedRequest, res) => {
     res.setHeader('Cache-Control', 'private, no-store');
     res.json(registeredClients.filter(client => client.workspaceId === req.auth!.workspaceId && memberHasScope(req.auth!.user, 'client', client.id)).map(publicClient));
@@ -1702,7 +1832,9 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
       return res.status(201).json({ checkoutUrl: payload.url, client: publicClient(client) });
     } catch { return res.status(502).json({ error: 'Não foi possível iniciar o pagamento.', code: 'BILLING_PROVIDER_ERROR' }); }
   });
-  router.get('/plans', permissionOnly('subscription.read', { requireSubscription: false }), (_req, res) => res.json(plans));
+  router.get('/plans', permissionOnly('subscription.read', { requireSubscription: false }), (req: AuthenticatedRequest, res) =>
+    res.json(req.auth?.workspaceId === DEV_WORKSPACE_ID && devConfiguration()?.mode === 'owner'
+      ? plans.map(plan => plan.id === 'development' ? { ...plan, name: 'Acesso local' } : plan) : plans));
   router.get('/access/effective', (req: AuthenticatedRequest, res) => {
     const auth = req.auth!;
     const workspace = workspaces.find(item => item.id === auth.workspaceId)!;
@@ -1715,7 +1847,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
     res.json(users.filter((item) => item.workspaceId === req.auth!.workspaceId));
   });
 
-  router.post('/invites', permissionOnly('members.manage'), (req: AuthenticatedRequest, res) => {
+  router.post('/invites', permissionOnly('members.manage'), requireSameOrigin, (req: AuthenticatedRequest, res) => {
     const auth = req.auth!;
     const workspace = workspaces.find((item) => item.id === auth.workspaceId)!;
     if (workspace.kind !== 'organization') return res.status(409).json({ error: 'Contas pessoais não possuem equipe ou licenças.', code: 'PERSONAL_ACCOUNT_NO_TEAM' });
@@ -1743,7 +1875,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
     res.status(201).json({ ...member, ...(process.env.NODE_ENV === 'test' ? { developmentInviteToken: inviteToken } : {}) });
   });
 
-  router.patch('/users/:userId', permissionOnly('members.manage'), (req: AuthenticatedRequest, res) => {
+  router.patch('/users/:userId', permissionOnly('members.manage'), requireSameOrigin, (req: AuthenticatedRequest, res) => {
     const auth = req.auth!;
     const member = users.find((item) => item.id === req.params.userId && item.workspaceId === auth.workspaceId);
     if (!member) return res.status(404).json({ error: 'Usuário não encontrado neste ambiente de trabalho.' });
@@ -1770,7 +1902,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
     res.json(member);
   });
 
-  router.post('/users/:userId/resend-invite', permissionOnly('members.manage'), (req: AuthenticatedRequest, res) => {
+  router.post('/users/:userId/resend-invite', permissionOnly('members.manage'), requireSameOrigin, (req: AuthenticatedRequest, res) => {
     const auth = req.auth!;
     const member = users.find((item) => item.id === req.params.userId && item.workspaceId === auth.workspaceId && item.status === 'invited');
     if (!member) return res.status(404).json({ error: 'Convite pendente não encontrado.' });
@@ -1781,7 +1913,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
     res.json(member);
   });
 
-  router.delete('/users/:userId', permissionOnly('members.manage'), (req: AuthenticatedRequest, res) => {
+  router.delete('/users/:userId', permissionOnly('members.manage'), requireSameOrigin, (req: AuthenticatedRequest, res) => {
     const auth = req.auth!;
     const index = users.findIndex((item) => item.id === req.params.userId && item.workspaceId === auth.workspaceId);
     if (index < 0) return res.status(404).json({ error: 'Usuário não encontrado neste ambiente de trabalho.' });
@@ -1817,13 +1949,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
     if (workspace.kind !== 'organization') return res.status(409).json({ error: 'Contas pessoais não utilizam licenças.' });
     const quantity = Number(req.body?.quantity);
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) return res.status(400).json({ error: 'Informe uma quantidade de licenças entre 1 e 100.' });
-    const createdAt = nowIso();
-    const created = Array.from({ length: quantity }, () => ({ id: id('license'), workspaceId: workspace.id, status: 'available' as const, createdAt, updatedAt: createdAt }));
-    licenses.push(...created);
-    workspace.maxUsers = (workspace.maxUsers ?? licenses.length - quantity) + quantity;
-    subscriptions.find(item => item.workspaceId === workspace.id)!.addOns!.push({ id: id('addon'), resource: 'licenses', quantity, status: 'active', createdAt });
-    addAudit(req.auth!, 'licenses.added', `workspace:${workspace.id}`, `${quantity} licença(s) adicional(is) provisionada(s)`);
-    res.status(201).json(created);
+    return res.status(409).json({ code: 'PAYMENT_CONFIRMATION_REQUIRED', error: 'Novas licenças comerciais dependem de confirmação financeira. As licenças existentes foram preservadas.' });
   });
 
   router.patch('/licenses/:licenseId', permissionOnly('licenses.manage'), (req: AuthenticatedRequest, res) => {
@@ -1890,13 +2016,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
     const quantity = Number(req.body?.quantity);
     if (!usageResources.includes(resource) || !Number.isFinite(quantity) || quantity <= 0) return res.status(400).json({ error: 'Complemento inválido.' });
     if (resource === 'clients') return res.status(409).json({ error: 'Clientes cadastrados não possuem cobrança por quantidade. Para uma operação separada, contrate uma licença gerenciada ou convide o cliente a assinar.', code: 'CLIENT_REGISTRATION_FREE' });
-    const subscription = subscriptions.find(item => item.workspaceId === req.auth!.workspaceId)!;
-    const addOn = { id: id('addon'), resource, quantity, status: 'active' as const, createdAt: nowIso() };
-    subscription.addOns ||= []; subscription.addOns.push(addOn);
-    const pool = usagePools.find(item => item.workspaceId === req.auth!.workspaceId)!;
-    pool.resources[resource].limit = entitlementLimit(req.auth!.workspaceId, resource);
-    addAudit(req.auth!, 'subscription.addon_added', `subscription:${subscription.id}`, `Complemento de ${resource} adicionado`);
-    res.status(201).json({ addOn, allowance: pool.resources[resource] });
+    return res.status(409).json({ code: 'PAYMENT_CONFIRMATION_REQUIRED', error: 'Complementos exigem compra e confirmação financeira. Para créditos KLIC, use o fluxo de solicitações pendentes.', purchasePath: '/api/governance/billing/add-ons/requests' });
   });
 
   router.post('/ownership/transfer', masterOnly, requireSameOrigin, (req: AuthenticatedRequest, res) => {
@@ -1954,6 +2074,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
     const createdAt = nowIso();
     const approval: ContentApprovalItem = {
       id: id('approval'), workspaceId: auth.workspaceId, contentId, title, copy, platform, format,
+      ...(req.body?.clientId ? { clientId: String(req.body.clientId) } : {}),
       authorId: auth.user.id, authorName: auth.user.name, createdAt,
       scheduledAt: req.body?.scheduledAt ? String(req.body.scheduledAt) : undefined,
       stage: 'pending_approval', comments: [],
@@ -1966,10 +2087,10 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
     return res.status(201).json(approval);
   });
 
-  router.get('/approvals', permissionOnly('content.approve'), (req: AuthenticatedRequest, res) => res.json(approvals.filter((item) => item.workspaceId === req.auth!.workspaceId)));
+  router.get('/approvals', permissionOnly('content.approve'), (req: AuthenticatedRequest, res) => res.json(approvals.filter((item) => approvalVisibleTo(req.auth!.user, item))));
   router.post('/approvals/:approvalId/actions', permissionOnly('content.approve'), (req: AuthenticatedRequest, res) => {
     const auth = req.auth!;
-    const approval = approvals.find((item) => item.id === req.params.approvalId && item.workspaceId === auth.workspaceId);
+    const approval = approvals.find((item) => item.id === req.params.approvalId && approvalVisibleTo(auth.user, item));
     if (!approval) return res.status(404).json({ error: 'Conteúdo não encontrado nesta fila.' });
     const action = String(req.body?.action || '');
     const comment = String(req.body?.comment || '').trim();
@@ -2011,7 +2132,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
 
   router.post('/approvals/:approvalId/automatic-publish', permissionOnly('content.publish'), (req: AuthenticatedRequest, res) => {
     const auth = req.auth!;
-    const approval = approvals.find((item) => item.id === req.params.approvalId && item.workspaceId === auth.workspaceId);
+    const approval = approvals.find((item) => item.id === req.params.approvalId && approvalVisibleTo(auth.user, item));
     if (!approval) return res.status(404).json({ error: 'Conteúdo não encontrado.' });
     if (approval.stage !== 'approved') {
       addAudit(auth, 'automation.publication_blocked', 'content:' + approval.contentId, 'Agendamento cancelado por ausência de aprovação');

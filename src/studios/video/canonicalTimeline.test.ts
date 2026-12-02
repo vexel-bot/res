@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { animate, patchItem, split, moveToTrack, type Timeline } from "./canonicalTimeline";
+import { animate, patchItem, split, moveToTrack, duplicateClip, snapVideoFrame, trimClip, hasRenderableContent, type Timeline } from "./canonicalTimeline";
 const timeline: Timeline = {
   schemaVersion: "studio.media-timeline.v1",
   frameRate: { numerator: 24, denominator: 1 },
@@ -25,6 +25,13 @@ const timeline: Timeline = {
     },
   ],
 };
+test("renderability includes composition layers, but excludes hidden clips and muted audio", () => {
+  const hidden = patchItem(timeline, "c", item => ({ ...item, enabled: false }));
+  assert.equal(hasRenderableContent(timeline, 0), true);
+  assert.equal(hasRenderableContent(hidden, 0), false);
+  assert.equal(hasRenderableContent(hidden, 1), true);
+  assert.equal(hasRenderableContent({ ...timeline, tracks: [{ ...timeline.tracks[0], kind:'audio', muted:true }] }, 0), false);
+});
 test("splitting preserves time units, speed and source continuity", () => {
   const result = split(timeline, "c", 24, "new");
   const clips = result.tracks[0].clips!;
@@ -58,4 +65,26 @@ test("moving between compatible tracks retains one clip and clamps temporal boun
   assert.equal(moved.tracks[0].clips!.length,0);
   assert.equal(moved.tracks[1].clips![0].timeline.startFrame,48);
   assert.equal(moved.tracks[1].clips![0].source?.startMicroseconds,1_000_000);
+});
+test("snap preserves an exact hit and otherwise chooses the nearest edge", () => {
+  assert.equal(snapVideoFrame(12, [12, 14, 15], 4), 12);
+  assert.equal(snapVideoFrame(12, [16, 11, 15], 4), 11);
+  assert.equal(snapVideoFrame(12, [17], 4), 12);
+});
+test("trimming respects source time, playback speed and locked tracks", () => {
+  const result = trimClip(timeline, 'c', 'start', 24);
+  const clip = result.tracks[0].clips![0];
+  assert.deepEqual(clip.timeline, { startFrame: 24, durationFrames: 24 });
+  assert.deepEqual(clip.source, { startMicroseconds: 3_000_000, durationMicroseconds: 2_000_000 });
+  assert.equal(trimClip(result, 'c', 'end', 100), result);
+  const locked = structuredClone(timeline); locked.tracks[0].locked = true;
+  assert.equal(trimClip(locked, 'c', 'end', 12), locked);
+});
+test("duplication appends on the same track and preserves the source and original", () => {
+  const result = duplicateClip(timeline, 'c', 'c-copy');
+  const [first, second] = result.tracks[0].clips!;
+  assert.equal(first.timeline.startFrame, 0);
+  assert.equal(second.timeline.startFrame, 48);
+  assert.deepEqual(first.source, second.source);
+  assert.equal(duplicateClip(result, 'c', 'c-copy'), result);
 });

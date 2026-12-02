@@ -33,7 +33,7 @@ export const threadsProvider: SocialProvider = {
     url.searchParams.set('grant_type', 'th_exchange_token');
     url.searchParams.set('client_secret', auth.clientSecret);
     url.searchParams.set('access_token', short.accessToken);
-    const long = await providerJson<Record<string, unknown>>(fetch, url.toString(), { signal });
+    const long = await providerJson<Record<string, unknown>>(fetch, url.toString(), { signal, retryTransient: false });
     const accessToken = typeof long.access_token === 'string' ? long.access_token : short.accessToken;
     return { accessToken, refreshToken: accessToken, expiresAt: expiresAt(long.expires_in), scopes: [] };
   },
@@ -59,7 +59,7 @@ export const threadsProvider: SocialProvider = {
     const url = new URL('https://graph.threads.net/refresh_access_token');
     url.searchParams.set('grant_type', 'th_refresh_token');
     url.searchParams.set('access_token', refreshToken);
-    const refreshed = await providerJson<Record<string, unknown>>(fetch, url.toString(), { signal });
+    const refreshed = await providerJson<Record<string, unknown>>(fetch, url.toString(), { signal, retryTransient: false });
     const accessToken = typeof refreshed.access_token === 'string' ? refreshed.access_token : '';
     if (!accessToken) throw new SocialIntegrationError('SOCIAL_TOKEN_MISSING', 502, 'O Threads não retornou uma credencial válida.');
     return { accessToken, refreshToken: accessToken, expiresAt: expiresAt(refreshed.expires_in), scopes: [] };

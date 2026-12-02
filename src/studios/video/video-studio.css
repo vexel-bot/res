@@ -23,12 +23,18 @@
   line-height: 1.5;
   color-scheme: dark;
 }
-.studios-workspace .vs-root .vs-create-grid { grid-template-columns:minmax(0,1fr) 270px;gap:18px;max-width:1040px;margin-inline:auto; }
-.studios-workspace .vs-root .vs-section-intro { margin-bottom:16px; }
+.studios-workspace .vs-root .vs-create-grid { grid-template-columns:minmax(0,1fr) clamp(245px,27%,380px);gap:clamp(12px,1.4cqi,22px);align-items:start; }
+.studios-workspace .vs-root .vs-create-grid > * { gap:clamp(12px,1.4cqi,22px); }
+.studios-workspace .vs-root .vs-create-briefing { display:grid;align-content:start;min-width:0;gap:12px; }
+@container studios (min-width:1140px) {
+ .studios-workspace .vs-root[data-video-area=ai] .vs-create-main { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.95fr);align-items:start; }
+ .studios-workspace .vs-root[data-video-area=ai] .vs-resume { grid-column:1/-1; }
+}
+.studios-workspace .vs-root .vs-section-intro { margin-bottom:0;padding-top:0; }
 .studios-workspace .vs-root .vs-section-intro h2 { font-size:22px; }
 .studios-workspace .vs-root .vs-form-panel { padding:20px; }
-.studios-workspace .vs-root .vs-progressive-fields { grid-template-columns:minmax(0,1fr); }
-.studios-workspace .vs-root .vs-start-options { margin:0 0 14px;border:1px solid var(--vs-line);border-radius:9px;padding:10px 14px; }
+.studios-workspace .vs-root .vs-direction-fields { grid-template-columns:minmax(0,1fr); }
+.studios-workspace .vs-root .vs-start-options { margin:0;border:1px solid var(--vs-line);border-radius:9px;padding:8px 12px; }
 .studios-workspace .vs-root .vs-start-options>summary { font-size:12px;cursor:pointer; }
 .studios-workspace .vs-root .vs-start-options .vs-kind-cards,.studios-workspace .vs-root .vs-start-options .vs-ad-paths { margin-top:14px; }
 .studios-workspace .vs-root .vs-workflow-disclosure { margin:0 0 10px;border:0; }
@@ -37,8 +43,49 @@
 .studios-workspace .vs-root .studio-utility-panel .vs-projects { margin:0;padding:0;border:0; }
 .studios-workspace .vs-root .studio-utility-panel .vs-project-grid { grid-template-columns:1fr; }
 .studios-workspace .vs-root[data-integrated-editor=true]>.vs-banner { padding:7px 12px;margin-bottom:8px;font-size:11px; }
-@media(max-width:900px){.studios-workspace .vs-root .vs-create-grid{grid-template-columns:minmax(0,1fr)}.studios-workspace .vs-root .vs-create-sidebar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:640px){.studios-workspace .vs-root .vs-create-sidebar{grid-template-columns:minmax(0,1fr)}.studios-workspace .vs-root .vs-form-panel{padding:15px}.studios-workspace .vs-root .vs-section-intro h2{font-size:20px}}
+@container studios (max-width:740px){.studios-workspace .vs-root .vs-create-grid{grid-template-columns:minmax(0,1fr)}.studios-workspace .vs-root .vs-create-sidebar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container studios (max-width:520px){.studios-workspace .vs-root .vs-create-sidebar{grid-template-columns:minmax(0,1fr)}.studios-workspace .vs-root .vs-form-panel{padding:15px}.studios-workspace .vs-root .vs-section-intro h2{font-size:20px}}
+.studios-workspace .vs-root .vs-header { padding:0;min-height:0; }
+.studios-workspace .vs-root .vs-project-bar { padding:4px 0; }
+.studios-workspace .vs-root .vs-workflow-disclosure { margin-bottom:4px; }
+.studios-workspace .vs-root .vs-native-editor { border:0;overflow:visible; }
+.vs-native-frame .studio-editor-toolbar { padding:0;position:relative;z-index:2; }
+.vs-native-frame .vs-editor-toolbar { width:100%;min-height:48px;border:0;padding:7px 12px;flex-wrap:wrap;justify-content:flex-start;gap:6px 10px; }
+.vs-native-frame .vs-editor-identity { flex:1;min-width:min(100%,180px); }
+.vs-native-frame .vs-editor-identity > svg { flex-shrink:0; }
+.vs-native-frame .vs-editor-identity .vs-project-name { display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 7px; }
+.vs-native-frame .vs-editor-identity small { grid-column:2; }
+.vs-native-frame .vs-editor-project-actions,.vs-native-frame .vs-editor-history-actions { flex-wrap:wrap;gap:4px; }
+.vs-native-frame .vs-editor-help { position:relative; }
+.vs-native-frame .vs-editor-help > summary { min-height:30px;display:flex;align-items:center;padding:0 7px;cursor:pointer;color:var(--vs-muted); }
+.vs-native-frame .vs-editor-help[open] > div { position:absolute;z-index:3;right:0;top:100%;width:min(300px,75vw);padding:12px;border:1px solid var(--vs-line);border-radius:9px;background:var(--vs-panel-raised);box-shadow:0 12px 28px #0003; }
+.vs-native-frame .vs-editor-toolbar > .vs-editor-project-actions,
+.vs-native-frame .vs-editor-toolbar > .vs-editor-history-actions { gap:5px; }
+.vs-native-frame :is(.vs-media-panel,.vs-inspector) { display:block;max-height:none;overflow:visible;padding:0;border:0; }
+.vs-native-frame .vs-media-panel .vs-asset-list { max-height:none;overflow:visible; }
+.vs-native-frame .studio-preview { padding:0; }
+.vs-native-frame .vs-monitor { flex:1;min-height:0;overflow:auto; }
+.vs-root[data-video-area="editor"] .vs-native-frame .vs-preview { flex:1;min-height:110px;height:auto;padding:8px; }
+.vs-root[data-video-area="editor"] .vs-native-frame .vs-preview:has(.vs-preview-empty) { min-height:min-content; align-items:safe center; }
+.vs-native-frame .vs-preview > :is(img,video) { max-height:none; }
+.vs-root[data-video-area="editor"] .vs-native-frame .vs-preview:fullscreen { min-height:100dvh; }
+.vs-native-frame :is(.vs-monitor-top,.vs-transport) { flex-shrink:0; }
+.vs-native-frame .vs-monitor-top { padding:3px 10px; }
+.vs-native-frame .vs-transport { padding:4px 10px; }
+.vs-native-frame .vs-timeline { border:0; }
+.vs-native-frame .vs-ruler { min-height:24px; }
+.vs-native-frame .vs-ruler button { min-height:22px;padding-block:0; }
+.vs-root[data-video-area=editor] .vs-native-frame .vs-timeline-toolbar { padding:0;border-bottom:0;flex-wrap:wrap; }
+.vs-native-frame .vs-timeline-toolbar>div { flex-wrap:wrap;min-width:0; }
+.vs-root[data-video-area=editor] .vs-native-frame .vs-preview-empty { gap:5px;padding:4px; }
+.vs-native-frame .vs-preview-empty > span { width:36px;height:36px; }
+.vs-native-frame .vs-preview-empty p { line-height:1.35; }
+.vs-root .vs-focus-toggle { white-space:nowrap; }
+@container studio-editor (max-width:520px) {
+ .vs-native-frame .vs-editor-identity { flex-basis:100%; }
+ .vs-native-frame .vs-editor-history-actions { margin-left:0; }
+ .vs-native-frame .vs-editor-help[open] > div { right:auto;left:0;width:min(210px,65vw); }
+}
 [data-theme="light"] .vs-root {
   --vs-bg: #f8f8f8;
   --vs-panel: #ffffff;

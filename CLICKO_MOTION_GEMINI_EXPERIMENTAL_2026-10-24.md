@@ -2,6 +2,12 @@
 
 24/10/2026. Pedido `09a1c7fc-7c26-4965-82e7-95e5847410e6`.
 
+**Registro histórico da implementação inicial.** Para o cadastro posterior,
+verificação de Free Tier, três chamadas reais com falha e adaptação de
+compatibilidade, consultar a [validação de 25/10](CLICKO_MOTION_GEMINI_VALIDACAO_REAL_2026-10-25.md).
+O estado abaixo descreve a etapa inicial, não uma declaração de ausência de
+chave ou de chamadas reais no ambiente atual.
+
 **Estado:** implementação local e contratos disponíveis; inferência e comparação
 Gemini reais **pendentes da validação assistida escolhida pelo usuário**. Nenhuma
 chave real foi lida ou cadastrada pelo agente, nem reutilizada da KLIC. Nenhum

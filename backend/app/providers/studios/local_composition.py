@@ -134,6 +134,16 @@ def raster(layer, paths, frame=None):
         shadow.putalpha(image.getchannel("A").filter(ImageFilter.GaussianBlur(4)).point(lambda a: round(a * 0.22)))
         shadow.alpha_composite(image)
         image = shadow
+    if style.perspective_tilt:
+        # A bounded affine projection inside the layer footprint (2.5D, no mesh).
+        tilt = style.perspective_tilt * size[1]
+        ratio = 1 - abs(style.perspective_tilt)
+        skew = tilt / size[0]
+        y_offset = max(0, -tilt)
+        image = image.transform(
+            size, Image.Transform.AFFINE, (1, 0, 0, -skew / ratio, 1 / ratio, -y_offset / ratio),
+            resample=Image.Resampling.BICUBIC,
+        )
     return image
 
 
@@ -145,6 +155,18 @@ def render_page(page, paths, frame=0, duration_frames=1):
         if not layer.visible or relative < 0 or relative >= (style.duration_frames or duration_frames):
             continue
         bitmap = raster(layer, paths, relative)
+        reveal = value_at(style.keyframes, "revealProgress", 1, relative)
+        if reveal < 1:
+            bw, bh = bitmap.size
+            box = {
+                "left": (0, 0, round(bw * reveal), bh),
+                "right": (round(bw * (1 - reveal)), 0, bw, bh),
+                "top": (0, 0, bw, round(bh * reveal)),
+                "bottom": (0, round(bh * (1 - reveal)), bw, bh),
+            }[style.reveal_direction]
+            clipped = Image.new("RGBA", bitmap.size)
+            clipped.paste(bitmap.crop(box), box[:2])
+            bitmap = clipped
         scale = value_at(style.keyframes, "scale", 1, relative)
         bitmap = bitmap.resize(
             (max(1, round(bitmap.width * scale)), max(1, round(bitmap.height * scale))), Image.Resampling.LANCZOS

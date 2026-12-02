@@ -117,6 +117,16 @@ def status(db, workspace_id, user):
         "pendingReason": pending,
         "inferenceReady": bool(proof and catalog_current(config) and config.get("experimentEnabled")),
         "externalBudgetUsd": 0,
+        "planningContract": "clicko.motion-creative-plan.v1",
+        "nextTrial": {
+            "proposedCalls": 1,
+            "durationSeconds": 5,
+            "maxScenes": 1,
+            "maxOutputTokens": 2400,
+            "timeoutSeconds": 60,
+            "automatic": False,
+            "requiresExplicitAuthorization": True,
+        },
         "quota": (
             {
                 "requestsPerMinute": proof.requests_per_minute,
@@ -127,6 +137,25 @@ def status(db, workspace_id, user):
             else None
         ),
     }
+
+
+def has_valid_creative_plan(db, row):
+    rows = db.scalars(
+        select(StudioGenerationJob)
+        .where(
+            StudioGenerationJob.workspace_id == row.workspace_id,
+            StudioGenerationJob.requested_by == row.created_by,
+            StudioGenerationJob.provider == "google.motion-gemini",
+            StudioGenerationJob.status == "succeeded",
+        )
+        .order_by(StudioGenerationJob.created_at.desc())
+        .limit(30)
+    )
+    return any(
+        job.request_payload.get("model") == row.config.get("selectedModel")
+        and (job.result_payload or {}).get("planning") == "creative_direction_compiled"
+        for job in rows
+    )
 
 
 def save_key(db, workspace_id, user, key):

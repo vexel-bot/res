@@ -45,7 +45,7 @@ export class FinancialAdmission {
     return response.json();
   }
   async reserve(call: PaidCall) {
-    if (process.env.CLICKO_DEV_MODE === 'true') throw new Error('FINANCE_OUTBOUND_DISABLED');
+    if (process.env.CLICKO_DEV_MODE === 'true' || process.env.CLICKO_LOCAL_OWNER_MODE === 'true') throw new Error('FINANCE_OUTBOUND_DISABLED');
     if (process.env.CLICKO_NODE_OUTBOUND_ENABLED !== 'true') throw new Error('FINANCE_OUTBOUND_DISABLED');
     const scope = context.getStore();
     const auth = scope?.actor();

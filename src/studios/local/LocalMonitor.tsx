@@ -2,15 +2,20 @@ import React from 'react';
 import { apiFetchBlob } from '../../api';
 import type { LocalDocument } from './localApi';
 import { valueAt, containsPoint, canvasDocumentPoint } from './localModel';
-export function LocalMonitor({ doc, frame, selected, onSelect }: {
+type Move = { id: string; x: number; y: number };
+
+export function LocalMonitor({ doc, frame, selected, onSelect, onMove }: {
     doc: LocalDocument;
     frame: number;
     selected?: string;
     onSelect: (id: string) => void;
+    onMove?: (position: Move) => void;
 }) {
     const canvas = React.useRef<HTMLCanvasElement>(null);
     const [images, setImages] = React.useState<Record<string, HTMLImageElement>>({});
     const [imageError, setImageError] = React.useState('');
+    const [moving, setMoving] = React.useState<Move>();
+    const drag = React.useRef<{ pointer: number; id: string; startX: number; startY: number; x: number; y: number; scale: number } | undefined>(undefined);
     const page = doc.composition.pages[0];
     const assetIds = [...new Set(page.layers.map(layer => layer.properties.assetId).filter(Boolean))] as string[];
     const assetKey = JSON.stringify(assetIds);
@@ -51,7 +56,8 @@ export function LocalMonitor({ doc, frame, selected, onSelect }: {
             const t = frame - (style.startFrame || 0);
             if (!layer.visible || t < 0 || t >= (style.durationFrames || total))
                 continue;
-            const x = layer.x + valueAt(style.keyframes, 'x', 0, t), y = layer.y + valueAt(style.keyframes, 'y', 0, t);
+            const position = moving?.id === layer.id ? moving : layer;
+            const x = position.x + valueAt(style.keyframes, 'x', 0, t), y = position.y + valueAt(style.keyframes, 'y', 0, t);
             const scale = valueAt(style.keyframes, 'scale', 1, t);
             ctx.save();
             ctx.translate(x + layer.width / 2, y + layer.height / 2);
@@ -59,6 +65,19 @@ export function LocalMonitor({ doc, frame, selected, onSelect }: {
             ctx.scale(scale, scale);
             ctx.globalAlpha = valueAt(style.keyframes, 'opacity', layer.opacity, t);
             ctx.translate(-layer.width / 2, -layer.height / 2);
+            const reveal = valueAt(style.keyframes, 'revealProgress', 1, t);
+            if (reveal < 1) {
+                const vertical = style.revealDirection === 'top' || style.revealDirection === 'bottom';
+                ctx.beginPath();
+                ctx.rect(style.revealDirection === 'right' ? layer.width * (1 - reveal) : 0,
+                    style.revealDirection === 'bottom' ? layer.height * (1 - reveal) : 0,
+                    layer.width * (vertical ? 1 : reveal), layer.height * (vertical ? reveal : 1));
+                ctx.clip();
+            }
+            if (style.perspectiveTilt) {
+                const tilt = style.perspectiveTilt;
+                ctx.transform(1, tilt * layer.height / layer.width, 0, 1 - Math.abs(tilt), 0, Math.max(0, -tilt * layer.height));
+            }
             if (style.shadow) {
                 ctx.shadowColor = '#00000038';
                 ctx.shadowBlur = 4;
@@ -127,18 +146,46 @@ export function LocalMonitor({ doc, frame, selected, onSelect }: {
             }
             ctx.restore();
         }
-    }, [doc.composition, frame, images]);
+    }, [doc.composition, frame, images, moving]);
     const visibleLayers = page.layers.filter(layer => layer.visible && frame >= (layer.properties.startFrame || 0) && frame < (layer.properties.startFrame || 0) + (layer.properties.durationFrames || doc.composition.mediaTimeline?.durationFrames || 1));
-    function choose(event: React.MouseEvent<HTMLCanvasElement>) {
+    function start(event: React.PointerEvent<HTMLCanvasElement>) {
+        if (event.button !== 0 || !event.isPrimary || drag.current) return;
         const box = event.currentTarget.getBoundingClientRect();
         const point = canvasDocumentPoint(event.clientX - box.left, event.clientY - box.top, box.width, box.height, page.width, page.height);
         if (!point) return;
         const { x, y } = point;
         const layer = [...visibleLayers].sort((a, b) => b.zIndex - a.zIndex).find(layer => {
-            return containsPoint(layer, frame, x, y);
+            const relative = frame - (layer.properties.startFrame || 0);
+            return valueAt(layer.properties.keyframes, 'opacity', layer.opacity, relative) > .02
+                && valueAt(layer.properties.keyframes, 'revealProgress', 1, relative) > .02
+                && containsPoint(layer, frame, x, y);
         });
-        if (layer)
-            onSelect(layer.id);
+        if (!layer) return;
+        if (!onMove || layer.locked) { onSelect(layer.id); return; }
+        drag.current = { pointer: event.pointerId, id: layer.id, startX: event.clientX, startY: event.clientY,
+            x: layer.x, y: layer.y, scale: Math.min(box.width / page.width, box.height / page.height) };
+        event.currentTarget.setPointerCapture(event.pointerId);
     }
-    return <div className="lp-monitor"><canvas ref={canvas} tabIndex={0} onClick={choose} aria-label="Prévia de edição do projeto"/>{imageError && <p role="alert">{imageError}</p>}<p>{selected ? `Elemento: ${page.layers.find(layer => layer.id === selected)?.name || ''}` : 'Selecione um elemento na prévia ou em Camadas.'}</p></div>;
+    function position(event: React.PointerEvent<HTMLCanvasElement>) {
+        const current = drag.current;
+        if (!current || current.pointer !== event.pointerId) return;
+        const dx = event.clientX - current.startX, dy = event.clientY - current.startY;
+        if (Math.hypot(dx, dy) < 4) return;
+        return { id: current.id, x: Math.round(current.x + dx / current.scale), y: Math.round(current.y + dy / current.scale) };
+    }
+    function end(event: React.PointerEvent<HTMLCanvasElement>, commit: boolean) {
+        const current = drag.current;
+        if (current?.pointer !== event.pointerId) return;
+        const next = commit && position(event);
+        drag.current = undefined;
+        setMoving(undefined);
+        if (next) onMove?.(next);
+        if (commit) onSelect(current.id);
+    }
+    return <div className="lp-monitor"><canvas ref={canvas} tabIndex={0} onPointerDown={start}
+        onPointerMove={event => { if (drag.current?.pointer === event.pointerId) setMoving(position(event)); }}
+        onPointerUp={event => end(event, true)} onPointerCancel={event => end(event, false)}
+        onLostPointerCapture={event => end(event, false)} className={onMove ? 'lp-monitor-editable' : undefined}
+        aria-label="Prévia de edição do projeto"/>{imageError && <p role="alert">{imageError}</p>}
+        <p>{selected ? `Elemento: ${page.layers.find(layer => layer.id === selected)?.name || ''}` : 'Selecione em Camadas ou arraste um elemento na prévia.'}</p></div>;
 }

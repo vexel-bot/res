@@ -8,6 +8,8 @@ from .contracts import CreativeCompositionV1, StudioContract
 from .image_edit import NormalizedRegionV1
 from .timeline_editor import MotionKey
 
+MAX_LOCAL_LAYERS = 32
+
 
 class LocalLayerStyle(StudioContract):
     schema_version: Literal["studio.local-layer.v1"] = "studio.local-layer.v1"
@@ -23,6 +25,8 @@ class LocalLayerStyle(StudioContract):
     gradient_end: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
     shape: Literal["rectangle", "ellipse"] = "rectangle"
     radius: int = Field(default=0, ge=0, le=240)
+    perspective_tilt: float = Field(default=0, ge=-0.15, le=0.15, allow_inf_nan=False)
+    reveal_direction: Literal["left", "right", "top", "bottom"] = "left"
     shadow: bool = False
     asset_id: str | None = Field(default=None, min_length=1, max_length=120)
     crop: NormalizedRegionV1 | None = None
@@ -79,7 +83,7 @@ def validate_composition(composition: CreativeCompositionV1, content_type: str):
     page = composition.pages[0]
     if max(page.width, page.height) > 1920 or page.width % 2 or page.height % 2:
         raise ValueError("local_dimensions_unsupported")
-    if len(page.layers) > 24 or len({layer.id for layer in page.layers}) != len(page.layers):
+    if len(page.layers) > MAX_LOCAL_LAYERS or len({layer.id for layer in page.layers}) != len(page.layers):
         raise ValueError("local_layer_limit_or_duplicate")
     timeline = composition.media_timeline
     if content_type == "video" and not timeline:

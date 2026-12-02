@@ -1,6 +1,11 @@
 import React from "react";
+import { studioCreationUrl } from '../library/studioLibrary';
 import {
   Download,
+  Copy,
+  Lock,
+  Unlock,
+  Maximize,
   Film,
   Music2,
   Plus,
@@ -27,9 +32,13 @@ import {
   animate,
   moveToTrack,
   fpsOf,
+  hasRenderableContent,
   items,
   patchItem,
   split,
+  duplicateClip,
+  snapVideoFrame,
+  trimClip,
   type Item,
   type Motion,
   type Timeline,
@@ -44,6 +53,8 @@ import type { StudioPane } from '../shared/studioWorkspaceModel';
 const base = "/api/v1/studios/v1/video";
 const active = (job?: StudioGenerationJobRecord) =>
   Boolean(job && !["failed", "succeeded", "cancelled"].includes(job.status));
+type ExportOptions = { resolution: 'sequence'|'720p'|'1080p'; fps: 24|25|30|60|null; bitrateMbps: 3|6|10; filename: string | null };
+type RenderAttempt = { key: string; revision: number; export?: ExportOptions };
 export function CanonicalVideoEditor({
   doc,
   assets,
@@ -53,6 +64,8 @@ export function CanonicalVideoEditor({
   onLibrary,
   userId,
   projectActions,
+  focusControl,
+  libraryAssetId,
 }: {
   doc: CraftDocument;
   assets: AssetRecord[];
@@ -62,6 +75,8 @@ export function CanonicalVideoEditor({
   onLibrary: () => void;
   userId: string;
   projectActions?: React.ReactNode;
+  focusControl?: React.ReactNode;
+  libraryAssetId?: string;
 }) {
   const { activeAccount } = useGovernance();
   const { activeClient } = useOperations();
@@ -86,16 +101,31 @@ export function CanonicalVideoEditor({
     encoder?: string;
   }>();
   const [job, setJob] = React.useState<StudioGenerationJobRecord>();
+  const [exportHistory, setExportHistory] = React.useState<StudioGenerationJobRecord[]>([]);
+  const [exportsOpen, setExportsOpen] = React.useState(false);
+  const [exportOptions, setExportOptions] = React.useState<ExportOptions>({ resolution: 'sequence', fps: null, bitrateMbps: 6, filename: null });
+  const [autoSave, setAutoSave] = React.useState(false);
+  const [zoom, setZoom] = React.useState(1);
+  const [snap, setSnap] = React.useState(true);
+  const [safeGuides, setSafeGuides] = React.useState(false);
+  const [mediaKind, setMediaKind] = React.useState('all');
+  const [mediaSearch, setMediaSearch] = React.useState('');
+  const libraryAsset = libraryAssetId ? assets.find(asset => asset.id === libraryAssetId && asset.mediaType?.startsWith('video/')
+    && (!asset.metadata?.visualReview || asset.metadata.visualReview === 'passed') && !asset.metadata?.reviewRequired) : undefined;
+  const [trackKind, setTrackKind] = React.useState<'video'|'audio'|'overlay'|'caption'>('video');
+  const trimPointer = React.useRef<{ id: string; pointer: number; edge: 'start'|'end'; frame: number; x: number; width: number } | null>(null);
+  const monitorRef = React.useRef<HTMLDivElement>(null);
   const [playhead, setPlayhead] = React.useState(0);
   const [title, setTitle] = React.useState("");
   const [instruction, setInstruction] = React.useState("");
   const [model, setModel] = React.useState<ModelSelection>({ available: false });
   const [aiPending, setAiPending] = React.useState<{ key: string; body: { expectedRevision: number; instruction: string; connectionId?: string; model?: string } }>();
   const [keyProperty, setKeyProperty] = React.useState<
-    "x" | "y" | "scale" | "opacity"
+    "x" | "y" | "scale" | "opacity" | "rotation"
   >("opacity");
   const [keyStart, setKeyStart] = React.useState(0);
   const [keyEnd, setKeyEnd] = React.useState(1);
+  const [keyEasing, setKeyEasing] = React.useState<'linear'|'ease-in-out'|'ease-out'>('ease-in-out');
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const [undo, setUndo] = React.useState<Timeline[]>([]);
   const [redo, setRedo] = React.useState<Timeline[]>([]);
@@ -104,18 +134,17 @@ export function CanonicalVideoEditor({
   const savePending = React.useRef<{ key: string; body: unknown } | undefined>(
     undefined,
   );
-  const renderPending = React.useRef<
-    { key: string; revision: number } | undefined
-  >(undefined);
+  const renderPending = React.useRef<RenderAttempt | undefined>(undefined);
   const recoveryKey = `clicko:timeline:v1:${userId}:${doc.workspaceId}:${doc.documentId}`;
   const [recovery, setRecovery] = React.useState<{
     timeline: Timeline;
     revision: number;
     save?: { key: string; body: unknown };
-    render?: { key: string; revision: number };
+    render?: RenderAttempt;
   }>();
   const fps = fpsOf(timeline);
   const duration = timeline.durationFrames / fps;
+  const renderable = hasRenderableContent(timeline, doc.composition.pages[0].layers.length);
   const track = timeline.tracks.find((t) =>
     items(t).some((i) => i.id === selected),
   );
@@ -176,7 +205,7 @@ export function CanonicalVideoEditor({
         limit: 10,
       })
       .then((jobs) => {
-        if (!controller.signal.aborted) setJob(jobs[0]);
+        if (!controller.signal.aborted) { setJob(jobs[0]); setExportHistory(jobs); }
       })
       .catch((e) => {
         if (!controller.signal.aborted) setError(e.message);
@@ -196,25 +225,33 @@ export function CanonicalVideoEditor({
     }
   }, [doc.revision, dirty]);
   React.useEffect(() => {
-    if (!active(job)) return;
-    const timer = window.setTimeout(
-      () =>
-        void productApi
-          .studioGenerationJob(job!.id)
-          .then((value) => {
-            if (mounted.current) {
-              setJob(value);
-              if (!active(value))
-                window.dispatchEvent(new Event("clicko:video-library-updated"));
-            }
-          })
-          .catch((e) => {
-            if (mounted.current) setError(e.message);
-          }),
-      1200,
-    );
-    return () => window.clearTimeout(timer);
+    if (!job || !active(job)) return;
+    let alive = true;
+    let timer: number;
+    async function poll() {
+      try {
+        const value = await productApi.studioGenerationJob(job!.id);
+        if (!alive) return;
+        setJob(value);
+        if (!active(value)) {
+          window.dispatchEvent(new Event("clicko:video-library-updated"));
+          return;
+        }
+      } catch { /* A temporary transport failure does not cancel the render. */ }
+      if (alive) timer = window.setTimeout(poll, 1500);
+    }
+    timer = window.setTimeout(poll, 1200);
+    return () => { alive = false; window.clearTimeout(timer); };
+  }, [job?.id, Boolean(active(job))]);
+  React.useEffect(() => {
+    if (!job) return;
+    setExportHistory(old => [job, ...old.filter(row => row.id !== job.id)].slice(0, 10));
   }, [job]);
+  React.useEffect(() => {
+    if (!visible || !autoSave || !dirty || locked || error) return;
+    const timer = window.setTimeout(() => void run(save), 1800);
+    return () => window.clearTimeout(timer);
+  }, [visible, autoSave, dirty, locked, error, timeline, doc.revision]);
   React.useEffect(() => {
     if (!dirty && !savePending.current && !renderPending.current) return;
     const before = (event: BeforeUnloadEvent) => {
@@ -235,7 +272,12 @@ export function CanonicalVideoEditor({
     );
   }
   function change(next: Timeline) {
-    if (locked) return;
+    if (locked || next === timeline) return;
+    if (next.tracks.length > 16 || next.tracks.reduce((total, row) => total + items(row).length, doc.composition.pages[0].layers.length) > 32) {
+      setError('O editor local suporta até 16 faixas e 32 elementos por sequência.');
+      return;
+    }
+    setError('');
     persist(next);
     setUndo((u) => [...u.slice(-29), timeline]);
     setRedo([]);
@@ -331,12 +373,14 @@ export function CanonicalVideoEditor({
     onDocument(next);
     return next;
   }
-  async function render() {
+  async function render(options?: ExportOptions) {
+    if (!renderPending.current && !renderable) return;
     const next = renderPending.current ? doc : await save();
     if (!renderPending.current)
       renderPending.current = {
         key: crypto.randomUUID(),
         revision: next.revision,
+        ...(options ? { export: options } : {}),
       };
     persist(timeline);
     let result: StudioGenerationJobRecord;
@@ -347,6 +391,7 @@ export function CanonicalVideoEditor({
           method: "POST",
           body: JSON.stringify({
             expectedRevision: renderPending.current.revision,
+            ...(renderPending.current.export ? { export: renderPending.current.export } : {}),
           }),
           headers: { "Idempotency-Key": renderPending.current.key },
         },
@@ -365,7 +410,7 @@ export function CanonicalVideoEditor({
     localStorage.removeItem(recoveryKey);
     if (mounted.current) setJob(result);
   }
-  async function add(asset: AssetRecord) {
+  async function add(asset: AssetRecord, target?: { trackId: string; frame: number }) {
     const image = asset.mediaType?.startsWith("image/");
     const audio = asset.mediaType?.startsWith("audio/");
     let length = 4;
@@ -376,7 +421,9 @@ export function CanonicalVideoEditor({
       length = Math.min(info.durationSeconds, 600);
     }
     const kind = audio ? "audio" : image ? "overlay" : "video";
-    const found = timeline.tracks.find((t) => t.kind === kind && !t.locked);
+    const found = timeline.tracks.find((t) => t.kind === kind && !t.locked && (!target || t.id === target.trackId));
+    if (target && !found) throw new Error('Solte a mídia em uma faixa compatível e desbloqueada.');
+    if (!found && timeline.tracks.length >= 16) throw new Error('O projeto atingiu o limite de 16 faixas.');
     const row: Track = found || {
       id: crypto.randomUUID(),
       kind,
@@ -386,7 +433,7 @@ export function CanonicalVideoEditor({
       locked: false,
     };
     const start =
-      kind === "video"
+      target ? Math.max(0, Math.min(timeline.durationFrames - 1, target.frame)) : kind === "video"
         ? Math.max(
             0,
             ...items(row).map(
@@ -483,6 +530,22 @@ export function CanonicalVideoEditor({
   const url = result
     ? videoOutputUrl(result, activeAccount.workspaceId, activeClient?.id)
     : undefined;
+  const visibleAssets = assets.filter(asset =>
+    (!asset.metadata?.derivation || asset.metadata.visualReview === 'passed') &&
+    (mediaKind === 'all' || asset.mediaType?.startsWith(mediaKind + '/')) &&
+    asset.title.toLocaleLowerCase('pt-BR').includes(mediaSearch.trim().toLocaleLowerCase('pt-BR')));
+  const clipLocked = locked || Boolean(item?.locked || track?.locked);
+  function seek(frame: number) {
+    const next = Math.max(0, Math.min(timeline.durationFrames - 1, frame));
+    setPlayhead(next);
+    if (videoRef.current && Number.isFinite(videoRef.current.duration)) videoRef.current.currentTime = Math.min(next / fps, videoRef.current.duration);
+  }
+  function snapFrame(frame: number, id: string, width: number) {
+    if (!snap || width <= 0) return frame;
+    return snapVideoFrame(frame, [0, playhead, timeline.durationFrames, ...timeline.tracks.flatMap(row => items(row)
+      .filter(clip => clip.id !== id).flatMap(clip => [clip.timeline.startFrame, clip.timeline.startFrame + clip.timeline.durationFrames]))],
+    Math.max(1, Math.round(8 * timeline.durationFrames / width)));
+  }
   function selectItem(id: string) { setSelected(id); setPane('properties'); }
   return <section ref={editorRoot} className="cv-editor cv-integrated" hidden={!visible} aria-label="Editor audiovisual Clicko">
     {error && (
@@ -591,16 +654,16 @@ export function CanonicalVideoEditor({
           className="vs-primary"
           disabled={
             busy || active(job) || Boolean(recovery) || Boolean(aiPending) || !runtime?.available ||
-            !timeline.tracks.some((row) => items(row).length > 0)
+            (!renderPending.current && !renderable)
           }
-          onClick={() => void run(render)}
+          onClick={() => void run(() => render())}
         >
           <Film size={15} />
           {renderPending.current
             ? "Verificar exportação"
             : "Gerar prévia / MP4"}
         </button>
-      </div></div>{projectActions}<button type="button" onClick={() => setAssistanceOpen(true)}>Assistência</button><StudioKlicButton/></>}
+      </div></div>{projectActions}<button type="button" onClick={() => setExportsOpen(true)}>Exportações</button><button type="button" onClick={() => setAssistanceOpen(true)}>Assistência</button>{focusControl}<StudioKlicButton/></>}
       materials={<aside className="cv-media">
           <header>
             <h3>Materiais</h3>
@@ -612,11 +675,20 @@ export function CanonicalVideoEditor({
               <Upload size={16} />
             </button>
           </header>
-          {assets.map((asset) => (
+          <label className="cv-media-filter">Buscar mídia<input type="search" value={mediaSearch} onChange={e => setMediaSearch(e.target.value)}/></label>
+          {libraryAsset && <button type="button" disabled={locked || timeline.tracks.some(track => items(track).some(clip => clip.assetId === libraryAsset.id))}
+            onClick={() => void run(() => add(libraryAsset))}><Plus size={15}/>Adicionar vídeo da Biblioteca à timeline</button>}
+          <nav className="cv-media-categories" aria-label="Categorias de mídia">
+            {([['all','Tudo'],['video','Vídeo'],['image','Imagem'],['audio','Áudio']] as const).map(([key,label]) =>
+              <button key={key} type="button" aria-pressed={mediaKind === key} onClick={() => setMediaKind(key)}>{label}</button>)}
+          </nav>
+          {visibleAssets.map((asset) => (
             <button
               className="cv-media-item"
               key={asset.id}
               disabled={locked}
+              draggable={!locked}
+              onDragStart={event => event.dataTransfer.setData('text/clicko-asset', asset.id)}
               onClick={() => void run(() => add(asset))}
             >
               <span>
@@ -633,8 +705,8 @@ export function CanonicalVideoEditor({
               <Plus size={14} />
             </button>
           ))}
-          {!assets.length && (
-            <p>Importe um vídeo, imagem ou áudio para começar.</p>
+          {!visibleAssets.length && (
+            <p>{assets.length ? 'Nenhuma mídia disponível neste filtro.' : 'Importe um vídeo, imagem ou áudio para começar.'}</p>
           )}
           <button disabled={locked} onClick={onUpload}>
             <Upload size={15} /> Importar arquivo
@@ -649,8 +721,10 @@ export function CanonicalVideoEditor({
               {doc.composition.pages[0].height} · {Math.round(fps * 100) / 100}{" "}
               fps
             </small>
+            {url && <button type="button" aria-pressed={safeGuides} onClick={() => setSafeGuides(v => !v)}>Margens</button>}
+            {url && typeof document !== 'undefined' && document.fullscreenEnabled && <button type="button" aria-label="Tela cheia" title="Tela cheia" onClick={() => void monitorRef.current?.requestFullscreen().catch(() => setError('Tela cheia indisponível.'))}><Maximize size={15}/></button>}
           </header>
-          {url ? (
+          {url ? <div className="cv-monitor-frame" ref={monitorRef}>
             <video
               ref={videoRef}
               key={url}
@@ -658,11 +732,13 @@ export function CanonicalVideoEditor({
               controls
               playsInline
               preload="metadata"
-              onTimeUpdate={(e) =>
-                setPlayhead(Math.round(e.currentTarget.currentTime * fps))
-              }
+              onTimeUpdate={(e) => setPlayhead(Math.min(timeline.durationFrames - 1, Math.round(e.currentTarget.currentTime * fps)))}
             />
-          ) : (
+            {safeGuides && <div aria-hidden="true" className="cv-safe-guides" style={{
+              '--cv-monitor-ratio': doc.composition.pages[0].width / doc.composition.pages[0].height,
+              aspectRatio: doc.composition.pages[0].width / doc.composition.pages[0].height,
+            } as React.CSSProperties}/>}
+          </div> : (
             <div className="cv-monitor-empty">
               <Film size={38} />
               <strong>A sua montagem aparece aqui</strong>
@@ -672,6 +748,11 @@ export function CanonicalVideoEditor({
               </p>
             </div>
           )}
+          <div className="cv-transport" aria-label="Posição da reprodução">
+            <button type="button" disabled={playhead === 0} onClick={() => seek(playhead - Math.round(fps))}>−1 s</button>
+            <output>{(playhead / fps).toFixed(2)} s / {duration.toFixed(2)} s</output>
+            <button type="button" disabled={playhead >= timeline.durationFrames - 1} onClick={() => seek(playhead + Math.round(fps))}>+1 s</button>
+          </div>
           {url && (
             <footer>
               <span>
@@ -797,6 +878,13 @@ export function CanonicalVideoEditor({
                     },
                   }),
                 )}
+              {track?.kind === "video" && <>
+                <button type="button" disabled={clipLocked} aria-pressed={motion.originalAudioEnabled !== false}
+                  onClick={() => updateMotion({ originalAudioEnabled: motion.originalAudioEnabled === false })}>
+                  {motion.originalAudioEnabled === false ? 'Ativar áudio original' : 'Silenciar áudio original'}
+                </button>
+                {number("Volume do vídeo (dB)", motion.gainDb ?? 0, -60, 12, v => updateMotion({ gainDb: v }), 1)}
+              </>}
               {track?.kind === "audio" ? (
                 <>
                   {number(
@@ -859,7 +947,14 @@ export function CanonicalVideoEditor({
                     (v) => updateMotion({ rotation: v }),
                     1,
                   )}
-                  <fieldset disabled={locked}>
+                  {item.assetId && <details className="studio-fold"><summary>Recorte e enquadramento</summary>
+                    {number('Largura do recorte (%)', (motion.crop?.width ?? 1)*100, 5, 100, v => updateMotion({ crop: { ...motion.crop, width:v/100 } }), 1)}
+                    {number('Altura do recorte (%)', (motion.crop?.height ?? 1)*100, 5, 100, v => updateMotion({ crop: { ...motion.crop, height:v/100 } }), 1)}
+                    {number('Deslocamento horizontal do recorte (%)', (motion.crop?.x ?? 0)*100, 0, 100, v => updateMotion({ crop: { ...motion.crop, x:v/100 } }), 1)}
+                    {number('Deslocamento vertical do recorte (%)', (motion.crop?.y ?? 0)*100, 0, 100, v => updateMotion({ crop: { ...motion.crop, y:v/100 } }), 1)}
+                    <button type="button" disabled={clipLocked} onClick={() => updateMotion({ x:0, y:0 })}>Centralizar elemento</button>
+                  </details>}
+                  <fieldset disabled={clipLocked}>
                     <ClickoSelectMenu
                       label="Animação de entrada e saída"
                       value="choose"
@@ -950,13 +1045,12 @@ export function CanonicalVideoEditor({
                   )}
                   {Boolean(item.keyframes?.length) && (
                     <small>
-                      {item.keyframes!.length} keyframes persistidos ·
-                      interpolação linear
+                      {item.keyframes!.length} keyframes persistidos
                     </small>
                   )}
                   <details>
                     <summary>Keyframes essenciais</summary>
-                    <fieldset disabled={locked}>
+                    <fieldset disabled={clipLocked}>
                       <ClickoSelectMenu
                         label="Propriedade"
                         value={keyProperty}
@@ -965,13 +1059,17 @@ export function CanonicalVideoEditor({
                           ["y", "Posição Y"],
                           ["scale", "Escala"],
                           ["opacity", "Opacidade"],
+                          ["rotation", "Rotação"],
                         ]}
                         onChange={(v) => {
                           setKeyProperty(v as typeof keyProperty);
                           setKeyStart(v === "scale" ? 1 : 0);
-                          setKeyEnd(1);
+                          setKeyEnd(v === "rotation" ? 15 : 1);
                         }}
                       />
+                      <ClickoSelectMenu label="Curva de animação" value={keyEasing} options={[
+                        ['linear','Linear'],['ease-in-out','Entrada e saída suaves'],['ease-out','Desaceleração'],
+                      ]} onChange={value => setKeyEasing(value as typeof keyEasing)}/>
                       {number(
                         "Valor inicial",
                         keyStart,
@@ -979,12 +1077,12 @@ export function CanonicalVideoEditor({
                           ? 0.1
                           : keyProperty === "opacity"
                             ? 0
-                            : -1920,
+                            : keyProperty === "rotation" ? -360 : -1920,
                         keyProperty === "scale"
                           ? 4
                           : keyProperty === "opacity"
                             ? 1
-                            : 1920,
+                            : keyProperty === "rotation" ? 360 : 1920,
                         setKeyStart,
                       )}
                       {number(
@@ -994,12 +1092,12 @@ export function CanonicalVideoEditor({
                           ? 0.1
                           : keyProperty === "opacity"
                             ? 0
-                            : -1920,
+                            : keyProperty === "rotation" ? -360 : -1920,
                         keyProperty === "scale"
                           ? 4
                           : keyProperty === "opacity"
                             ? 1
-                            : 1920,
+                            : keyProperty === "rotation" ? 360 : 1920,
                         setKeyEnd,
                       )}
                       <button
@@ -1018,6 +1116,7 @@ export function CanonicalVideoEditor({
                                 property: keyProperty,
                                 frame: item.timeline.durationFrames,
                                 value: keyEnd,
+                                easing: keyEasing,
                               },
                             ],
                           })
@@ -1034,7 +1133,7 @@ export function CanonicalVideoEditor({
               )}
               <button
                 disabled={
-                  locked ||
+                  clipLocked ||
                   track?.kind === "caption" ||
                   Boolean(item.keyframes?.length)
                 }
@@ -1047,13 +1146,21 @@ export function CanonicalVideoEditor({
               >
                 <Scissors size={15} /> Dividir no cursor
               </button>
+              <button type="button" disabled={clipLocked} onClick={() => {
+                const id = crypto.randomUUID();
+                const next = duplicateClip(timeline, item.id, id);
+                if (next === timeline) { setError('O clipe duplicado excede o limite de duração.'); return; }
+                change(next); selectItem(id);
+              }}><Copy size={15}/> Duplicar</button>
+              {track?.kind !== 'caption' && <button type="button" disabled={clipLocked} aria-pressed={item.enabled !== false}
+                onClick={() => updateItem({ enabled: item.enabled === false })}>{item.enabled === false ? 'Ativar clipe' : 'Desativar clipe'}</button>}
               <button
-                disabled={locked}
+                disabled={clipLocked}
                 onClick={() => {
                   change({
                     ...timeline,
                     tracks: timeline.tracks.map((t) =>
-                      t.kind === "marker"
+                      t.kind === "marker" || t.kind === "mask"
                         ? t
                         : {
                             ...t,
@@ -1073,8 +1180,7 @@ export function CanonicalVideoEditor({
             <p>Selecione um clipe ou título para ajustar seus parâmetros.</p>
           )}
         </aside> : undefined}
-      timeline={<section className="cv-timeline">
-        <header>
+      timelineToolbar={<header className="cv-timeline-controls">
           <h3>Timeline multipista</h3>
           <label>
             Cursor {Math.round((playhead / fps) * 100) / 100}s
@@ -1083,18 +1189,7 @@ export function CanonicalVideoEditor({
               min={0}
               max={timeline.durationFrames - 1}
               value={Math.min(playhead, timeline.durationFrames - 1)}
-              onChange={(e) => {
-                const frame = Number(e.target.value);
-                setPlayhead(frame);
-                if (
-                  videoRef.current &&
-                  Number.isFinite(videoRef.current.duration)
-                )
-                  videoRef.current.currentTime = Math.min(
-                    frame / fps,
-                    videoRef.current.duration,
-                  );
-              }}
+              onChange={(e) => seek(Number(e.target.value))}
             />
           </label>
           {number(
@@ -1113,8 +1208,11 @@ export function CanonicalVideoEditor({
             (v) => change({ ...timeline, durationFrames: Math.round(v * fps) }),
             1,
           )}
+          <label>Tipo de faixa<select value={trackKind} disabled={locked} onChange={e => setTrackKind(e.target.value as typeof trackKind)}>
+            <option value="video">Vídeo</option><option value="audio">Áudio</option><option value="overlay">Sobreposição</option><option value="caption">Texto / legendas</option>
+          </select></label>
           <button
-            disabled={locked}
+            disabled={locked || timeline.tracks.length >= 16}
             onClick={() =>
               change({
                 ...timeline,
@@ -1122,10 +1220,10 @@ export function CanonicalVideoEditor({
                   ...timeline.tracks,
                   {
                     id: crypto.randomUUID(),
-                    kind: "video",
-                    name: `Vídeo ${timeline.tracks.length + 1}`,
-                    clips: [],
-                    muted: false,
+                    kind: trackKind,
+                    name: `${{video:'Vídeo',audio:'Áudio',overlay:'Sobreposição',caption:'Texto'}[trackKind]} ${timeline.tracks.length + 1}`,
+                    ...(trackKind === 'caption' ? { cues: [] } : { clips: [] }),
+                    ...(['video','audio'].includes(trackKind) ? { muted: false } : {}),
                     locked: false,
                   },
                 ],
@@ -1134,7 +1232,11 @@ export function CanonicalVideoEditor({
           >
             <Plus size={15} /> Faixa
           </button>
-        </header>
+          <button type="button" aria-pressed={snap} onClick={() => setSnap(v => !v)}>Snap</button>
+          <label>Zoom<input type="range" aria-label="Zoom da timeline" min={1} max={4} step={0.25} value={zoom} onChange={e => setZoom(Number(e.target.value))}/></label>
+          <label className="cv-autosave"><input type="checkbox" checked={autoSave} onChange={e => setAutoSave(e.target.checked)}/> Salvamento automático</label>
+        </header>}
+      timeline={<section className="cv-timeline">
         <details className="studio-fold cv-title-entry"><summary>Adicionar título ou chamada à ação</summary>
         <div className="cv-title-add">
           <Type size={17} />
@@ -1146,7 +1248,7 @@ export function CanonicalVideoEditor({
             placeholder="Escreva um título ou chamada à ação…"
           />
           <button
-            disabled={locked || !title.trim()}
+            disabled={locked || !title.trim() || (timeline.tracks.length >= 16 && !timeline.tracks.some(row => row.kind === 'caption' && !row.locked))}
             onClick={() => {
               const id = crypto.randomUUID();
               const cue: Item = {
@@ -1172,15 +1274,17 @@ export function CanonicalVideoEditor({
                 motion: {},
                 keyframes: [],
               };
+              const captions = (track?.kind === 'caption' && !track.locked ? track : timeline.tracks.find(row => row.kind === 'caption' && !row.locked));
+              const caption = animate(cue, "slide", fps);
               change({
                 ...timeline,
-                tracks: [
+                tracks: captions ? timeline.tracks.map(row => row.id === captions.id ? { ...row, cues: [...items(row), caption] } : row) : [
                   ...timeline.tracks,
                   {
                     id: crypto.randomUUID(),
                     kind: "caption",
                     name: "Título / CTA",
-                    cues: [animate(cue, "slide", fps)],
+                    cues: [caption],
                     locked: false,
                   },
                 ],
@@ -1200,16 +1304,20 @@ export function CanonicalVideoEditor({
           reposicioná-lo.
         </p>
         </details>
-        <div className="cv-tracks">
+        <div className="cv-track-scroll"><div className="cv-tracks" style={{ width: `${zoom * 100}%` }}>
+          <div className="cv-track cv-ruler"><span>Tempo</span><div>{Array.from({ length: 6 }, (_, i) => <span key={i}>{(duration * i / 5).toFixed(1)} s</span>)}</div></div>
           {timeline.tracks
             .filter((t) => t.kind !== "marker")
             .map((row) => (
               <div className="cv-track" key={row.id}>
                 <div>
                   <strong>{row.name}</strong>
+                  <button type="button" disabled={locked} aria-pressed={Boolean(row.locked)} aria-label={`${row.locked ? 'Desbloquear' : 'Bloquear'} faixa ${row.name}`} onClick={() => change({
+                    ...timeline, tracks: timeline.tracks.map(track => track.id === row.id ? { ...track, locked: !track.locked } : track),
+                  })}>{row.locked ? <Lock size={13}/> : <Unlock size={13}/>}</button>
                   {(row.kind === "video" || row.kind === "audio") && (
                     <button
-                      disabled={locked}
+                      disabled={locked || row.locked}
                       onClick={() =>
                         change({
                           ...timeline,
@@ -1225,9 +1333,10 @@ export function CanonicalVideoEditor({
                 </div>
                 <div
                   className="cv-lane"
-                  onDragOver={(e) => e.preventDefault()}
+                  onDragOver={(e) => { if (!locked && !row.locked) e.preventDefault(); }}
                   onDrop={(e) => {
                     e.preventDefault();
+                    if (locked || row.locked) return;
                     const id = e.dataTransfer.getData("text/clicko-clip");
                     const box = e.currentTarget.getBoundingClientRect();
                     const frame = Math.round(
@@ -1236,8 +1345,12 @@ export function CanonicalVideoEditor({
                         Math.min(1, (e.clientX - box.left) / box.width),
                       ) * timeline.durationFrames,
                     );
-                    change(moveToTrack(timeline, id, row.id, frame));
+                    const asset = visibleAssets.find(entry => entry.id === e.dataTransfer.getData('text/clicko-asset'));
+                    if (asset) { void run(() => add(asset, { trackId: row.id, frame: snapFrame(frame, '', box.width) })); return; }
+                    change(moveToTrack(timeline, id, row.id, snapFrame(frame, id, box.width)));
                   }}
+                  onClick={e => { if (e.target !== e.currentTarget) return; const box = e.currentTarget.getBoundingClientRect();
+                    seek(Math.round((e.clientX - box.left) / box.width * timeline.durationFrames)); }}
                 >
                   <span
                     className="cv-playhead"
@@ -1245,15 +1358,14 @@ export function CanonicalVideoEditor({
                       left: `${(playhead / timeline.durationFrames) * 100}%`,
                     }}
                   />
-                  {items(row).map((clip) => (
+                  {items(row).map((clip) => <React.Fragment key={clip.id}>
                     <button
-                      className={clip.id === selected ? "is-selected" : ""}
-                      draggable={!locked}
+                      className={`cv-clip ${clip.id === selected ? "is-selected" : ""}`}
+                      draggable={!locked && !row.locked && !clip.locked}
                       onDragStart={(e) =>
                         e.dataTransfer.setData("text/clicko-clip", clip.id)
                       }
                       disabled={busy}
-                      key={clip.id}
                       style={{
                         left: `${(clip.timeline.startFrame / timeline.durationFrames) * 100}%`,
                         width: `${(clip.timeline.durationFrames / timeline.durationFrames) * 100}%`,
@@ -1265,16 +1377,68 @@ export function CanonicalVideoEditor({
                         {(clip.timeline.durationFrames / fps).toFixed(2)}s
                       </small>
                     </button>
-                  ))}
+                    {clip.id === selected && !locked && !row.locked && !clip.locked && !clip.keyframes?.length && row.kind !== 'caption' &&
+                      (['start','end'] as const).map(edge => {
+                        const frame = clip.timeline.startFrame + (edge === 'end' ? clip.timeline.durationFrames : 0);
+                        return <button key={edge} type="button" className="cv-trim-handle" style={{ left: `${frame / timeline.durationFrames * 100}%` }}
+                          aria-label={edge === 'start' ? 'Aparar início' : 'Aparar fim'}
+                          title="Arraste para aparar; setas ajustam um quadro"
+                          onPointerDown={e => {
+                            e.currentTarget.setPointerCapture(e.pointerId);
+                            trimPointer.current = { id: clip.id, edge, frame, pointer: e.pointerId, x: e.clientX, width: e.currentTarget.parentElement!.getBoundingClientRect().width };
+                          }}
+                          onPointerCancel={() => { trimPointer.current = null; }}
+                          onPointerUp={e => {
+                            const drag = trimPointer.current; trimPointer.current = null;
+                            if (!drag || drag.pointer !== e.pointerId || drag.width <= 0 || Math.abs(e.clientX - drag.x) < 2) return;
+                            const at = drag.frame + Math.round((e.clientX - drag.x) / drag.width * timeline.durationFrames);
+                            change(trimClip(timeline, drag.id, drag.edge, snapFrame(at, drag.id, drag.width)));
+                          }}
+                          onKeyDown={e => {
+                            if (!['ArrowLeft','ArrowRight'].includes(e.key)) return;
+                            e.preventDefault();
+                            change(trimClip(timeline, clip.id, edge, frame + (e.key === 'ArrowLeft' ? -1 : 1)));
+                          }}/>;
+                      })}
+                  </React.Fragment>)}
                 </div>
               </div>
             ))}
           {!timeline.tracks.length && (
             <p>Adicione um material para começar a montagem.</p>
           )}
-        </div>
+        </div></div>
       </section>}
     />
+    <StudioUtilityPanel title="Exportações de vídeo" open={exportsOpen} onClose={() => setExportsOpen(false)}>
+      <p>MP4 · H.264 / AAC. A proporção da sequência é preservada. O motor local suporta até 1920 px no lado maior.</p>
+      <fieldset disabled={locked || !runtime?.available} className="cv-export-options">
+        <label>Resolução<select value={exportOptions.resolution} onChange={e => setExportOptions(v => ({ ...v, resolution: e.target.value as ExportOptions['resolution'] }))}>
+          <option value="sequence">Da sequência · {doc.composition.pages[0].width} × {doc.composition.pages[0].height}</option>
+          <option value="720p">HD · lado maior 1280 px</option><option value="1080p">Full HD · lado maior 1920 px</option>
+        </select></label>
+        <label>Quadros por segundo<select value={exportOptions.fps ?? ''} onChange={e => setExportOptions(v => ({ ...v, fps: e.target.value ? Number(e.target.value) as ExportOptions['fps'] : null }))}>
+          <option value="">Da sequência · {fps.toFixed(2)} FPS</option>{[24,25,30,60].map(value => <option key={value} value={value}>{value} FPS</option>)}
+        </select></label>
+        <label>Bitrate de vídeo<select value={exportOptions.bitrateMbps} onChange={e => setExportOptions(v => ({ ...v, bitrateMbps: Number(e.target.value) as ExportOptions['bitrateMbps'] }))}>
+          <option value={3}>Econômico · 3 Mbps</option><option value={6}>Equilibrado · 6 Mbps</option><option value={10}>Alta qualidade · 10 Mbps</option>
+        </select></label>
+        <label>Nome do arquivo<input maxLength={80} value={exportOptions.filename ?? ''} onChange={e => setExportOptions(v => ({ ...v, filename: e.target.value }))} placeholder="Nome do projeto (opcional)"/></label>
+        <button type="button" className="vs-primary" disabled={!renderable} onClick={() => void run(async () => {
+          const filename = exportOptions.filename?.trim() || null;
+          if (filename && !/^[\p{L}\p{N}_ -]+$/u.test(filename)) throw new Error('Use letras, números, espaços, hífens ou sublinhados no nome.');
+          await render({ ...exportOptions, filename });
+        })}><Film size={15}/> Exportar MP4</button>
+        {!renderable && <p>Adicione ou ative um elemento na montagem para exportar.</p>}
+      </fieldset>
+      {active(job) && <p role="status">Exportação em andamento · {Math.round(job!.progress)}%</p>}
+      <p>Os arquivos concluídos são salvos na Biblioteca da Clicko.</p>
+      {exportHistory.length ? <ul className="cv-export-history">{exportHistory.map(entry => {
+        const asset = entry.status === 'succeeded' && typeof entry.result?.assetId === 'string' ? entry.result.assetId : undefined;
+        return <li key={entry.id}><span>{new Date(entry.createdAt).toLocaleString('pt-BR')} · {entry.status === 'succeeded' ? 'Concluído' : entry.status === 'failed' ? 'Falhou' : entry.status === 'cancelled' ? 'Cancelado' : 'Em processamento'}</span>
+          {asset && <><a href={videoOutputUrl(asset, activeAccount.workspaceId, activeClient?.id) + '&download=1'}><Download size={15}/> Baixar MP4</a><a href={studioCreationUrl(asset)} onClick={event => { if (!window.dispatchEvent(new Event('clicko:studio-before-leave', { cancelable: true }))) event.preventDefault(); }}>Ver na Biblioteca dos Studios</a></>}</li>;
+      })}</ul> : <p>Nenhuma exportação registrada neste projeto.</p>}
+    </StudioUtilityPanel>
     <StudioUtilityPanel title="Ferramentas de montagem assistida" open={assistanceOpen} onClose={() => setAssistanceOpen(false)}>
       <StudioKlicButton/><p>A conversa KLIC usa o projeto aberto. Os controles abaixo aplicam ferramentas à timeline salva.</p>
       <details className="vs-disclosure">

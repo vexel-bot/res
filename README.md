@@ -2,6 +2,43 @@
 
 Frontend React/TypeScript com Express como BFF autenticado e FastAPI como serviço de projetos, mídia e jobs. A identidade e as permissões continuam pertencendo à sessão Clicko; o navegador não recebe chaves de provedores.
 
+## Prévia local de proprietário
+
+Para abrir diretamente a prévia atual em `http://127.0.0.1:3026/dashboard` e
+reutilizar os projetos já salvos, use este perfil no Windows:
+
+```powershell
+$env:CLICKO_LOCAL_DATA_DIR='.codex-runtime/clicko-dev-motion-continuo'
+$env:PORT='3026'
+$env:CLICKO_LOCAL_STUDIO_PORT='8026'
+npm run local:owner
+```
+
+O servidor concede a sessão de proprietário apenas em localhost, sem login
+manual e sem modo DEV. Pare o perfil anterior antes de iniciar outro com os
+mesmos dados e portas (`npm run dev:stop`, com o mesmo diretório de dados).
+O login e as cobranças do ambiente comercial não são alterados.
+
+Se o executável portátil llama.cpp e os pesos Qwen 2.5 estiverem instalados em
+`.codex-runtime/klic-local-model`, o iniciador sobe a KLIC de texto junto com a
+prévia. Ela usa somente CPU local e não recorre ao Gemini em caso de falha. O
+acesso de proprietário não ativa voz, publicação externa ou geração remota.
+
+No Windows, o botão **Gerar imagem** pode usar o SD-Turbo local na prévia de
+proprietário. O adaptador executa no CPU, sem chave de provedor, aceita texto
+(sem edição de imagem ou anexos de referência) e entrega PNG de até 512 px pelo
+fluxo existente de cota, revisão e Biblioteca. Para configurar outra máquina,
+extraia o [pacote CPU x64 fixado](https://github.com/leejet/stable-diffusion.cpp/releases/tag/master-1104-5dcfa79)
+em `.codex-runtime/studio-local-image/runtime` e execute
+`node scripts/download-local-image.mjs`, que verifica o SHA-256 dos pesos e
+do decodificador oficial FP16 antes de instalá-los. O Studio prefere os pesos
+Q8 e a configuração Euler do SD-Turbo. Instalações existentes só com pesos Q4
+usam a configuração compatível com CPU. Cada pedido registra o modelo e a
+receita de geração usados, sem substituir resultados anteriores.
+Reinicie a prévia com `npm run local:owner`. Este perfil
+não é habilitado em produção; consulte a [página do modelo](https://huggingface.co/stabilityai/sd-turbo)
+para as condições de uso.
+
 ## Motion Gemini experimental · 24/10/2026
 
 Integração DEV opcional, **desligada por padrão**. Reutiliza o transporte Gemini,
@@ -21,11 +58,22 @@ Free Tier/faturamento desativado, quotas e autorização para a chave/modelo/usu
 Não há checkbox no navegador que conceda essa admissão. Nada deve ser faturado.
 
 Os modos A (regras locais) e B (Gemini) usam o mesmo editor e renderer; nenhum
-plano se aplica/renderiza automaticamente. A comparação com inferência real foi
-adiada pelo usuário para validação assistida; não foi simulada nem homologada.
+plano se aplica/renderiza automaticamente. Na validação assistida de 25/10,
+cadastro/catálogo e Free Tier do projeto informado foram confirmados, mas as
+três chamadas autorizadas falharam (503, 400 e 503). Nenhum plano válido ou MP4
+Gemini foi produzido. A adaptação do schema e do raciocínio foi testada
+localmente, não homologada por uma resposta real bem-sucedida.
+Veja [validação real de 25/10](CLICKO_MOTION_GEMINI_VALIDACAO_REAL_2026-10-25.md).
+Na recuperação posterior, a direção criativa foi separada dos comandos e passou
+a ser compilada deterministicamente no backend. O pipeline produziu um MP4
+offline de 5 s, identificado como fixture; isso **não homologa Gemini**. A prévia
+vazia/falha agora é explícita e bloqueia reprodução/exportação sem conteúdo.
+Novas inferências exigem consentimento transitório específico e a admissão
+financeira do servidor, que continua independente de qualquer checkbox.
+Veja [recuperação técnica e prova offline](CLICKO_MOTION_GEMINI_RECUPERACAO_2026-10-25.md).
 Veja [relatório, limites e reversão](CLICKO_MOTION_GEMINI_EXPERIMENTAL_2026-10-24.md).
-Publicação do código no GitHub autorizada em 25/10/2026. Isso não ativa o
-experimento, não comprova inferência real e não realiza deploy.
+Uma publicação anterior foi autorizada em 25/10/2026. As correções de recuperação
+atuais permanecem locais, sem push ou deploy. Publicar código não comprova inferência real.
 
 ## Revisão da experiência dos Studios · 24/10/2026
 

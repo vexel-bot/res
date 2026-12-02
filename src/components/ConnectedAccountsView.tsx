@@ -17,6 +17,7 @@ import { siFacebook, siInstagram, siPinterest, siThreads, siTiktok, siX, siYoutu
 import { useGovernance } from '../context/GovernanceContext';
 import { useOperations } from '../context/OperationsContext';
 import { hasPermission } from '../security/accessControl';
+import { providerSnapshotForAccount } from '../analytics/providerSnapshot';
 import type { ConnectedAccount, ConnectedResource, SocialPlatform } from '../types';
 import { connectedAccountsFromServer } from '../operations/socialConnections';
 import { ClickoLoader } from './ClickoLoader';
@@ -24,7 +25,7 @@ import { ClickoLoader } from './ClickoLoader';
 type VisiblePlatform = Extract<SocialPlatform, 'instagram' | 'facebook' | 'tiktok' | 'youtube' | 'linkedin' | 'threads' | 'pinterest' | 'x'>;
 type BusyState = 'connecting' | 'syncing' | 'testing';
 type SyncPreference = NonNullable<ConnectedAccount['syncPreferences']>[number];
-type ProviderState = { id: VisiblePlatform; name: string; configured: boolean; status: 'ready' | 'configuration_required'; missingConfiguration: string[] };
+type ProviderState = { id: VisiblePlatform; name: string; configured: boolean; externalEnabled?: boolean; available?: boolean; status: 'ready' | 'configuration_required' | 'external_disabled'; missingConfiguration: string[] };
 type ServerConnection = {
   id: string;
   clientId?: string;
@@ -38,6 +39,8 @@ type ServerConnection = {
   accountType?: string;
   createdAt?: string;
   scopes: string[];
+  selectedResourceIds?: string[];
+  syncPreferences?: SyncPreference[];
   status: 'connected' | 'expired' | 'permission_insufficient' | 'authorization_revoked' | 'error';
   capabilities: NonNullable<ConnectedAccount['capabilities']>;
   lastSyncedAt?: string;
@@ -216,20 +219,31 @@ export function ConnectedAccountsView() {
     return () => { active = false; };
   }, [refreshConnections]);
 
-  const loadResources = React.useCallback(async (account: ConnectedAccount) => {
-    const response = await fetch(`/api/integrations/${account.platform}/resources`, { headers: integrationHeaders });
+  const loadResources = React.useCallback(async (account: ConnectedAccount, selectSingleNewAccount = false) => {
+    const response = await fetch(`/api/integrations/${account.platform}/resources?connectionId=${encodeURIComponent(account.id)}`, { headers: integrationHeaders });
     const data = await response.json().catch(() => ({}));
     if (scopeRef.current !== activeWorkspace.id) return [];
     if (!response.ok) throw new Error(data.error || data.message || 'Não foi possível carregar os perfis disponíveis.');
     const resources = Array.isArray(data.resources) ? data.resources as ConnectedResource[] : [];
+    const autoSelect = selectSingleNewAccount && resources.length === 1 && account.selectedResourceIds === undefined;
+    const selectedResourceIds = autoSelect ? [resources[0].id] : account.selectedResourceIds || [];
+    const syncPreferences = account.syncPreferences || selectedPreferencesFor(account).filter(item => item !== 'analytics' || hasPermission(currentUser, 'analytics.read'));
+    if (autoSelect) {
+      const preferencesResponse = await fetch(`/api/integrations/connections/${encodeURIComponent(account.id)}/preferences`, {
+        method: 'PATCH', headers: integrationHeaders, body: JSON.stringify({ selectedResourceIds, syncPreferences }),
+      });
+      if (!preferencesResponse.ok) throw new Error((await preferencesResponse.json().catch(() => ({}))).error || 'Não foi possível salvar a seleção do canal.');
+    }
     updateConnectedAccount(account.id, {
       availableResources: resources,
-      selectedResourceIds: account.selectedResourceIds || [],
+      selectedResourceIds,
+      syncPreferences,
       permissions: Array.isArray(data.permissions) ? data.permissions : [],
       lastError: undefined,
     });
+    if (selectSingleNewAccount) setSelectedResources(selectedResourceIds);
     return resources;
-  }, [integrationHeaders, updateConnectedAccount]);
+  }, [activeWorkspace.id, currentUser, integrationHeaders, updateConnectedAccount]);
 
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -258,7 +272,7 @@ export function ConnectedAccountsView() {
           : reason === 'authorization_revoked' ? 'A autorização expirou ou foi revogada. Conecte novamente.'
             : reason === 'authorization_denied' ? 'A autorização foi cancelada na plataforma.'
               : 'A plataforma não concluiu a autorização. Tente novamente.';
-      updateConnectedAccount(account.id, { connected: false, connectionStatus: 'authorization_required', lastError: message });
+      if (!account.providerConnectionIds?.length) updateConnectedAccount(account.id, { connected: false, connectionStatus: 'authorization_required', lastError: message });
       setFeedback({ tone: 'error', message });
       return;
     }
@@ -269,7 +283,7 @@ export function ConnectedAccountsView() {
       setManagingId(connected.id);
       setSelectedResources(connected.selectedResourceIds || []);
       setSelectedPreferences(selectedPreferencesFor(connected));
-      return loadResources(connected);
+      return loadResources(connected, true);
     }).catch((error) => {
       setFeedback({ tone: 'error', message: error instanceof Error ? error.message : 'Não foi possível carregar os perfis disponíveis.' });
     });
@@ -293,7 +307,7 @@ export function ConnectedAccountsView() {
       const account = connectedAccountsFromServer(requestedWorkspace, connections.filter(item => item.provider === platform), accounts)[0];
       if (!account) throw new Error('A rede não confirmou a conta selecionada.');
       setManagingId(account.id);
-      await loadResources(account);
+      await loadResources(account, true);
       setFeedback({ tone: 'neutral', message: `${selectedPendingIds.length} conta(s) conectada(s) com sucesso.` });
     } catch (error) {
       if (scopeRef.current === requestedWorkspace) setFeedback({ tone: 'error', message: error instanceof Error ? error.message : 'Não foi possível concluir a seleção.' });
@@ -315,13 +329,13 @@ export function ConnectedAccountsView() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.authorizationUrl) throw new Error(data.error || data.message || 'Não foi possível iniciar a autorização.');
       if (scopeRef.current !== activeWorkspace.id) return;
-      updateConnectedAccount(account.id, { connectionStatus: 'connecting', lastError: undefined });
+      if (!account.providerConnectionIds?.length) updateConnectedAccount(account.id, { connectionStatus: 'connecting', lastError: undefined });
       setConnectionPickerOpen(false);
       window.location.assign(data.authorizationUrl);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Não foi possível iniciar a autorização.';
       if (scopeRef.current !== activeWorkspace.id) return;
-      updateConnectedAccount(account.id, { connected: false, connectionStatus: 'authorization_required', lastError: message });
+      if (!account.providerConnectionIds?.length) updateConnectedAccount(account.id, { connected: false, connectionStatus: 'authorization_required', lastError: message });
       setFeedback({ tone: 'error', message });
       setBusyPlatforms((current) => ({ ...current, [platform]: undefined }));
     }
@@ -354,6 +368,11 @@ export function ConnectedAccountsView() {
         body: JSON.stringify({ clientId: environmentMode === 'company' ? selectedClientId || null : null }),
       });
       if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Não foi possível salvar o vínculo da conta.');
+      const preferencesResponse = await fetch(`/api/integrations/connections/${encodeURIComponent(managingAccount.id)}/preferences`, {
+        method: 'PATCH', headers: integrationHeaders,
+        body: JSON.stringify({ selectedResourceIds: selectedResources, syncPreferences: selectedPreferences }),
+      });
+      if (!preferencesResponse.ok) throw new Error((await preferencesResponse.json().catch(() => ({}))).error || 'Não foi possível salvar as preferências da conta.');
       if (scopeRef.current !== requestedWorkspace) return;
       await refreshConnections();
     } catch (error) {
@@ -364,8 +383,6 @@ export function ConnectedAccountsView() {
       clientId: environmentMode === 'company' ? selectedClientId || undefined : undefined,
       selectedResourceIds: selectedResources,
       syncPreferences: selectedPreferences,
-      connectionStatus: 'connected',
-      lastError: undefined,
     });
     setManagingId(undefined);
     setFeedback({ tone: 'neutral', message: `Preferências do ${platformLabel(managingAccount.platform)} salvas somente em ${activeWorkspace.name}.` });
@@ -383,13 +400,31 @@ export function ConnectedAccountsView() {
       const response = await fetch(`/api/integrations/${account.platform}/sync`, {
         method: 'POST',
         headers: integrationHeaders,
-        body: JSON.stringify({ connectionId: account.id, selectedResourceIds: account.selectedResourceIds || [], syncPreferences: account.syncPreferences || [] }),
+        body: JSON.stringify({ connectionId: account.id, selectedResourceIds: account.selectedResourceIds || [], syncPreferences: account.syncPreferences || selectedPreferencesFor(account) }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || data.message || 'A sincronização não pôde ser concluída.');
       if (scopeRef.current !== activeWorkspace.id) return;
-      updateConnectedAccount(account.id, { connectionStatus: 'synced', lastSync: data.syncedAt || new Date().toISOString(), lastError: undefined, ...(data.analytics && data.analytics.dataStatus !== 'unavailable' ? { analytics: data.analytics } : {}) });
-      setFeedback({ tone: 'neutral', message: data.analyticsMessage || `${platformLabel(account.platform)} sincronizado com sucesso.` });
+      const syncedAt = data.syncedAt || new Date().toISOString();
+      updateConnectedAccount(account.id, { connectionStatus: 'synced', lastSync: syncedAt, lastError: undefined });
+      let message = data.analyticsMessage || `${platformLabel(account.platform)} sincronizado com sucesso.`;
+      if (selectedPreferencesFor(account).includes('analytics') && account.capabilities?.canReadAnalytics && hasPermission(currentUser, 'analytics.read')) {
+        try {
+          const metricsResponse = await fetch(`/api/integrations/connections/${encodeURIComponent(account.id)}/analytics`, { headers: integrationHeaders });
+          const metrics = await metricsResponse.json().catch(() => ({}));
+          if (scopeRef.current !== activeWorkspace.id) return;
+          if (!metricsResponse.ok || !metrics.analytics?.metrics || !metrics.analytics?.to) throw new Error(metrics.error || 'o provedor não retornou dados.');
+          updateConnectedAccount(account.id, { analytics: providerSnapshotForAccount({
+            connectionId: account.id, provider: account.platform, from: metrics.analytics.from,
+            to: metrics.analytics.to, metrics: metrics.analytics.metrics, updatedAt: new Date().toISOString(),
+          }) });
+          message = `${platformLabel(account.platform)} sincronizado com métricas reais.`;
+        } catch (error) {
+          if (scopeRef.current !== activeWorkspace.id) return;
+          message = `Perfil sincronizado. Métricas indisponíveis: ${error instanceof Error ? error.message : 'falha ao consultar o provedor.'}`;
+        }
+      }
+      setFeedback({ tone: 'neutral', message });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'A sincronização não pôde ser concluída.';
       if (scopeRef.current !== activeWorkspace.id) return;
@@ -404,7 +439,7 @@ export function ConnectedAccountsView() {
     setBusyPlatforms(current => ({ ...current, [account.platform as VisiblePlatform]: 'testing' }));
     setFeedback(undefined);
     try {
-      const response = await fetch(`/api/integrations/${account.platform}/test`, { method: 'POST', headers: integrationHeaders, body: '{}' });
+      const response = await fetch(`/api/integrations/${account.platform}/test`, { method: 'POST', headers: integrationHeaders, body: JSON.stringify({ connectionId: account.id }) });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data.healthy !== true) throw new Error(data.error || 'A conexão precisa ser renovada.');
       if (scopeRef.current !== activeWorkspace.id) return;
@@ -540,19 +575,21 @@ export function ConnectedAccountsView() {
             const providerState = providerStates[definition.id];
             const busy = busyPlatforms[definition.id];
             const connected = hasExistingConnection(account);
-            const unavailable = providerState?.configured === false;
+            const unavailable = !providerState || providerState.configured === false || providerState.available === false;
             return <button key={definition.id} type="button" disabled={Boolean(busy) || unavailable} onClick={() => connect(definition.id)} className="group flex min-h-[70px] items-center gap-3 rounded-xl border border-white/[0.065] bg-white/[0.018] p-3 text-left transition hover:border-white/[0.13] hover:bg-white/[0.035] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7F50]/35 disabled:cursor-not-allowed disabled:opacity-45">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-white/[0.06] bg-black/20 text-[rgba(255,255,255,0.82)] transition group-hover:text-white"><SocialIcon definition={definition} /></span>
               <span className="min-w-0 flex-1">
                 <strong className="block text-[10px] font-semibold text-white">{definition.name}</strong>
                 <span className={`mt-1 block text-[9px] ${unavailable ? 'text-[#808080]' : connected ? 'text-[#FF7F50]' : 'text-[#808080]'}`}>
-                  {busy === 'connecting' ? 'Abrindo autorização…' : unavailable ? 'Configuração necessária' : connected ? 'Conectada · adicionar outra' : 'Disponível para conectar'}
+                  {busy === 'connecting' ? 'Abrindo autorização…' : !providerState ? 'Verificando disponibilidade…' : providerState.status === 'external_disabled' ? 'Integrações externas desativadas neste ambiente' : unavailable ? 'Configuração necessária' : connected ? 'Conectada · adicionar outra' : 'Disponível para conectar'}
                 </span>
+                {providerState?.missingConfiguration.length ? <span className="mt-1 block break-words text-[9px] leading-relaxed text-[#808080]">Pendente: {providerState.missingConfiguration.map(key => key === 'REDIRECT_URI_ORIGIN_MISMATCH' ? 'URL de retorno aponta para outro endereço da Clicko' : key).join(', ')}</span> : null}
               </span>
               {busy === 'connecting' ? <ClickoLoader size="tiny" label="Conectando conta" /> : connected ? <Check className="h-4 w-4 text-[#FF7F50]" /> : <Plus className="h-4 w-4 text-[#808080] transition group-hover:text-[#FF7F50]" />}
             </button>;
           })}
         </div>
+        {Object.values(providerStates).some(provider => provider.externalEnabled === false) && <p role="status" className="mt-4 rounded-lg border border-[#F28500]/20 p-3 text-[10px] leading-relaxed text-[#F28500]">As integrações externas estão desativadas no perfil local atual. A conexão real exige um ambiente autenticado com integrações habilitadas, além da configuração do aplicativo de cada rede.</p>}
         <p className="mt-4 text-[9px] leading-relaxed text-[#808080]">A autorização acontece no site oficial de cada plataforma. A Clicko não solicita suas senhas.</p>
       </section>
     </div>}
@@ -569,7 +606,7 @@ export function ConnectedAccountsView() {
           <h3 className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[rgba(255,255,255,0.72)]">Perfis, páginas e canais</h3>
           {managingAccount.availableResources?.length ? <div className="mt-3 space-y-2">{managingAccount.availableResources.map((resource) => {
             const selected = selectedResources.includes(resource.id);
-            return <button key={resource.id} type="button" onClick={() => setSelectedResources((current) => selected ? current.filter((id) => id !== resource.id) : [...current, resource.id])} className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${selected ? 'border-[#FF7F50]/25 bg-[#FF7F50]/[0.045]' : 'border-white/[0.06] bg-white/[0.018] hover:border-white/[0.11]'}`}>
+            return <button key={resource.id} type="button" aria-pressed={selected} onClick={() => setSelectedResources((current) => selected ? current.filter((id) => id !== resource.id) : [...current, resource.id])} className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${selected ? 'border-[#FF7F50]/25 bg-[#FF7F50]/[0.045]' : 'border-white/[0.06] bg-white/[0.018] hover:border-white/[0.11]'}`}>
               {resource.avatar ? <img src={resource.avatar} alt="" className="h-9 w-9 rounded-lg object-cover" /> : <span className="grid h-9 w-9 place-items-center rounded-lg bg-black/20 text-[9px] font-semibold uppercase text-[#808080]">{resource.type.slice(0, 2)}</span>}
               <span className="min-w-0 flex-1"><strong className="block truncate text-[10px] font-medium text-white">{resource.name}</strong><span className="mt-0.5 block truncate text-[9px] text-[#808080]">{resource.handle || ({ profile: 'Perfil', page: 'Página', channel: 'Canal', board: 'Pasta', organization: 'Organização' }[resource.type])}</span></span>
               <span className={`grid h-4 w-4 place-items-center rounded border ${selected ? 'border-[#FF7F50] bg-[#FF7F50] text-[#000000]' : 'border-white/15'}`}>{selected && <Check className="h-3 w-3" />}</span>
@@ -603,7 +640,7 @@ export function ConnectedAccountsView() {
           <h3 className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[rgba(255,255,255,0.72)]">Dados sincronizados</h3>
           <div className="mt-3 space-y-2">{syncOptions.map((option) => {
             const selected = selectedPreferences.includes(option.id);
-            const supported = supportsPreference(managingAccount, option.id);
+            const supported = supportsPreference(managingAccount, option.id) && (option.id !== 'analytics' || hasPermission(currentUser, 'analytics.read'));
             return <button key={option.id} type="button" disabled={!supported} onClick={() => setSelectedPreferences((current) => selected ? current.filter((id) => id !== option.id) : [...current, option.id])} className="flex w-full items-center gap-3 rounded-xl border border-white/[0.055] bg-white/[0.015] p-3 text-left transition hover:border-white/[0.1] disabled:cursor-not-allowed disabled:opacity-45">
               <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${selected ? 'bg-[#FF7F50]' : 'bg-white/[0.09]'}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition ${selected ? 'left-[18px]' : 'left-0.5'}`} /></span>
               <span><strong className="block text-[10px] font-medium text-[rgba(255,255,255,0.88)]">{option.label}{!supported ? ' · Indisponível nesta autorização' : ''}</strong><span className="mt-0.5 block text-[8px] leading-relaxed text-[#808080]">{option.description}</span></span>

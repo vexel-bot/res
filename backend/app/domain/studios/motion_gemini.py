@@ -1,6 +1,8 @@
 """DEV-only settings; the API never accepts a browser assertion of free billing."""
 
-from pydantic import Field, SecretStr
+from typing import Literal
+
+from pydantic import Field, SecretStr, model_validator
 
 from .agents import AgentOutput
 from .contracts import StudioContract
@@ -56,4 +58,41 @@ class MotionCreativeDirection(StudioContract):
 
 
 class MotionAgentOutput(AgentOutput):
+    """Legacy stored output; new remote plans never use executable commands."""
+
     direction: MotionCreativeDirection
+
+
+class MotionPlanIdentity(StudioContract):
+    background: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
+    text_color: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
+    primary_color: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
+    accent_color: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
+
+
+class MotionPlanScene(StudioContract):
+    title: str = Field(min_length=1, max_length=80)
+    duration_seconds: int = Field(ge=1, le=20, strict=True)
+    headline: str = Field(min_length=1, max_length=100)
+    supporting_text: str = Field(max_length=160)
+    graphic: Literal["circle", "bars", "card"]
+    movement: Literal["fade", "rise", "slide"]
+    transition: Literal["cut", "fade"]
+
+
+class MotionCreativePlanV1(StudioContract):
+    """Declarative direction only: no commands, geometry, assets, scripts or URLs."""
+
+    concept: str = Field(min_length=1, max_length=500)
+    duration_seconds: int = Field(ge=3, le=120, strict=True)
+    identity: MotionPlanIdentity
+    scenes: list[MotionPlanScene] = Field(min_length=1, max_length=6)
+    visual_mode: Literal["standard", "continuous_silent", "editorial_depth_silent"] = "standard"
+
+    @model_validator(mode="after")
+    def coherent_duration(self):
+        if sum(scene.duration_seconds for scene in self.scenes) != self.duration_seconds:
+            raise ValueError("motion_plan_scene_duration_mismatch")
+        if any(not scene.headline.strip() or not scene.title.strip() for scene in self.scenes):
+            raise ValueError("motion_plan_text_required")
+        return self

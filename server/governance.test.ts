@@ -215,9 +215,9 @@ test('governance API regression audit', async t => {
     assert.equal(ownUsage.resources.klic_credits.limit, 1);
     assert.deepEqual(Object.keys(ownUsage.memberUsage), [analystInvite.id], 'members only receive their own usage');
     const beforeAddOn = await (await call('/usage')).json();
-    assert.equal((await call('/subscription/add-ons', 'POST', { resource: 'klic_credits', quantity: 25 })).status, 201);
+    assert.equal((await call('/subscription/add-ons', 'POST', { resource: 'klic_credits', quantity: 25 })).status, 409);
     const afterAddOn = await (await call('/usage')).json();
-    assert.equal(afterAddOn.resources.klic_credits.limit, beforeAddOn.resources.klic_credits.limit + 25);
+    assert.equal(afterAddOn.resources.klic_credits.limit, beforeAddOn.resources.klic_credits.limit);
 
     const analystLicense = (await (await call('/licenses')).json()).find((license: any) => license.memberId === analystInvite.id);
     assert.ok(analystLicense);

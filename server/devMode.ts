@@ -9,7 +9,10 @@ const sessions = new Map<string, number>();
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 
 export function devConfiguration(env = process.env, bundled = false) {
-  if (env.CLICKO_DEV_MODE !== 'true') return undefined;
+  const developer = env.CLICKO_DEV_MODE === 'true';
+  const owner = env.CLICKO_LOCAL_OWNER_MODE === 'true';
+  if (!developer && !owner) return undefined;
+  if (developer && owner) throw new Error('LOCAL_PROFILE_MODES_CONFLICT');
   if (env.NODE_ENV !== 'development' || bundled) throw new Error('DEV_REQUIRES_LOCAL_SOURCE_DEVELOPMENT');
   if (!['127.0.0.1', 'localhost'].includes(env.CLICKO_PREVIEW_HOST || '')) throw new Error('DEV_REQUIRES_LOOPBACK_BIND');
   if (env.CLICKO_DEV_AUTH_BYPASS === 'true') throw new Error('DEV_GLOBAL_BYPASS_FORBIDDEN');
@@ -46,16 +49,16 @@ export function devConfiguration(env = process.env, bundled = false) {
         || publicUrl.port !== String(env.PORT) || publicUrl.username || publicUrl.password
         || publicUrl.pathname !== '/' || publicUrl.search || publicUrl.hash) throw new Error('DEV_PUBLIC_PREVIEW_FORBIDDEN');
   }
-  return { root, port: Number(env.PORT || 3018) };
+  return { root, port: Number(env.PORT || 3018), mode: owner ? 'owner' as const : 'development' as const };
 }
 
 function loopback(address: string | undefined) {
   return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
 }
 
-export function isLocalDevRequest(req: Request) {
-  const config = devConfiguration();
-  if (!config || !loopback(req.socket.localAddress) || !loopback(req.socket.remoteAddress)) return false;
+/** A development identity must never be supplied to LAN/proxy/cross-site traffic. */
+export function isDirectLoopbackRequest(req: Request) {
+  if (!loopback(req.socket.localAddress) || !loopback(req.socket.remoteAddress)) return false;
   if (Object.keys(req.headers).some(name => name === 'forwarded' || name.startsWith('x-forwarded-') || name === 'x-real-ip')) return false;
   try {
     const host = new URL('http://' + req.headers.host);
@@ -66,6 +69,10 @@ export function isLocalDevRequest(req: Request) {
     const site = req.header('sec-fetch-site');
     return !site || site === 'same-origin' || site === 'none';
   } catch { return false; }
+}
+
+export function isLocalDevRequest(req: Request) {
+  return Boolean(devConfiguration()) && isDirectLoopbackRequest(req);
 }
 
 const cookie = (value: string, seconds: number) => `${DEV_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${seconds}`;
@@ -97,14 +104,16 @@ export function revokeDevSession(req: Request, res: Response) {
 }
 
 export const devNetworkBoundary: RequestHandler = (req, res, next) => {
-  if (!devConfiguration()) return next();
-  if (!isLocalDevRequest(req)) return void res.status(403).json({ code: 'DEV_LOCAL_REQUEST_REQUIRED', error: 'O modo DEV aceita somente conexão local direta.' });
+  const config = devConfiguration();
+  if (!config) return next();
+  const label = config.mode === 'owner' ? 'acesso local' : 'modo DEV';
+  if (!isLocalDevRequest(req)) return void res.status(403).json({ code: 'DEV_LOCAL_REQUEST_REQUIRED', error: `O ${label} aceita somente conexão local direta.` });
   if (req.path.startsWith('/api/governance/billing') || /\/api\/governance\/clients\/[^/]+\/(invite|checkout|managed-checkout|activate)/.test(req.path))
-    return void res.status(403).json({ code: 'DEV_EXTERNAL_PAYMENT_DISABLED', error: 'Contratação e pagamentos estão desativados no ambiente DEV.' });
+    return void res.status(403).json({ code: 'DEV_EXTERNAL_PAYMENT_DISABLED', error: `Contratação e pagamentos estão desativados no ${label}.` });
   if (['/api/governance/auth/signup', '/api/governance/workspaces/register'].includes(req.path)
       || req.method !== 'GET' && req.path.startsWith('/api/governance/subscription'))
-    return void res.status(403).json({ code: 'DEV_FIXED_WORKSPACE', error: 'O ambiente DEV utiliza sua identidade, workspace e plano locais reservados.' });
+    return void res.status(403).json({ code: 'DEV_FIXED_WORKSPACE', error: `O ${label} utiliza sua identidade e workspace locais reservados.` });
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.path.startsWith('/api/integrations'))
-    return void res.status(503).json({ code: 'DEV_EXTERNAL_INTEGRATION_DISABLED', error: 'A integração externa não é executada no modo DEV. As ferramentas locais continuam disponíveis.' });
+    return void res.status(503).json({ code: 'DEV_EXTERNAL_INTEGRATION_DISABLED', error: `A integração externa não é executada no ${label}. As ferramentas locais continuam disponíveis.` });
   next();
 };

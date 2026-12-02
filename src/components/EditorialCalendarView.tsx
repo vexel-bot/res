@@ -353,7 +353,7 @@ export const EditorialCalendarView: React.FC<EditorialCalendarViewProps> = ({ po
     }
     addPosts([post]);
     if (needsApproval) {
-      const approval = await createApproval({ contentId: post.id, title: post.title, copy: post.copy, platform: post.platform, format: post.format, scheduledAt: post.scheduledAt, campaignId: post.campaignId, strategyId: post.strategyId });
+      const approval = await createApproval({ clientId: post.clientId, contentId: post.id, title: post.title, copy: post.copy, platform: post.platform, format: post.format, scheduledAt: post.scheduledAt, campaignId: post.campaignId, strategyId: post.strategyId });
       if (calendarScope.current !== activeWorkspace.id) return;
       if (!approval) {
         updatePosts((current) => current.map((item) => item.id === post.id ? { ...item, status: 'draft' } : item));

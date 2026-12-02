@@ -38,6 +38,8 @@ export type StoredSocialConnection = {
   scopes: string[];
   status: SocialConnectionStatus;
   capabilities: SocialCapabilities;
+  selectedResourceIds?: string[];
+  syncPreferences?: Array<'profile' | 'publishing' | 'analytics'>;
   lastSyncedAt?: string;
   lastError?: string;
   providerMetadata: Record<string, string | number | boolean | string[]>;

@@ -1,4 +1,5 @@
 import React from "react";
+import { AdCopyProcessPanel } from '../shared/AdCopyProcessPanel';
 import {
   ArrowRight,
   AudioLines,
@@ -11,6 +12,8 @@ import {
   Layers3,
   LoaderCircle,
   Megaphone,
+  Maximize,
+  Minimize,
   MonitorPlay,
   Plus,
   RefreshCw,
@@ -46,6 +49,10 @@ import { VideoEditor } from "./VideoEditor";
 import { CanonicalVideoEditor } from "./CanonicalVideoEditor";
 import { LegacyVideoProjects } from "./LegacyVideoProjects";
 import { VideoProjectTools } from "./VideoProjectTools";
+import { VideoGenerationPanel } from "./VideoGenerationPanel";
+import { VideoProjectCatalog } from "./VideoProjectCatalog";
+import { readVideoPlan, withVideoPlan, type VideoPlan } from "./videoProduction";
+import "./video-production.css";
 import { workflowHint } from "./videoUsability";
 import {
   dimensions,
@@ -72,6 +79,7 @@ const AREAS = [
   { id: "editor", name: "Editor de vídeo", icon: Film },
   { id: "motion", name: "Motion design", icon: Layers3 },
   { id: "ad", name: "Criar anúncio", icon: Megaphone },
+  { id: "projects", name: "Projetos recentes", icon: FolderOpen },
 ] as const;
 type SceneCapability = {
   state: "unavailable" | "experimental" | "qualified";
@@ -87,7 +95,7 @@ type VideoStudioProps = {
   requestedArea?: VideoArea;
   onAreaChange?: (area: VideoArea) => void;
 };
-type VideoNavigationState = { brief: VideoBrief; project?: CraftDocument; assets: AssetRecord[]; materials: string[]; dirty: boolean };
+type VideoNavigationState = { brief: VideoBrief; project?: CraftDocument; assets: AssetRecord[]; materials: string[]; dirty: boolean; plan?: VideoPlan };
 export function VideoStudio(props: VideoStudioProps) {
   const data = useProductData();
   if (!data.activeWorkspace || !data.bootstrap || data.status !== 'ready') return <section className="vs-root" role={data.error ? 'alert' : 'status'}><p>{data.error || 'Carregando seu ambiente de vídeo…'}</p>{data.error && <button onClick={() => void data.refresh()}>Tentar novamente</button>}</section>;
@@ -113,6 +121,8 @@ function VideoRoom({
     recovered?.brief || initialVideoBrief(initialBrief),
   );
   const [project, setProject] = React.useState<CraftDocument | undefined>(recovered?.project);
+  const [plan, setPlan] = React.useState(() => readVideoPlan(recovered?.plan ?? recovered?.project?.composition.narrative?.videoProduction));
+  const changePlan = (value: VideoPlan) => { briefVersionRef.current++; setPlan(value); setDirty(true); };
   const [projects, setProjects] = React.useState<CraftDocument[]>([]);
   const [addedAssets, setAddedAssets] = React.useState<AssetRecord[]>(recovered?.assets || []);
   const [materials, setMaterials] = React.useState<string[]>(recovered?.materials || []);
@@ -129,6 +139,25 @@ function VideoRoom({
   const [dirty, setDirty] = React.useState(recovered?.dirty || false);
   const [reload, setReload] = React.useState(0);
   const [showProjects, setShowProjects] = React.useState(false);
+  const [focused, setFocused] = React.useState(false);
+  const editingFocused = area === 'editor' && focused;
+  const roomRef = React.useRef<HTMLElement>(null);
+  React.useLayoutEffect(() => {
+    if (editingFocused) roomRef.current?.closest('.clicko-main-stage')?.scrollTo({ top:0, behavior:'instant' });
+  }, [editingFocused]);
+  React.useEffect(() => {
+    if (area !== 'editor') setFocused(false);
+  }, [area]);
+  React.useEffect(() => {
+    if (!editingFocused) return;
+    const exitFocus = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.fullscreenElement || document.querySelector('[role="listbox"], [role="dialog"]')) return;
+      if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      setFocused(false);
+    };
+    window.addEventListener('keydown', exitFocus);
+    return () => window.removeEventListener('keydown', exitFocus);
+  }, [editingFocused]);
   const [servicesOpen, setServicesOpen] = React.useState(false);
   const [model, setModel] = React.useState<ModelSelection>({
     available: false,
@@ -151,6 +180,20 @@ function VideoRoom({
     };
   }, []);
   const workspaceId = data.activeWorkspace?.id;
+  const libraryQuery = new URLSearchParams(window.location.search);
+  const libraryAssetId = project?.documentId === libraryQuery.get('document') ? libraryQuery.get('asset') || undefined : undefined;
+  const openedLibraryProject = React.useRef(false);
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('document');
+    if (!workspaceId || !id || openedLibraryProject.current || (requestedArea !== 'editor' && requestedArea !== 'ai')) return;
+    openedLibraryProject.current = true;
+    void run(async () => {
+      const target = await productApi.studioDocument(id) as CraftDocument;
+      if (target.workspaceId !== workspaceId || !['video', 'presenter'].includes(target.contentType)) throw new Error('Projeto indisponível neste ambiente.');
+      await openProject(target, requestedArea);
+    });
+  }, [workspaceId, requestedArea]);
   const engine =
     (!project && area === "motion") ||
     project?.nativeEditorState?.engine === "effectcraft" ||
@@ -181,8 +224,17 @@ function VideoRoom({
       : project;
   const canonicalActive = area === 'editor' && Boolean(currentDoc && !currentDoc.nativeEditorState && currentDoc.composition.mediaTimeline);
   React.useEffect(() => {
-    writeStudioSession(sessionKey, { brief, project:currentDoc, assets:addedAssets, materials, dirty } satisfies VideoNavigationState);
-  }, [sessionKey, brief, currentDoc, addedAssets, materials, dirty]);
+    const open = (event: Event) => {
+      const id = (event as CustomEvent).detail?.documentId;
+      if (typeof id !== 'string' || !window.dispatchEvent(new Event('clicko:studio-before-leave', { cancelable: true }))) return;
+      void run(async () => openProject(await productApi.studioDocument(id) as CraftDocument));
+    };
+    window.addEventListener('clicko:open-prepared-document', open);
+    return () => window.removeEventListener('clicko:open-prepared-document', open);
+  }, [workspaceId, currentDoc?.documentId, busy, studio.busy, dirty]);
+  React.useEffect(() => {
+    writeStudioSession(sessionKey, { brief, project:currentDoc, assets:addedAssets, materials, dirty, plan } satisfies VideoNavigationState);
+  }, [sessionKey, brief, currentDoc, addedAssets, materials, dirty, plan]);
   React.useEffect(() => {
     const beforeLeave = (event: Event) => {
       if (actionRef.current || busy || studio.busy) { event.preventDefault(); setNotice('Aguarde a confirmação do processamento antes de trocar de módulo.'); }
@@ -340,7 +392,7 @@ function VideoRoom({
       next = await productApi.replaceStudioDocument(
         active.documentId,
         active.revision,
-        updateVideoBrief(active, resolvedBrief),
+        withVideoPlan(updateVideoBrief(active, resolvedBrief), plan),
       );
     } else {
       if (creationAttempt.current) {
@@ -357,15 +409,25 @@ function VideoRoom({
         next = await productApi.replaceStudioDocument(
           recovered.documentId,
           recovered.revision,
-          updateVideoBrief(recovered, resolvedBrief),
+          withVideoPlan(updateVideoBrief(recovered, resolvedBrief), plan),
         );
       } else {
-        const input = videoDocumentInput(
+        const selectedMaterials = assets.filter(asset => materials.includes(asset.id));
+        if (selectedMaterials.length > 16) throw new Error('Escolha até 16 materiais iniciais para a montagem.');
+        const sourceDurations = Object.fromEntries(await Promise.all(selectedMaterials
+          .filter(asset => /^(video|audio)\//.test(asset.mediaType || ''))
+          .map(async asset => {
+            const info = await apiFetch<{durationSeconds:number}>(`/api/v1/studios/v1/video/assets/${encodeURIComponent(asset.id)}/probe?workspace_id=${encodeURIComponent(workspaceId)}`);
+            if (!Number.isFinite(info.durationSeconds) || info.durationSeconds < 1/30) throw new Error('Não foi possível medir a duração de ' + asset.title);
+            return [asset.id, info.durationSeconds] as const;
+          })));
+        const input = withVideoPlan(videoDocumentInput(
           workspaceId,
           resolvedBrief,
-          assets.filter((asset) => materials.includes(asset.id)),
+          selectedMaterials,
           motion,
-        );
+          sourceDurations,
+        ), plan);
         creationAttempt.current = input;
         try {
           next = await productApi.createStudioDocument(input);
@@ -396,7 +458,7 @@ function VideoRoom({
     );
     return next;
   }
-  async function openProject(doc: CraftDocument) {
+  async function openProject(doc: CraftDocument, destination: VideoArea = 'editor') {
     if (dirty || studio.pending) {
       if (
         !window.confirm(
@@ -408,7 +470,7 @@ function VideoRoom({
     }
     if (doc.documentId === currentDoc?.documentId) {
       setShowProjects(false);
-      setArea("editor");
+      setArea(destination);
       return;
     }
     // A catalog entry is a summary, not an authoritative revision. Reopening
@@ -420,13 +482,14 @@ function VideoRoom({
       throw new Error("Este projeto não pertence ao ambiente atual.");
     setProject(fresh);
     setBrief(documentBrief(fresh));
+    setPlan(readVideoPlan(fresh.composition.narrative?.videoProduction));
     setMaterials((fresh.assets || []).map((asset) => asset.id));
     setDirty(false);
     setError(undefined);
     setNotice(undefined);
     setSelectedAsset(undefined);
     setShowProjects(false);
-    setArea("editor");
+    setArea(destination);
   }
   function newProject() {
     if (!window.dispatchEvent(new Event('clicko:studio-before-leave', { cancelable:true }))) return;
@@ -443,6 +506,7 @@ function VideoRoom({
     creationAttempt.current = undefined;
     setProject(undefined);
     setBrief(initialVideoBrief());
+    setPlan(readVideoPlan(undefined));
     setMaterials([]);
     setDirty(false);
     setError(undefined);
@@ -577,22 +641,7 @@ function VideoRoom({
     </div>
   );
 
-  return (
-    <section
-      className="vs-root"
-      data-integrated-editor={canonicalActive}
-      data-video-area={area}
-      aria-label="Estúdio de vídeo Clicko"
-    >
-      <header className="vs-header" hidden={canonicalActive}>
-        <div>
-          <div className="vs-eyebrow">
-            <Clapperboard size={14} /> CLICKO STUDIOS
-          </div>
-          <h1>Estúdio de vídeo</h1>
-          <p>Da ideia ao último corte. Seu audiovisual, em um só lugar.</p>
-        </div>
-        <div className="vs-header-actions"><StudioKlicButton/>
+  const projectButtons = <>
           <button
             onClick={() => setShowProjects((value) => !value)}
             aria-expanded={showProjects}
@@ -607,22 +656,8 @@ function VideoRoom({
           >
             <Plus size={16} /> Novo projeto
           </button>
-        </div>
-      </header>
-      <nav className="vs-area-nav" aria-label="Áreas do estúdio" hidden={embedded}>
-        {AREAS.map((item) => (
-          <button
-            key={item.id}
-            aria-current={area === item.id ? "page" : undefined}
-            onClick={() => setArea(item.id)}
-          >
-            <item.icon size={18} />
-            <span>{item.name}</span>
-          </button>
-        ))}
-      </nav>
-      <div className="vs-project-bar" hidden={area === "editor" && Boolean(currentDoc && !currentDoc.nativeEditorState)}>
-        <span className="vs-project-name">
+  </>;
+  const projectName = <span className="vs-project-name">
           <span className="vs-status-dot" />
           <strong>
             {currentDoc?.title || brief.title || "Projeto sem título"}
@@ -634,8 +669,8 @@ function VideoRoom({
                 ? `Revisão ${currentDoc.revision} · salvo`
                 : "Novo rascunho"}
           </small>
-        </span>
-        <div>
+        </span>;
+  const saveBriefButton =
           <button
             className="vs-text-button"
             disabled={
@@ -655,8 +690,32 @@ function VideoRoom({
               <Save size={15} />
             )}{" "}
             Salvar projeto
-          </button>
-          {currentDoc && (
+          </button>;
+  const focusControl = area === 'editor' ? <button type="button" className="vs-focus-toggle"
+    aria-pressed={editingFocused} onClick={() => setFocused(value => !value)}
+    title={editingFocused ? 'Restaurar a navegação (Esc)' : 'Ampliar o editor e ocultar temporariamente a navegação'}>
+    {editingFocused ? <Minimize size={15} aria-hidden="true"/> : <Maximize size={15} aria-hidden="true"/>}
+    {editingFocused ? 'Sair do foco' : 'Modo foco'}
+  </button> : undefined;
+  return (
+    <section ref={roomRef} className="vs-root" data-integrated-editor={canonicalActive} data-video-area={area} data-video-focus={editingFocused} aria-label="Estúdio de vídeo Clicko">
+      {area === 'ad' && <AdCopyProcessPanel targetKind="document" targetId={currentDoc?.documentId} disabled={busy || studio.busy} />}
+      <nav className="vs-area-nav" aria-label="Áreas do estúdio" hidden={embedded}>
+        {AREAS.map(item => <button key={item.id} aria-current={area === item.id ? 'page' : undefined} onClick={() => setArea(item.id)}>
+          <item.icon size={18}/><span>{item.name}</span>
+        </button>)}
+      </nav>
+      <div className="vs-workspace-actions" hidden={area === 'editor' || canonicalActive}>
+        <header className="vs-header">
+          <div>
+            <div className="vs-eyebrow"><Clapperboard size={14}/> CLICKO STUDIOS</div>
+            <h1>Estúdio de vídeo</h1><p>Da ideia ao último corte. Seu audiovisual, em um só lugar.</p>
+          </div>
+          <div className="vs-header-actions"><StudioKlicButton/>{projectButtons}</div>
+        </header>
+        <div className="vs-project-bar" hidden={area === 'projects'}>
+          {projectName}
+          <div>{saveBriefButton}{currentDoc && (
             <button
               className="vs-text-button"
               onClick={() => {
@@ -668,7 +727,7 @@ function VideoRoom({
           )}
         </div>
       </div>
-      <details className="studio-fold vs-workflow-disclosure" hidden={canonicalActive}><summary>Ajuda e recursos deste Studio</summary>
+      <details className="studio-fold vs-workflow-disclosure" hidden={canonicalActive || area === 'projects'}><summary>Ajuda e recursos deste Studio</summary>
       <div
         className="vs-workflow-hint"
         aria-label="Orientação da área de trabalho"
@@ -703,6 +762,7 @@ function VideoRoom({
         )}
       </div>
       </details>
+      </div>
       {data.status === "loading" && (
         <div className="vs-banner" role="status">
           <LoaderCircle size={16} className="vs-spin" /> Carregando seu ambiente
@@ -792,6 +852,11 @@ function VideoRoom({
         <section className="vs-projects">
           <div className="vs-panel-heading">
             <h2>Seus projetos</h2>
+            {area !== 'projects' && projects.length > 0 && <button type="button" disabled={busy || studio.busy} onClick={() => {
+              if (!window.dispatchEvent(new Event('clicko:studio-before-leave', { cancelable: true }))) return;
+              setShowProjects(false);
+              setArea('projects');
+            }}>Buscar projetos</button>}
             <button
               className="vs-icon"
               aria-label="Fechar projetos"
@@ -870,8 +935,12 @@ function VideoRoom({
           )}
         </section>
       </StudioUtilityPanel>
-      <div hidden={area === "editor" || Boolean(area === "motion" && currentDoc && !currentDoc.nativeEditorState)} className="vs-create-grid">
+      {area === 'projects' && <VideoProjectCatalog projects={projects} loading={loading} error={catalogError}
+        disabled={busy || studio.busy} onReload={() => setReload(v => v + 1)}
+        onOpen={doc => { if (window.dispatchEvent(new Event('clicko:studio-before-leave', { cancelable:true }))) void run(() => openProject(doc)); }}/>}
+      <div hidden={area === 'projects' || area === "editor" || Boolean(area === "motion" && currentDoc && !currentDoc.nativeEditorState)} className="vs-create-grid">
         <main className="vs-create-main">
+          <div className="vs-create-briefing">
           <div className="vs-section-intro">
             <span className="vs-step-label">
               {area === "ad"
@@ -996,7 +1065,7 @@ function VideoRoom({
                   : "Comece pelo essencial"}
               </span>
             </div>
-            <fieldset className="vs-fields vs-progressive-fields" disabled={busy || studio.busy}>
+            <fieldset className="vs-fields vs-direction-fields" disabled={busy || studio.busy}>
               {area === 'ad' && <>
                 <label className="vs-full">O que será divulgado?<input value={brief.offer} maxLength={2000} onChange={event => change('offer',event.target.value)} placeholder="Produto, serviço ou oferta"/></label>
                 <label className="vs-full">Para quem?<input value={brief.audience} maxLength={2000} onChange={event => change('audience',event.target.value)} placeholder="Descreva seu público"/></label>
@@ -1004,11 +1073,21 @@ function VideoRoom({
               <label className="vs-full">{area === 'ad' ? 'Qual resultado deseja alcançar?' : 'Descreva sua ideia'}
                 <textarea rows={4} value={brief.objective} maxLength={1000} onChange={event => change('objective',event.target.value)} placeholder={area === 'ad' ? 'Ex.: apresentar a oferta e levar pessoas ao site.' : 'O que você quer mostrar neste vídeo?'}/>
               </label>
+              {area === 'ad' && <ClickoSelectMenu label="Plataforma de destino" value={plan.platform}
+                options={[["", "Selecione a plataforma"], ["Instagram Reels", "Instagram Reels"], ["TikTok", "TikTok"], ["YouTube Shorts", "YouTube Shorts"], ["Facebook", "Facebook"], ["Outra", "Outra"]]}
+                onChange={platform => changePlan({ ...plan, platform })}/>}
+              {area === 'ad' && <button type="button" className="vs-text-button vs-full" disabled={!brief.offer.trim() || !brief.audience.trim()} onClick={() => {
+                const prompt = ['Escreva um roteiro curto para um anúncio. Entregue apenas o roteiro e as chamadas, sem executar ações.',
+                  'Oferta: ' + brief.offer, 'Público: ' + brief.audience, 'Objetivo: ' + brief.objective,
+                  'Plataforma: ' + (plan.platform || 'não informada'), 'Duração planejada: ' + brief.duration + ' s.'].join('\n');
+                window.dispatchEvent(new CustomEvent('clicko:klic-production-open', { detail: { draft: prompt } }));
+              }}><Sparkles size={15}/> Preparar roteiro com a KLIC</button>}
               <details className="studio-fold vs-full"><summary>Direção e roteiro · opções</summary>
                 <div className="vs-fields">
                   <label>Nome do projeto<input value={videoBriefDefaults(brief,area==='ad').title} maxLength={180} onChange={event => change('title',event.target.value)}/></label>
                   {area !== 'ad' && <label>Público-alvo<input value={videoBriefDefaults(brief).audience} maxLength={2000} onChange={event => change('audience',event.target.value)}/></label>}
-                  <label>Estilo / tom<input value={brief.style} maxLength={1000} onChange={event => change('style',event.target.value)}/></label>
+                  <label>Estilo / tom<input value={brief.style} maxLength={1000} onChange={event => change('style',event.target.value)} list="clicko-video-visual-styles"/></label>
+                  <datalist id="clicko-video-visual-styles">{['Natural e direto','Cinematográfico','Documental','Editorial','Demonstração de produto','Animação gráfica'].map(style => <option key={style} value={style}/>)}</datalist>
                   {area === 'ad' && <>
                     <label>Benefício principal<input value={brief.benefit} maxLength={1000} onChange={event => change('benefit',event.target.value)}/></label>
                     <label className="vs-full">Chamada para ação<input value={brief.cta} maxLength={500} onChange={event => change('cta',event.target.value)}/></label>
@@ -1037,6 +1116,14 @@ function VideoRoom({
               </button>
             </div>
           </div>
+          </div>
+          {(area === 'ai' || area === 'ad') && workspaceId && <VideoGenerationPanel key={currentDoc?.documentId || 'draft'}
+            doc={currentDoc} workspaceId={workspaceId} userId={data.bootstrap!.user.id}
+            plan={plan} style={brief.style} idea={brief.objective} assets={assets} dirty={dirty}
+            disabled={busy || studio.busy} onPlan={changePlan}
+            onAsset={asset => setAddedAssets(old => [asset, ...old.filter(a => a.id !== asset.id)])}
+            onDocument={next => { setProject(next); setProjects(old => [next, ...old.filter(p => p.documentId !== next.documentId)]); }}
+            onEditor={() => setArea('editor')}/>}
           {!currentDoc && !showProjects && (
             <button className="vs-resume" onClick={() => setShowProjects(true)}>
               <FolderOpen size={19} />
@@ -1068,6 +1155,7 @@ function VideoRoom({
                   ["9:16", "9:16 · Vertical"],
                   ["16:9", "16:9 · Horizontal"],
                   ["1:1", "1:1 · Quadrado"],
+                  ["4:5", "4:5 · Retrato"],
                 ]}
                 onChange={(value) =>
                   change("aspect", value as VideoBrief["aspect"])
@@ -1178,7 +1266,7 @@ function VideoRoom({
         </aside>
       </div>
       {currentDoc && !currentDoc.nativeEditorState && currentDoc.composition.mediaTimeline && data.bootstrap ?
-        <CanonicalVideoEditor key={currentDoc.documentId} doc={currentDoc} assets={assets} visible={area === "editor" || area === "motion"}
+        <CanonicalVideoEditor key={currentDoc.documentId} doc={currentDoc} assets={assets} visible={area === "editor" || area === "motion"} focusControl={focusControl} libraryAssetId={libraryAssetId}
           projectActions={<button type="button" onClick={() => setShowProjects(value => !value)} aria-expanded={showProjects}><FolderOpen size={15}/>Projetos</button>}
           userId={data.bootstrap.user.id} onUpload={() => fileInput.current?.click()} onLibrary={() => void run(openLibrary)}
           onDocument={next => { setProject(next); setProjects(current => [next, ...current.filter(d => d.documentId !== next.documentId)]); }} /> : <div hidden={area !== "editor"}>
@@ -1192,6 +1280,11 @@ function VideoRoom({
           onUpload={() => fileInput.current?.click()}
           onLibrary={() => void run(openLibrary)}
           onCreate={() => setArea("ai")}
+          focusControl={<>{focusControl}<StudioKlicButton/></>}
+          projectToolbar={<><div className="vs-editor-identity"><Film size={16} aria-hidden="true"/>{projectName}</div>
+            <div className="vs-editor-project-actions">{projectButtons}{saveBriefButton}
+              <details className="vs-editor-help"><summary>Ajuda</summary><div><strong>{hint.title}</strong><p>{hint.text}</p></div></details>
+            </div></>}
           locked={locked}
           run={run}
           apply={apply}

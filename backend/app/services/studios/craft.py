@@ -26,6 +26,7 @@ from ...domain.studios.contracts import (
 from ...models import CreativeDocument, LibraryAsset, StudioDomainEvent, StudioGenerationJob, StudioMotionGraph
 from ...providers.studios.craft import ENGINES, EXTENSIONS, CraftRuntimeError, call_engine, require_capability
 from ..object_storage import get_object_storage, object_key, sha256_file
+from .casting import validate_document_cast
 from .compatibility import composition_to_canvas, record_to_contract
 from .kernel import emit_event
 from .review_binding import invalidate_linked_post_review
@@ -372,12 +373,15 @@ def _commit_project(
         references = {item.id: item for item in current.assets}
         for media in manifests:
             if media.asset_id not in references:
+                library = scoped_asset(db, record.workspace_id, media.asset_id, media.checksum_sha256)
+                provenance = (library.object_metadata or {}).get("editingResource")
                 references[media.asset_id] = AssetReferenceV1(
                     id=media.asset_id,
                     media_type=media.media_type,
                     checksum=media.checksum_sha256,
                     origin="workspace",
-                    rights_status="unknown",
+                    rights_status="verified" if provenance and provenance.get("usageEvidence") else "unknown",
+                    provenance={"editingResource": provenance} if provenance else {},
                 )
         updated = updated.model_copy(update={"assets": list(references.values())})
         if composition_override is not None:
@@ -680,16 +684,30 @@ def migrate(db, record, request, user, key: str) -> dict:
         )["inspection"]
 
 
+# The host owns opening/saving the stored project and importing bytes. Native
+# editing, including expressions and sandboxed scripts, is capability driven.
+HOST_OWNED_COMMANDS = {
+    "file.open", "file.openRecent", "file.save", "file.saveAs", "file.saveCopy",
+    "file.saveCopyAsXml", "file.import", "file.importMultiple", "file.importFile",
+}
+
+
+def editable_commands(capability):
+    return [
+        item for item in capability["commands"]
+        if item.get("available") is not False and item["id"] not in HOST_OWNED_COMMANDS
+        and not any(word in item["id"].lower() for word in ("script", "plugin", "shell", "file.open", "file.save"))
+    ]
+
+
 def validate_commands(commands, capability: dict) -> None:
     from jsonschema import Draft202012Validator, SchemaError, ValidationError
 
-    by_id = {value["id"]: value for value in capability["commands"]}
+    by_id = {value["id"]: value for value in editable_commands(capability)}
     for command in commands:
         spec = by_id.get(command.id)
         if not spec:
             raise ValueError("craft_command_not_supported:" + command.id)
-        if any(word in command.id.lower() for word in ("script", "plugin", "shell", "file.open", "file.save")):
-            raise ValueError("craft_command_requires_isolated_manual_session")
         try:
             Draft202012Validator.check_schema(spec["inputSchema"])
             Draft202012Validator(spec["inputSchema"]).validate(command.params)
@@ -766,6 +784,12 @@ def upgrade_build(db, record, request, user, key):
         )
 
 
+def require_command_success(response: dict) -> None:
+    for item in response.get("results", []):
+        if isinstance(item, dict) and (item.get("ok") is False or item.get("error")):
+            raise ValueError("craft_native_command_failed: " + str(item.get("error") or "engine rejected the command"))
+
+
 def commands(db, record, request, user, key: str, *, metadata=None, digest_override=None, dependencies=None) -> dict:
     digest = digest_override or operation_digest("commands", request.model_dump(mode="json"))
     existing = receipt(db, record, key, digest)
@@ -817,6 +841,7 @@ def commands(db, record, request, user, key: str, *, metadata=None, digest_overr
                 "commands": [command.model_dump(mode="json") for command in request.commands],
             },
         )
+        require_command_success(result)
         validation = call_engine(state.engine, "project.open", {**params, "nativePath": str(output)})
         return _commit_project(
             db,
@@ -1066,6 +1091,7 @@ def save_native(
 
 
 def render_frame(db, record, state=None, *, frame=0, page_id=None) -> bytes:
+    validate_document_cast(db, record_to_contract(record))
     state = state or record_to_contract(record).native_editor_state
     if not state:
         raise ValueError("craft_native_project_required")
@@ -1106,12 +1132,27 @@ def validate_render_output(path, output_format):
             raise ValueError("craft_render_container_invalid")
         if output_format in {"mp4", "mov"} and (len(header) < 12 or header[4:8] not in {b"ftyp", b"wide", b"mdat"}):
             raise ValueError("craft_render_container_invalid")
-        return {"validation": "native-export-and-container-signature"}
+        from ...providers.studios.media_probe import MEDIA_PROBE_PROVIDERS
+
+        probe = MEDIA_PROBE_PROVIDERS["builtin.ffprobe"].probe(path, asset_id="native-export", checksum_sha256=None)
+        if not probe.video_streams or probe.duration_microseconds <= 0:
+            raise ValueError("craft_render_video_stream_invalid")
+        video = probe.video_streams[0]
+        return {
+            "validation": "native-export-and-media-probe",
+            "width": video.width,
+            "height": video.height,
+            "fps": video.frame_rate.numerator / video.frame_rate.denominator,
+            "durationMs": round(probe.duration_microseconds / 1000),
+            "hasAudio": bool(probe.audio_streams),
+        }
     return {"validation": "native-export-file-integrity"}
 
 
 def create_render_job(db, record, request, user, key):
     from .jobs import create_job
+
+    validate_document_cast(db, record_to_contract(record))
 
     existing = db.scalar(
         select(StudioGenerationJob).where(
@@ -1144,6 +1185,10 @@ def create_render_job(db, record, request, user, key):
         workspace_id=record.workspace_id,
         document_id=record.id,
         job_type="craft_render",
+        identity_version_id=contract.identity_ref.id if contract.identity_ref else None,
+        voice_version_id=contract.voice_ref.id if contract.voice_ref else None,
+        consent_grant_id=(contract.identity_ref.consent_grant_id if contract.identity_ref else None)
+        or (contract.voice_ref.consent_grant_id if contract.voice_ref else None),
         provider="craft." + state.engine,
         correlation_id=contract.correlation_id,
         request={
@@ -1161,6 +1206,8 @@ def create_render_job(db, record, request, user, key):
 def execute_render_job(db, job, progress, is_cancelled):
     if job.provider not in {"craft." + engine for engine in ENGINES}:
         raise ValueError("craft_render_provider_invalid")
+    contract = CreativeDocumentV1.model_validate(job.request_payload["documentSnapshot"])
+    validate_document_cast(db, contract)
     state = NativeEditorStateV1.model_validate(job.request_payload["nativeEditorState"])
     if job.provider != "craft." + state.engine:
         raise ValueError("craft_render_provider_mismatch")
@@ -1177,8 +1224,8 @@ def execute_render_job(db, job, progress, is_cancelled):
             with get_object_storage(cached_asset.storage_backend).materialize(cached_asset.storage_key) as path:
                 if sha256_file(path) != cached_asset.checksum_sha256:
                     raise ValueError("craft_render_cached_artifact_changed")
-            return cached
-    contract = CreativeDocumentV1.model_validate(job.request_payload["documentSnapshot"])
+                metadata = validate_render_output(path, cached["format"])
+            return {**cached, "artifact": {**cached["artifact"], **metadata}}
     record = db.get(CreativeDocument, job.document_id)
     if not record or record.workspace_id != job.workspace_id or contract.document_id != record.id:
         raise ValueError("craft_render_document_mismatch")
@@ -1300,6 +1347,7 @@ def execute_render_job(db, job, progress, is_cancelled):
                 title=f"{contract.title} · exportação {spec['format']}",
             )
             written = storage, storage_key
+            validate_document_cast(db, contract)
             db.flush()
             artifact = {
                 "assetId": asset.id,
@@ -1420,6 +1468,7 @@ def native_bundle(db, record, state):
 
 
 def verified_render(db, record, job_id):
+    validate_document_cast(db, record_to_contract(record))
     from ...models import StudioGenerationJob
 
     contract = record_to_contract(record)

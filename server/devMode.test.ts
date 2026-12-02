@@ -25,6 +25,9 @@ test('DEV configuration fails closed for production, remote binding, remote serv
   const env = environment(path.resolve('.codex-runtime/clicko-dev-config-test'));
   assert.ok(devConfiguration(env));
   assert.equal(devConfiguration({ ...env, CLICKO_DEV_MODE: 'false' }), undefined);
+  const owner = { ...env, CLICKO_DEV_MODE: 'false', CLICKO_LOCAL_OWNER_MODE: 'true' };
+  assert.equal(devConfiguration(owner)?.mode, 'owner');
+  assert.throws(() => devConfiguration({ ...owner, CLICKO_DEV_MODE: 'true' }), /LOCAL_PROFILE_MODES_CONFLICT/);
   for (const patch of [
     { NODE_ENV: 'production' }, { NODE_ENV: 'test' }, { CLICKO_PREVIEW_HOST: '0.0.0.0' },
     { CLICKO_PREVIEW_HOST: '192.168.0.1' }, { CLICKO_DEV_AUTH_BYPASS: 'true' },
@@ -32,14 +35,18 @@ test('DEV configuration fails closed for production, remote binding, remote serv
     { CLICKO_STUDIOS_ORIGIN: 'https://api.example.test' },
     { CLICKO_LOCAL_DATA_DIR: path.resolve('.clicko-data') },
     { CLICKO_GOVERNANCE_DATA_FILE: path.resolve('.clicko-data/governance.json') },
-  ]) assert.throws(() => devConfiguration({ ...env, ...patch }));
+  ]) {
+    assert.throws(() => devConfiguration({ ...env, ...patch }));
+    assert.throws(() => devConfiguration({ ...owner, ...patch }));
+  }
   assert.throws(() => devConfiguration(env, true), /DEV_REQUIRES_LOCAL_SOURCE_DEVELOPMENT/);
 });
 
 test('DEV identity is persisted once and requires a real server-issued local session, not identity headers', async t => {
   const parent = path.resolve('.codex-runtime'); mkdirSync(parent, { recursive: true });
   const root = mkdtempSync(path.join(parent, 'clicko-dev-auth-test-'));
-  const env = environment(root), saved = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
+  const env = { ...environment(root), CLICKO_LOCAL_OWNER_MODE: 'false' };
+  const saved = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
   Object.assign(process.env, env);
   const app = express(); app.use(devNetworkBoundary); app.use(express.json());
   app.use('/api/governance', createGovernanceRouter());
@@ -113,6 +120,21 @@ test('DEV identity is persisted once and requires a real server-issued local ses
   process.env.CLICKO_DEV_MODE = 'false';
   assert.equal((await request('/workspace', fresh)).status, 401);
   assert.equal((await request('/auth/session', '', { 'x-clicko-dev-mode': 'true', 'x-user-id': DEV_USER_ID })).status, 401);
+  process.env.CLICKO_LOCAL_OWNER_MODE = 'true';
+  const ownerSession = await request('/auth/session');
+  const ownerCookie = ownerSession.headers.get('set-cookie')!.split(';')[0];
+  const ownerPayload = await ownerSession.json();
+  assert.equal(ownerPayload.user.id, payload.user.id);
+  assert.equal(ownerPayload.account.workspaceId, payload.account.workspaceId);
+  assert.equal(ownerPayload.account.role, 'Proprietário');
+  assert.equal(ownerPayload.development.mode, 'owner');
+  assert.equal((await request('/workspace', ownerCookie, { origin: 'https://attacker.example' })).status, 403);
+  assert.equal((await request('/billing/checkout', ownerCookie, {}, 'POST')).status, 403);
+  await assert.rejects(new FinancialAdmission(transport).reserve({ provider: 'google.klic', model: 'test', operation: 'generate', fingerprint: 'test' }), /FINANCE_OUTBOUND_DISABLED/);
+  assert.equal(externalCalls, 0);
+  process.env.NODE_ENV = 'production';
+  assert.throws(() => validateProductionEnvironment(), /LOCAL_OWNER_FORBIDDEN_IN_PRODUCTION/);
+  process.env.CLICKO_LOCAL_OWNER_MODE = 'false';
   process.env.CLICKO_DEV_MODE = 'true'; process.env.NODE_ENV = 'production';
   assert.throws(() => validateProductionEnvironment(), /DEV_FORBIDDEN_IN_PRODUCTION/);
 });

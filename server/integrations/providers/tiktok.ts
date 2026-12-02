@@ -28,7 +28,9 @@ export const tiktokProvider: SocialProvider = {
     redirect_uri: input.redirectUri,
   }, signal)),
   accounts: async ({ fetch, signal }, token) => {
-    const data = await providerJson<{ data?: { user?: { open_id?: string; display_name?: string; avatar_url?: string; username?: string } } }>(fetch, 'https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name,avatar_url,username', {
+    const fields = ['open_id', 'display_name', 'avatar_url'];
+    if (token.scopes.includes('user.info.profile')) fields.push('username');
+    const data = await providerJson<{ data?: { user?: { open_id?: string; display_name?: string; avatar_url?: string; username?: string } } }>(fetch, `https://open.tiktokapis.com/v2/user/info/?fields=${fields.join(',')}`, {
       headers: { Authorization: `Bearer ${token.accessToken}` }, signal,
     });
     const user = data.data?.user;

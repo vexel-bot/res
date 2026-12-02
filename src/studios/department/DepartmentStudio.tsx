@@ -1,4 +1,8 @@
 import React from "react";
+import { AdCopyProcessPanel } from '../shared/AdCopyProcessPanel';
+import { ProjectNarration } from "./ProjectNarration";
+import { ProjectAvatar } from "./ProjectAvatar";
+import { ProjectAppearance } from "./ProjectAppearance";
 import {
   ArrowDownToLine,
   Upload,
@@ -26,11 +30,13 @@ import {
   type AssetRecord,
 } from "../../api/productApi";
 import { craftApi } from "../craft/craftApi";
+import { identityApi, type IdentityCatalog } from "../identity/identityApi";
 import { ReviewSnapshotPreview } from "../ReviewSnapshotPreview";
 import {
   departmentApi,
   type DepartmentProject,
   type ProjectInput,
+  type PresentationLayout,
   type StudioFormat,
 } from "./departmentApi";
 import "./department.css";
@@ -55,10 +61,22 @@ const statuses: Record<string, string> = {
   succeeded: "Primeira versão pronta",
   failed: "Produção interrompida",
 };
-const message = (error: unknown) =>
-  error instanceof Error
-    ? error.message
-    : "Não foi possível concluir. Recarregue para conferir o estado salvo.";
+const message = (error: unknown) => {
+  const code = error instanceof Error ? error.message : "";
+  const messages: Record<string, string> = {
+    voiceover_final_narration_required: "Conclua a narração com a voz escolhida antes de preparar a montagem.",
+    voiceover_narration_draft_not_generated: "O texto mudou. Gere e confira a nova narração antes de preparar a montagem.",
+    voiceover_narration_audio_required: "A narração precisa conter um áudio válido. O material original permanece salvo.",
+    voiceover_narration_duration_mismatch: "Não foi possível conferir a duração da fala final. Gere uma nova narração antes da montagem.",
+    voiceover_video_duration_unverified: "Não foi possível conferir a duração da imagem em movimento deste arquivo. Use uma versão do vídeo com duração verificável ou escolha uma imagem.",
+    studio_montage_material_unreadable: "Não foi possível ler os materiais da montagem. Eles permanecem salvos; confira os arquivos e tente novamente.",
+    studio_montage_material_checksum_mismatch: "Um material mudou desde que foi salvo. Reabra o projeto para conferir a versão correta.",
+    presenter_overlay_brand_video_too_short: "O vídeo da marca precisa ser pelo menos tão longo quanto a apresentação. Escolha outro vídeo ou use a apresentação em sequência.",
+    presenter_overlay_rotation_unverified: "Este vídeo precisa ser reorientado antes de usar a janela de apresentação. O original permanece salvo.",
+    presenter_overlay_requires_brand_video_and_avatar: "Para usar a janela, escolha um vídeo da marca e conclua a apresentação do personagem.",
+  };
+  return messages[code] || code || "Não foi possível concluir. Recarregue para conferir o estado salvo.";
+};
 const isTerminal = (job?: StudioGenerationJobRecord) =>
   !job || ["failed", "cancelled", "succeeded"].includes(job.status);
 
@@ -136,6 +154,10 @@ function StudioRoom({
       : "carousel";
   const [projects, setProjects] = React.useState<DepartmentProject[]>([]);
   const [project, setProject] = React.useState<DepartmentProject>();
+  const [presentationLayout, setPresentationLayout] = React.useState<PresentationLayout>('sequential');
+  React.useEffect(() => {
+    setPresentationLayout(project?.montagePlan?.mode === 'picture_in_picture' ? 'picture_in_picture' : 'sequential');
+  }, [project?.id]);
   const [step, setStep] = React.useState(0);
   const [loading, setLoading] = React.useState(true);
   const [busy, setBusy] = React.useState(false);
@@ -178,7 +200,7 @@ function StudioRoom({
       previous?.focus();
     };
   }, [contextOpen]);
-  const navigationScope = JSON.stringify(['editorial', data.bootstrap?.user.id, workspaceId, linkedPost || null, linkedCampaign || null]);
+  const navigationScope = JSON.stringify(['editorial', data.bootstrap?.user.id, workspaceId, linkedPost || null, linkedCampaign || null, initialFormat, query.get('identityVersion'), query.get('voiceVersion')]);
   const [form, setForm] = React.useState<
     Omit<ProjectInput, "workspaceId" | "requestKey">
   >(() => {
@@ -194,9 +216,11 @@ function StudioRoom({
     campaignId: linkedCampaign,
     postId: post?.id,
     sourceAssetId,
+    identityVersionId: query.get("identityVersion") || undefined,
+    voiceVersionId: query.get("voiceVersion") || undefined,
     };
     const saved = readStudioSession<typeof initial>(navigationScope);
-    return matchesStudioDraft(saved, initial) ? saved! : initial;
+    return matchesStudioDraft(saved, initial, ['identityVersionId', 'voiceVersionId', 'postId', 'sourceAssetId', 'campaignId']) ? saved! : initial;
   });
   React.useEffect(() => { writeStudioSession(navigationScope, form); }, [navigationScope, form]);
   React.useEffect(() => {
@@ -206,6 +230,22 @@ function StudioRoom({
     window.addEventListener('clicko:studio-before-leave', beforeLeave);
     return () => window.removeEventListener('clicko:studio-before-leave', beforeLeave);
   }, [busy]);
+  const [cast, setCast] = React.useState<IdentityCatalog>();
+  const [castError, setCastError] = React.useState<string>();
+  const [castRetry, setCastRetry] = React.useState(0);
+  React.useEffect(() => {
+    const controller = new AbortController();
+    setCastError(undefined);
+    void identityApi
+      .catalog(workspaceId, controller.signal)
+      .then((value) => {
+        if (!controller.signal.aborted) setCast(value);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setCastError(message(error));
+      });
+    return () => controller.abort();
+  }, [workspaceId, castRetry]);
   const requestKey = React.useRef(crypto.randomUUID());
   const alive = React.useRef(true);
   const operation = React.useRef(0);
@@ -235,6 +275,7 @@ function StudioRoom({
   const activeId = React.useRef<string | undefined>(undefined);
   activeId.current = project?.id;
   const chooseProject = React.useCallback((next?: DepartmentProject) => {
+    if (!window.dispatchEvent(new Event('clicko:studio-before-leave', { cancelable: true }))) return;
     operation.current++;
     setBusy(false);
     setProject(next);
@@ -404,17 +445,24 @@ function StudioRoom({
   const direction = project?.directions.find(
     (d) => d.id === project.directionId,
   );
-  const assets = [...uploadedAssets, ...(data.snapshot?.assets || [])].filter((asset) =>
-    (asset.mediaType || "").startsWith(
-      form.format === "video" ? "video/" : "image/",
-    ),
-  );
+  const allAssets = [...uploadedAssets, ...(data.snapshot?.assets || [])];
+  const voiceoverMaterial = form.format === "video" && !!form.voiceVersionId && !form.identityVersionId;
+  const assets = allAssets.filter((asset) => form.format === "video"
+    ? (asset.mediaType || "").startsWith("video/") || (voiceoverMaterial && (asset.mediaType || "").startsWith("image/"))
+    : (asset.mediaType || "").startsWith("image/"));
   const update = <K extends keyof typeof form>(
     key: K,
     value: (typeof form)[K],
   ) => {
     requestKey.current = crypto.randomUUID();
-    setForm((current) => ({ ...current, [key]: value }));
+    setForm((current) => {
+      const next = { ...current, [key]: value };
+      if (next.format === "video" && !(next.voiceVersionId && !next.identityVersionId)
+        && (allAssets.find(item => item.id === next.sourceAssetId)?.mediaType || "").startsWith("image/")) {
+        next.sourceAssetId = undefined;
+      }
+      return next;
+    });
   };
   const canApprove =
     !!review &&
@@ -553,6 +601,7 @@ function StudioRoom({
           </button>
         </aside>
         <main className="ds-main">
+          <AdCopyProcessPanel targetKind="project" targetId={project?.id} disabled={busy} />
           <div className="ds-toolbar">
             <div className="ds-fronts" aria-label="Frente criativa">
               {(["content", "ads"] as const).map((front) => (
@@ -734,18 +783,18 @@ function StudioRoom({
                     </div>
                   </fieldset>
                   <label>
-                    Material de origem {form.format !== "video" && "(opcional)"}
+                    Material de origem {(form.format !== "video" || !!form.identityVersionId) && "(opcional)"}
                     <select
                       aria-label="Material de origem"
                       value={form.sourceAssetId || ""}
                       onChange={(event) =>
                         update("sourceAssetId", event.target.value || undefined)
                       }
-                      required={form.format === "video"}
+                      required={form.format === "video" && !form.identityVersionId}
                     >
                       <option value="">
                         {form.format === "video"
-                          ? "Selecione um vídeo da biblioteca"
+                          ? voiceoverMaterial ? "Selecione uma imagem ou um vídeo para narrar" : form.identityVersionId ? "Sem vídeo de apoio" : "Selecione um vídeo da biblioteca"
                           : "Sem imagem de apoio"}
                       </option>
                       {assets.map((asset) => (
@@ -757,12 +806,14 @@ function StudioRoom({
                   </label>
                   {form.format === "video" && (
                     <p className="ds-help">
-                      A primeira montagem utiliza o vídeo selecionado. O roteiro
-                      organiza a direção; novas cenas e locução dependem de
-                      produção adicional.
+                      {voiceoverMaterial
+                        ? "A montagem usa a voz escolhida e terá a duração da narração. Uma imagem permanece em cena; um vídeo usa seu início e, se for curto, mantém a imagem final. O áudio original fica preservado no arquivo de origem e não entra nessa montagem."
+                        : form.identityVersionId
+                          ? "Prepare a fala e a apresentação com o elenco escolhido. O vídeo de apoio é opcional e entra depois da apresentação."
+                          : "A primeira montagem utiliza o vídeo selecionado. Escolha uma voz para preparar uma versão narrada."}
                     </p>
                   )}
-                  <input ref={materialInput} type="file" hidden accept={form.format === "video" ? "video/mp4,video/quicktime,video/webm" : "image/png,image/jpeg,image/webp"} onChange={(event) => {
+                  <input ref={materialInput} type="file" hidden accept={form.format === "video" ? voiceoverMaterial ? "video/mp4,video/quicktime,video/webm,image/png,image/jpeg,image/webp" : "video/mp4,video/quicktime,video/webm" : "image/png,image/jpeg,image/webp"} onChange={(event) => {
                     const file = event.target.files?.[0]; event.target.value = "";
                     if (!file) return;
                     void run(async () => {
@@ -773,6 +824,105 @@ function StudioRoom({
                     });
                   }} />
                   <button type="button" className="ds-secondary" disabled={busy} onClick={() => materialInput.current?.click()}><Upload size={15} />Adicionar material</button>
+                  <fieldset>
+                    <legend>Presença e voz (opcional)</legend>
+                    <div className="ds-form-row">
+                      <label>
+                        Quem aparece?
+                        <select
+                          aria-label="Pessoa ou personagem"
+                          value={form.identityVersionId || ""}
+                          onChange={(event) =>
+                            update(
+                              "identityVersionId",
+                              event.target.value || undefined,
+                            )
+                          }
+                        >
+                          <option value="">Sem pessoa ou personagem</option>
+                          {form.identityVersionId &&
+                            !cast?.identities.some(
+                              (item) =>
+                                item.selectedVersionId ===
+                                form.identityVersionId,
+                            ) && (
+                              <option value={form.identityVersionId}>
+                                Seleção precisa ser conferida
+                              </option>
+                            )}
+                          {cast?.identities
+                            .filter((item) => item.selectedVersionId)
+                            .map((item) => (
+                              <option
+                                key={item.profile.id}
+                                value={item.selectedVersionId!}
+                              >
+                                {item.profile.displayName}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+                      <label>
+                        Qual voz?
+                        <select
+                          aria-label="Voz do projeto"
+                          value={form.voiceVersionId || ""}
+                          onChange={(event) =>
+                            update(
+                              "voiceVersionId",
+                              event.target.value || undefined,
+                            )
+                          }
+                        >
+                          <option value="">Sem voz associada</option>
+                          {form.voiceVersionId &&
+                            !cast?.voices.some(
+                              (item) =>
+                                item.selectedVersionId === form.voiceVersionId,
+                            ) && (
+                              <option value={form.voiceVersionId}>
+                                Seleção precisa ser conferida
+                              </option>
+                            )}
+                          {cast?.voices
+                            .filter((item) => item.selectedVersionId)
+                            .map((item) => (
+                              <option
+                                key={item.profile.id}
+                                value={item.selectedVersionId!}
+                              >
+                                {item.profile.displayName}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+                    </div>
+                    <p className="ds-help">
+                      {form.format === "video"
+                        ? voiceoverMaterial
+                          ? "A voz escolhida fica salva no pedido. Prepare a narração com essa voz para criar a montagem."
+                          : "As escolhas de aparência e voz ficam salvas no pedido. A produção confere a disponibilidade e as autorizações antes de iniciar."
+                        : "Escolha uma aparência aprovada para usar a referência ou preparar uma nova cena. A voz fica associada para versões narradas; imagens não contêm áudio."}
+                    </p>
+                    {castError && (
+                      <div role="alert">
+                        <p>{castError}</p>
+                        <button
+                          type="button"
+                          onClick={() => setCastRetry((value) => value + 1)}
+                        >
+                          Recarregar elenco
+                        </button>
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => navigate("/library/identities")}
+                    >
+                      Gerenciar rostos, vozes e personagens{" "}
+                      <ArrowRight size={14} />
+                    </button>
+                  </fieldset>
                   <details>
                     <summary>Acrescentar contexto e referências</summary>
                     <label>
@@ -829,6 +979,34 @@ function StudioRoom({
               <p>
                 Escolha o ponto de partida que melhor representa a sua intenção.
               </p>
+              {(project.identityVersionId || project.voiceVersionId) && (
+                <div className="ds-cast-summary">
+                  <b>Elenco deste pedido</b>
+                  {project.identityVersionId && (
+                    <span>
+                      Aparência:{" "}
+                      {cast?.identities.find((item) =>
+                        item.versions.some(
+                          (version) => version.id === project.identityVersionId,
+                        ),
+                      )?.profile.displayName ||
+                        "Versão de aparência registrada"}
+                    </span>
+                  )}
+                  {project.voiceVersionId && (
+                    <span>
+                      Voz:{" "}
+                      {cast?.voices.find((item) =>
+                        item.versions.some(
+                          (version) => version.id === project.voiceVersionId,
+                        ),
+                      )?.profile.displayName || "Versão de voz registrada"}
+                      {project.format !== "video" &&
+                        " · associada para versões narradas"}
+                    </span>
+                  )}
+                </div>
+              )}
               <div className="ds-direction-grid">
                 {project.directions.map((item, index) => (
                   <article
@@ -889,6 +1067,14 @@ function StudioRoom({
                 {project.planningBasis} As direções são esboços editoriais,
                 sujeitos à sua revisão.
               </p>
+              {project.format === 'video' && project.identityVersionId && project.voiceVersionId && project.sourceAssetId && <fieldset className="ds-presentation-layout">
+                <legend>Como apresentar o personagem?</legend>
+                <label><input type="radio" name="presentation-layout" checked={presentationLayout === 'sequential'}
+                  disabled={busy || !!project.documentId} onChange={() => setPresentationLayout('sequential')} /> Em sequência com o vídeo da marca</label>
+                <label><input type="radio" name="presentation-layout" checked={presentationLayout === 'picture_in_picture'}
+                  disabled={busy || !!project.documentId} onChange={() => setPresentationLayout('picture_in_picture')} /> Em uma janela sobre o vídeo</label>
+                <p>A janela mantém o fundo da apresentação. O áudio original do vídeo fica silenciado nesta versão; a fala escolhida é preservada. O vídeo precisa durar pelo menos o tempo da fala.</p>
+              </fieldset>}
               <div className="ds-production-bar">
                 <div>
                   <b>
@@ -910,7 +1096,7 @@ function StudioRoom({
                       ? setStep(2)
                       : void run(async () => {
                           try {
-                            const next = await departmentApi.produce(project);
+                            const next = await departmentApi.produce(project, presentationLayout);
                             if (!alive.current) return;
                             remember(next);
                             setStep(2);
@@ -1097,7 +1283,7 @@ function StudioRoom({
                       disabled={busy}
                       onClick={() =>
                         void run(async () => {
-                          const next = await departmentApi.produce(project);
+                          const next = await departmentApi.produce(project, presentationLayout);
                           if (alive.current) remember(next);
                         })
                       }
@@ -1319,7 +1505,26 @@ function StudioRoom({
               )}
             </div>
           )}
+          {project && project.format !== "video" && project.identityVersionId && step > 0 && <ProjectAppearance
+            key={`${project.id}:appearance`}
+            project={project}
+            onProject={remember}
+          />}
+          {project?.voiceVersionId && step > 0 && <ProjectNarration
+            key={`${project.id}:${project.voiceVersionId}`}
+            project={project}
+            voiceName={cast?.voices.find(item => item.versions.some(version => version.id === project.voiceVersionId))?.profile.displayName || "Voz selecionada"}
+            onProject={remember}
+          />}
+          {project?.format === "video" && project.identityVersionId && project.voiceVersionId && step > 0 && <ProjectAvatar
+            key={`${project.id}:avatar`}
+            project={project}
+            onProject={remember}
+          />}
           <footer className="ds-room-footer">
+            <button type="button" onClick={() => navigate("/evolution")}>
+              Evolução do sistema <ArrowRight size={12} />
+            </button>
             <span>
               <span className="ds-dot" />{" "}
               {project

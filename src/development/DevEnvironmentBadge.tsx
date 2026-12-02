@@ -10,7 +10,7 @@ export function DevEnvironmentBadge() {
   const [status, setStatus] = React.useState<Status>();
   const [error, setError] = React.useState('');
   const [loading, setLoading] = React.useState(false);
-  if (!development?.enabled) return null;
+  if (!development?.enabled || development.mode === 'owner') return null;
   async function refresh() {
     setLoading(true); setError('');
     try {

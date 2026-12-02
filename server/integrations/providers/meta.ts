@@ -1,7 +1,7 @@
 import { providerJson } from '../http';
 import { SocialIntegrationError } from '../errors';
 import type { ProviderAccount, SocialProvider } from '../types';
-import { capabilities, configured, expiresAt, hasAny, scopeList } from './shared';
+import { capabilities, configured, expiresAt, hasAny, paginatedItems, scopeList } from './shared';
 
 type MetaPage = {
   id?: string;
@@ -20,6 +20,16 @@ const credentials = () => configured(
   process.env.META_APP_SECRET || process.env.META_CLIENT_SECRET,
   process.env.META_REDIRECT_URI,
 );
+
+async function pages(fetcher: typeof fetch, token: string, signal: AbortSignal, fields: string) {
+  return paginatedItems<MetaPage, { data?: MetaPage[]; paging?: { next?: string; cursors?: { after?: string } } }>(
+    fetcher, `${graph()}/me/accounts?fields=${encodeURIComponent(fields)}`, {
+      headers: { Authorization: `Bearer ${token}` }, signal,
+    }, 'after', page => {
+      if (page.paging?.next && !page.paging.cursors?.after) throw new SocialIntegrationError('SOCIAL_PAGINATION_INCOMPLETE', 502, 'A plataforma não concluiu a listagem de contas e recursos. Tente novamente.');
+      return { items: page.data || [], next: page.paging?.next ? page.paging.cursors?.after : undefined };
+    });
+}
 
 async function permissions(fetcher: typeof fetch, accessToken: string, signal: AbortSignal) {
   const data = await providerJson<{ data?: Array<{ permission?: string; status?: string }> }>(fetcher, `${graph()}/me/permissions`, {
@@ -49,7 +59,7 @@ const base = (id: 'instagram' | 'facebook', label: string, scopes: string[]): Om
     exchangeUrl.searchParams.set('client_secret', auth.clientSecret);
     exchangeUrl.searchParams.set('redirect_uri', input.redirectUri);
     exchangeUrl.searchParams.set('code', input.code);
-    const short = await providerJson<Record<string, unknown>>(fetch, exchangeUrl.toString(), { signal });
+    const short = await providerJson<Record<string, unknown>>(fetch, exchangeUrl.toString(), { signal, retryTransient: false });
     if (typeof short.access_token !== 'string') throw new Error('SOCIAL_TOKEN_MISSING');
 
     // Page and Instagram tokens should be derived from a long-lived user token.
@@ -60,7 +70,7 @@ const base = (id: 'instagram' | 'facebook', label: string, scopes: string[]): Om
     longLivedUrl.searchParams.set('client_id', auth.clientId);
     longLivedUrl.searchParams.set('client_secret', auth.clientSecret);
     longLivedUrl.searchParams.set('fb_exchange_token', short.access_token);
-    const long = await providerJson<Record<string, unknown>>(fetch, longLivedUrl.toString(), { signal });
+    const long = await providerJson<Record<string, unknown>>(fetch, longLivedUrl.toString(), { signal, retryTransient: false });
     if (typeof long.access_token !== 'string') throw new Error('SOCIAL_TOKEN_MISSING');
     return { accessToken: long.access_token, expiresAt: expiresAt(long.expires_in), scopes: scopeList(long.scope || short.scope) };
   },
@@ -74,10 +84,8 @@ const base = (id: 'instagram' | 'facebook', label: string, scopes: string[]): Om
 export const facebookProvider: SocialProvider = {
   ...base('facebook', 'Facebook', ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts', 'pages_manage_engagement']),
   accounts: async ({ fetch, signal }, token) => {
-    const data = await providerJson<{ data?: MetaPage[] }>(fetch, `${graph()}/me/accounts?fields=id,name,username,picture,access_token,tasks`, {
-      headers: { Authorization: `Bearer ${token.accessToken}` }, signal,
-    });
-    return (data.data || []).filter(page => page.id && page.name).map<ProviderAccount>(page => ({
+    const data = await pages(fetch, token.accessToken, signal, 'id,name,username,picture,access_token,tasks');
+    return [...new Map(data.filter(page => page.id && page.name).map(page => [page.id, page])).values()].map<ProviderAccount>(page => ({
       id: page.id!, username: page.username, displayName: page.name!, avatarUrl: page.picture?.data?.url,
       accessToken: page.access_token, accountType: 'page', metadata: { tasks: page.tasks || [] },
     }));
@@ -129,10 +137,8 @@ export const facebookProvider: SocialProvider = {
 export const instagramProvider: SocialProvider = {
   ...base('instagram', 'Instagram', ['pages_show_list', 'pages_read_engagement', 'instagram_basic', 'instagram_content_publish', 'instagram_manage_insights', 'instagram_manage_comments']),
   accounts: async ({ fetch, signal }, token) => {
-    const data = await providerJson<{ data?: MetaPage[] }>(fetch, `${graph()}/me/accounts?fields=id,name,access_token,instagram_business_account{id,username,name,profile_picture_url}`, {
-      headers: { Authorization: `Bearer ${token.accessToken}` }, signal,
-    });
-    return (data.data || []).filter(page => page.instagram_business_account?.id).map<ProviderAccount>(page => ({
+    const data = await pages(fetch, token.accessToken, signal, 'id,name,access_token,instagram_business_account{id,username,name,profile_picture_url}');
+    return [...new Map(data.filter(page => page.instagram_business_account?.id).map(page => [page.instagram_business_account!.id, page])).values()].map<ProviderAccount>(page => ({
       id: page.instagram_business_account!.id!,
       username: page.instagram_business_account!.username,
       displayName: page.instagram_business_account!.name || page.instagram_business_account!.username || page.name || 'Conta profissional do Instagram',

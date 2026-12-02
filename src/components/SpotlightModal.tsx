@@ -4,9 +4,10 @@ import { ArrowRight, BarChart3, CalendarDays, FileText, FolderOpen, GitFork, Lin
 import type { NavigationTab, SearchResultItem } from '../types';
 import { useOperations } from '../context/OperationsContext';
 import { useGovernance } from '../context/GovernanceContext';
+import { accessibleSearchItems } from '../security/searchAccess';
 import './SpotlightModal.css';
 
-type CommandItem = SearchResultItem & { keywords: string; onSelect?: () => void };
+type CommandItem = SearchResultItem & { keywords: string; onSelect?: () => void; record?: { id: string; workspaceId: string; clientId?: string }; recordKind?: 'client' | 'content' };
 
 const navigationItems: Array<Omit<CommandItem, 'id'>> = [
   { title: 'Studios · Imagem', subtitle: 'Gerar e editar imagens no ambiente unificado', type: 'action', tabToNavigate: 'create-image', keywords: 'studios imagem foto criar editar composição carrossel' },
@@ -23,19 +24,19 @@ interface SpotlightModalProps { isOpen: boolean; onClose: () => void; onNavigate
 
 export const SpotlightModal: React.FC<SpotlightModalProps> = ({ isOpen, onClose, onNavigate }) => {
   const operations = useOperations();
-  const { canAccess } = useGovernance();
+  const { canAccess, currentUser } = useGovernance();
   const [query, setQuery] = React.useState('');
   const [activeIndex, setActiveIndex] = React.useState(0);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const presence = usePresence(isOpen);
 
-  const items = React.useMemo<CommandItem[]>(() => [
+  const items = React.useMemo<CommandItem[]>(() => accessibleSearchItems<CommandItem>([
     ...navigationItems.filter(item => canAccess(item.tabToNavigate)).map((item, index) => ({ ...item, id: `command-${index}` })),
-    ...operations.clients.map(client => ({ id: `client-${client.id}`, title: client.name, subtitle: `Cliente · ${client.segment || 'segmento não informado'}`, type: 'client' as const, tabToNavigate: 'workspace' as const, keywords: `${client.segment} ${client.products} ${client.audience}`, onSelect: () => operations.setActiveClientId(client.id) })),
-    ...operations.campaigns.map(campaign => ({ id: `campaign-${campaign.id}`, title: campaign.name, subtitle: `Campanha · ${campaign.objective}`, type: 'campaign' as const, tabToNavigate: 'strategy' as const, keywords: `${campaign.objective} ${campaign.audience} ${campaign.channels.join(' ')}`, onSelect: () => operations.setActiveCampaignId(campaign.id) })),
-    ...operations.posts.map(post => ({ id: `post-${post.id}`, title: post.title, subtitle: `Conteúdo · ${post.platform} · ${post.status}`, type: 'post' as const, tabToNavigate: 'calendar' as const, keywords: `${post.copy} ${post.hashtags.join(' ')} ${post.format} ${post.platform}` })),
-    ...operations.assets.map(asset => ({ id: `asset-${asset.id}`, title: asset.title, subtitle: `Biblioteca · ${asset.type}`, type: 'asset' as const, tabToNavigate: 'library' as const, keywords: `${asset.description || ''} ${asset.tags.join(' ')} ${asset.type}` })),
-  ], [canAccess, operations]);
+    ...operations.clients.map(client => ({ id: `client-${client.id}`, title: client.name, subtitle: `Cliente · ${client.segment || 'segmento não informado'}`, type: 'client' as const, tabToNavigate: 'workspace' as const, keywords: `${client.segment} ${client.products} ${client.audience}`, record: client, recordKind: 'client' as const, onSelect: () => operations.setActiveClientId(client.id) })),
+    ...operations.campaigns.map(campaign => ({ id: `campaign-${campaign.id}`, title: campaign.name, subtitle: `Campanha · ${campaign.objective}`, type: 'campaign' as const, tabToNavigate: 'strategy' as const, keywords: `${campaign.objective} ${campaign.audience} ${campaign.channels.join(' ')}`, record: campaign, onSelect: () => operations.setActiveCampaignId(campaign.id) })),
+    ...operations.posts.map(post => ({ id: `post-${post.id}`, title: post.title, subtitle: `Conteúdo · ${post.platform} · ${post.status}`, type: 'post' as const, tabToNavigate: 'calendar' as const, keywords: `${post.copy} ${post.hashtags.join(' ')} ${post.format} ${post.platform}`, record: post })),
+    ...operations.assets.map(asset => ({ id: `asset-${asset.id}`, title: asset.title, subtitle: `Biblioteca · ${asset.type}`, type: 'asset' as const, tabToNavigate: 'library' as const, keywords: `${asset.description || ''} ${asset.tags.join(' ')} ${asset.type}`, record: asset })),
+  ], canAccess, currentUser), [canAccess, currentUser, operations]);
 
   const normalized = query.trim().toLocaleLowerCase('pt-BR');
   const filtered = React.useMemo(() => items.map((item, index) => {

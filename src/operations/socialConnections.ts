@@ -17,6 +17,8 @@ export type SocialConnectionSummary = {
   lastError?: string;
   tokenExpiring?: boolean;
   accountType?: string;
+  selectedResourceIds?: string[];
+  syncPreferences?: Array<'profile' | 'publishing' | 'analytics'>;
 };
 
 export function connectedAccountsFromServer(workspaceId: string, records: SocialConnectionSummary[], previous: ConnectedAccount[]): ConnectedAccount[] {
@@ -37,6 +39,8 @@ export function connectedAccountsFromServer(workspaceId: string, records: Social
       connectionStatus: record.status,
       permissions: record.scopes,
       capabilities: record.capabilities,
+      selectedResourceIds: record.selectedResourceIds ?? existing?.selectedResourceIds,
+      syncPreferences: record.syncPreferences ?? existing?.syncPreferences,
       lastSync: record.lastSyncedAt || existing?.lastSync || 'Nunca',
       lastError: record.lastError,
       tokenExpiring: record.tokenExpiring,

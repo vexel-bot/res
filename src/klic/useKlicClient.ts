@@ -1,7 +1,7 @@
 import React from 'react';
 import { useGovernance } from '../context/GovernanceContext';
 import { useOperations } from '../context/OperationsContext';
-import { KLIC_MODULES, type KlicEnvelope, type KlicRecord } from './contracts';
+import { KLIC_MODULES, type KlicEnvelope, type KlicRecord, type KlicStudioBriefing } from './contracts';
 import type { NavigationTab } from '../types';
 import { requestKlicJson } from './transport';
 import { klicPageScope, useKlicPageRegistration } from './pageContext';
@@ -73,5 +73,16 @@ export function useKlicClient(level: 'client' | 'workspace' = 'client') {
     if (!mounted.current || currentScope.current !== requestScope) throw new DOMException('O contexto ativo mudou.', 'AbortError');
     return data as T;
   }, [scope, snapshot, workspaceId, clientId, userId, activeAccount.workspaceId, activeClient?.access?.view, canAccess, pageContext]);
-  return { request, snapshot, scope, workspaceId, userId, clientId, pageContext, studioContext };
+  const suggestStudioBriefing = React.useCallback(async (briefing: KlicStudioBriefing, signal?: AbortSignal) => {
+    if (!canAccess(briefing.module) || !canAccess('ai-chat') || !userId || activeAccount.workspaceId !== workspaceId)
+      throw new Error('Este perfil não tem acesso à KLIC e ao Studio de Imagem neste espaço.');
+    if (clientId && activeClient?.access?.view === false) throw new Error('Este cliente não está disponível para consulta.');
+    const data = await requestKlicJson<{ reply: string }>('/api/klic/studio/briefing', {
+      method: 'POST', signal, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ workspaceId, clientId, briefing }),
+    }, 60000);
+    if (!mounted.current || currentScope.current !== scope) throw new DOMException('O contexto ativo mudou.', 'AbortError');
+    return data;
+  }, [scope, workspaceId, clientId, userId, activeAccount.workspaceId, activeClient?.access?.view, canAccess]);
+  return { request, suggestStudioBriefing, snapshot, scope, workspaceId, userId, clientId, pageContext, studioContext };
 }

@@ -312,6 +312,90 @@ def test_gemini_image_job_persists_result_and_requires_review(client, project, m
     assert len(calls) == 1
 
 
+def test_local_image_selects_sd_turbo_sampling_and_requires_the_pinned_decoder(monkeypatch, tmp_path):
+    from app.providers.studios import local_image
+
+    weights = tmp_path / "weights.gguf"
+    assert local_image.preferred_recipe(weights) == local_image.EULER_RECIPE
+    assert local_image.sampler_arguments(weights, local_image.LEGACY_RECIPE) == [
+        "--steps", "2", "--sampling-method", "euler_a", "--scheduler", "sgm_uniform",
+    ]
+    assert local_image.sampler_arguments(weights, local_image.EULER_RECIPE) == [
+        "--steps", "4", "--prediction", "eps", "--sampling-method", "euler_a",
+        "--scheduler", "discrete", "--flash-attn", "off",
+    ]
+    with pytest.raises(ValueError, match="local_image_decoder_required"):
+        local_image.sampler_arguments(weights, local_image.FP16_RECIPE)
+    decoder = tmp_path / local_image.DECODER_FILE
+    monkeypatch.setattr(local_image, "decoder_path", lambda _: decoder)
+    assert local_image.preferred_recipe(weights) == local_image.FP16_RECIPE
+    flags = local_image.sampler_arguments(weights, local_image.FP16_RECIPE)
+    assert flags[flags.index("--vae") + 1] == str(decoder)
+    assert local_image.preferred_recipe(weights, local_image.PRECISION_MODEL) == local_image.PRECISION_RECIPE
+    precision_flags = local_image.sampler_arguments(weights, local_image.PRECISION_RECIPE)
+    assert precision_flags[precision_flags.index("--sigmas") + 1] == "14.614641,1.612886,0"
+
+
+def test_local_image_job_preserves_scope_quota_contract_and_review(client, monkeypatch):
+    from conftest import register
+
+    from app.providers.studios import local_image
+    from app.services.studios import local_image_generation
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "studio_editing_ai_image_provider", "local_image")
+    with pytest.raises(ValueError, match="disabled"):
+        local_image.binding(settings)
+    def pinned(_, _model_id=None):
+        return "fixture-executable", "fixture-weights", local_image.MODEL, local_image.MODEL_SHA256
+
+    monkeypatch.setattr(local_image, "binding", pinned)
+    monkeypatch.setattr(local_image_generation, "binding", pinned)
+
+    def fixture_render(_runner, _weights, prompt, output, width, height, _seed, cancel, progress, *, recipe):
+        assert prompt == "Dinheiro sobre a mesa" and not cancel()
+        assert recipe == local_image.EULER_RECIPE
+        Image.linear_gradient("L").resize((width, height)).convert("RGB").save(output, "PNG")
+        progress(85)
+        return True
+
+    monkeypatch.setattr(local_image_generation, "render", fixture_render)
+    monkeypatch.setattr("app.services.studios.jobs.enqueue_job_task", lambda *args, **kwargs: None)
+    base = "/api/v1/studios/v1"
+    token, workspace_id = register(client, "local-image-preview@example.com")
+    auth = {"Authorization": f"Bearer {token}", "Idempotency-Key": "test-local-image-preview"}
+    status = client.get(f"{base}/editing/ai", headers=auth).json()
+    assert "generate_image" in status["operations"]
+    assert "edit_image" not in status["operations"]
+    doc = client.post(
+        f"{base}/agents/projects", headers=auth,
+        json={"workspaceId": workspace_id, "title": "Teste de imagem local", "contentType": "visual",
+              "width": 1080, "height": 1080},
+    )
+    assert doc.status_code == 201, doc.text
+    path = f"{base}/documents/{doc.json()['documentId']}/editing-ai-jobs"
+    body = {"schemaVersion": "studio.editing-ai-request.v1", "expectedDocumentRevision": doc.json()["revision"],
+            "operation": "generate_image", "prompt": "Dinheiro sobre a mesa", "aspectRatio": "4:5"}
+    unsupported = client.post(path, headers=auth, json={**body, "imageSize": "1K"})
+    assert unsupported.status_code == 422
+    request = client.post(path, headers=auth, json=body)
+    assert request.status_code == 202, request.text
+    job_id = request.json()["id"]
+    assert client.post(path, headers=auth, json=body).json()["id"] == job_id
+    with SessionLocal() as db:
+        job = db.get(StudioGenerationJob, job_id)
+        assert execute_job_once(db, job) == "succeeded", job.error_message
+        assert job.provider == "local.sd-turbo"
+        assert job.result_payload["renderRecipe"] == local_image.EULER_RECIPE
+        assert job.result_payload["measuredCostUsd"] == 0
+        assert job.result_payload["imageDimensions"]["width"] == 384
+        assert job.result_payload["imageDimensions"]["height"] == 480
+        asset = db.get(LibraryAsset, job.result_payload["assetId"])
+        assert asset.media_type == "image/png"
+        assert asset.object_metadata["visualReview"] == "pending"
+        assert asset.object_metadata["generationJobId"] == job_id
+
+
 def test_model_availability_rejects_unexpected_identity():
     calls = []
 

@@ -39,7 +39,9 @@ export async function startLocalStudios() {
       // Autostart is a free local editing profile, not authority to spend API credits.
       GEMINI_OUTBOUND_ENABLED: 'false', GEMINI_VIDEO_GENERATION_ENABLED: 'false', STUDIO_GEMINI_ENABLED: 'false',
       OPENAI_OUTBOUND_ENABLED: 'false', OPENAI_VIDEO_GENERATION_ENABLED: 'false', STUDIO_RUNWAY_ENABLED: 'false',
-      STUDIO_EDITING_AI_PLANNING_PROVIDER: 'none', STUDIO_EDITING_AI_IMAGE_PROVIDER: 'none', STUDIO_EDITING_AI_VIDEO_PROVIDER: 'none',
+      STUDIO_EDITING_AI_PLANNING_PROVIDER: 'none',
+      STUDIO_EDITING_AI_IMAGE_PROVIDER: process.env.CLICKO_LOCAL_OWNER_MODE === 'true' ? 'local_image' : 'none',
+      STUDIO_EDITING_AI_VIDEO_PROVIDER: 'none',
     },
   });
   child.stdin?.on('error', () => undefined);

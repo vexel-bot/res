@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { categoryStudioTool, futureStudioTools, defaultStudioTool, isStudioModule, permittedStudioTools, studioCategories, studioNavigationAllowed, studioToolForPath, studioTools } from './studioNavigation';
+import { categoryStudioTool, futureStudioTools, defaultStudioTool, isStudioModule, permittedStudioTools, studioCategories, studioMenuTools, studioNavigationAllowed, studioToolForPath, studioTools } from './studioNavigation';
 import { canAccessNavigation } from '../security/accessControl';
 import type { WorkspaceMember } from '../types';
 
@@ -18,6 +18,7 @@ test('Studios tools have unique URLs and resolve to the original API module', ()
 test('old image/video links remain aliases without inventing a new entitlement', () => {
   assert.deepEqual(studioToolForPath('/image'), defaultStudioTool('create-image'));
   assert.deepEqual(studioToolForPath('/video/'), defaultStudioTool('create-video'));
+  assert.deepEqual(studioToolForPath('/studios/video/'), defaultStudioTool('create-video'));
   assert.deepEqual(studioToolForPath('/studios'), defaultStudioTool('create-image'));
   assert.equal(isStudioModule('library'), false);
 });
@@ -53,10 +54,20 @@ test('pending editor operations can prevent navigation without changing their re
 });
 
 test('visible categories reopen a permitted remembered tool or a safe first entry', () => {
-  assert.equal(categoryStudioTool(studioTools,'video','video-motion')?.id,'video-motion');
+  assert.equal(categoryStudioTool(studioTools,'motion')?.id,'video-motion');
+  assert.equal(categoryStudioTool(studioTools,'video','video-edit')?.id,'video-edit');
+  assert.equal(categoryStudioTool(studioTools,'video','video-projects')?.id,'video-create');
+  assert.equal(categoryStudioTool(studioTools,'video','video-motion')?.id,'video-create');
   assert.equal(categoryStudioTool(studioTools,'image','video-motion')?.id,'image-generate');
   assert.equal(categoryStudioTool(studioTools,'advertising')?.id,'ad-create');
   assert.equal(categoryStudioTool(studioTools,'tools','image-editorial')?.id,'image-editorial');
+});
+
+test('Motion and advertising have dedicated entries, while project search is not a video menu item', () => {
+  assert.deepEqual(studioMenuTools(studioTools, 'video').map(tool => tool.id), ['video-create','video-edit']);
+  assert.deepEqual(studioMenuTools(studioTools, 'motion').map(tool => tool.id), ['video-motion']);
+  assert.deepEqual(studioMenuTools(studioTools, 'advertising').map(tool => tool.id), ['ad-create','ad-creatives']);
+  assert.equal(studioToolForPath('/studios/video/projects')?.id, 'video-projects');
 });
 
 test('category selection cannot restore a tool outside the current permissions', () => {

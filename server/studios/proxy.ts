@@ -36,6 +36,10 @@ export function createStudiosProxy(options: { origin?: string; secret?: string; 
   const origin = new URL(options.origin || process.env.CLICKO_STUDIOS_ORIGIN || 'http://127.0.0.1:8000');
   const secret = options.secret || studioBridgeSecret();
   const upstreamFetch = options.fetch || fetch;
+  const libraryRoute = (req: express.Request) => {
+    try { return /^\/library\/(?:folders|(?:creations\/(image|video)|uploads)(?:\/[^/]+\/(content|folder|details))?)\/?$/.exec(decodeURIComponent(req.path)); }
+    catch { return null; }
+  };
   const imageJobRoute = (req: express.Request) => {
     if (req.method !== 'POST' || req.header('x-clicko-studio-module') !== 'create-image') return null;
     // FastAPI matches decoded paths too; encoded static segments must not bypass metering.
@@ -47,21 +51,44 @@ export function createStudiosProxy(options: { origin?: string; secret?: string; 
     try { return decodeURIComponent(req.path).match(/^\/documents\/([^/]+)\/editing-ai-jobs\/?$/); }
     catch { return null; }
   };
-  // Media elements cannot attach custom headers. Only this read-only, scoped
-  // video delivery route accepts equivalent query context; session checks remain mandatory.
+  const avatarJobRoute = (req: express.Request) => {
+    if (req.method !== 'POST') return null;
+    try { return decodeURIComponent(req.path).match(/^\/projects\/([^/]+)\/avatar\/?$/); }
+    catch { return null; }
+  };
+  const appearanceJobRoute = (req: express.Request) => {
+    if (req.method !== 'POST') return null;
+    try { return decodeURIComponent(req.path).match(/^\/projects\/([^/]+)\/appearance\/?$/); }
+    catch { return null; }
+  };
+  const canonicalJsonRoute = (req: express.Request) => {
+    try {
+      const path = decodeURIComponent(req.path);
+      return (req.method === 'PUT' && /^\/copy\/(?:project|document)\/[^/]+\/?$/.test(path))
+        || (['POST', 'PUT'].includes(req.method) && Boolean(libraryRoute(req)) && path.replace(/\/$/, '') !== '/library/uploads')
+        || (['PUT', 'POST'].includes(req.method) && /^\/materials\/(?:project|document)\/[^/]+\/(?:kits\/[^/]+|binding|preview|apply|cutout|import|effects)\/?$/.test(path))
+        || (req.method === 'POST' && /^\/documents\/?$/.test(path))
+        || (req.method === 'POST' && /^\/documents\/[^/]+\/(?:agent-tasks(?:\/[^/]+\/(?:apply|editorial-review))?|local-commands)\/?$/.test(path))
+        || (req.method === 'POST' && /^\/video\/documents\/[^/]+\/(?:openrouter-media|ai-commands|render-jobs)\/?$/.test(path))
+        || (req.method === 'PUT' && /^\/video\/documents\/[^/]+\/timeline\/?$/.test(path));
+    } catch { return false; }
+  };
+  // Media elements cannot attach custom headers. Only the read-only delivery
+  // routes accept equivalent query context; session checks remain mandatory.
   router.use((req, _res, next) => {
-    if (req.method === 'GET' && /^\/video\/library\/[^/]+\/content$/.test(req.path)) {
-      req.headers['x-clicko-studio-module'] = 'create-video';
+    const library = libraryRoute(req);
+    if (req.method === 'GET' && (library?.[2] === 'content' || /^\/video\/library\/[^/]+\/content$/.test(req.path))) {
+      req.headers['x-clicko-studio-module'] = library ? (library[1] ? `create-${library[1]}` : 'library') : 'create-video';
       if (typeof req.query.workspaceId === 'string') req.headers['x-workspace-id'] = req.query.workspaceId;
       if (typeof req.query.clientId === 'string') req.headers['x-clicko-client-id'] = req.query.clientId;
     }
     next();
   });
   router.use(authenticate);
-  // Only the small image-job JSON is buffered. Uploads, native files and all
-  // other media responses keep their existing streaming path.
+  // Buffer bounded command JSON before asynchronous authorization/bridge work.
+  // Uploads, native files and media responses retain their streaming path.
   router.use((req, res, next) => {
-    if (!editingJobRoute(req)) return next();
+    if (!editingJobRoute(req) && !avatarJobRoute(req) && !appearanceJobRoute(req) && !canonicalJsonRoute(req)) return next();
     express.json({ limit: '128kb' })(req, res, next);
   });
   router.use((error: { type?: string }, _req: express.Request, res: express.Response, next: express.NextFunction) => {
@@ -75,11 +102,12 @@ export function createStudiosProxy(options: { origin?: string; secret?: string; 
     const auth = (req as express.Request & { auth: AuthContext }).auth;
     const module = req.header('x-clicko-studio-module');
     const clientId = req.header('x-clicko-client-id') || null;
-    if (module !== 'create-image' && module !== 'create-video') return res.status(400).json({ detail: 'Selecione a aba Imagem ou Vídeo.', code: 'STUDIOS_MODULE_REQUIRED' });
+    if (module !== 'create-image' && module !== 'create-video' && !(module === 'library' && libraryRoute(req) && !libraryRoute(req)?.[1])) return res.status(400).json({ detail: 'Selecione um módulo válido.', code: 'STUDIOS_MODULE_REQUIRED' });
     try {
+      if (libraryRoute(req)) assertGovernanceAccess(auth, { module: 'library', clientId });
       const permission = /\/decisions$/.test(req.path) ? 'content.approve'
         : ['GET', 'HEAD'].includes(req.method) ? undefined
-          : req.method === 'POST' && /\/projects$|\/documents$|\/upload$/.test(req.path) ? 'content.create' : 'content.edit';
+          : req.method === 'POST' && /\/projects$|\/documents$|\/uploads?\/?$/.test(req.path) ? 'content.create' : 'content.edit';
       assertGovernanceAccess(auth, { module, clientId, permission });
       readStudioWorkspace(auth, clientId);
     } catch (error) {
@@ -99,7 +127,15 @@ export function createStudiosProxy(options: { origin?: string; secret?: string; 
       const value = req.header(name); if (value) headers.set(name, value);
     }
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 180_000);
+    const creativeCut = canonicalJsonRoute(req) && req.body?.editorial?.creativeCut === true;
+    const sceneDirection = creativeCut && req.body?.editorial?.sceneDirection === true;
+    const openEdit = req.body?.editorial?.openEdit === true;
+    const timelineProof = sceneDirection && typeof req.body?.editorial?.timelineProofAssetId === 'string';
+    const deepEdit = openEdit && req.body?.editorial?.cutEffort === 'xhigh';
+    const craftAI = req.method === 'POST' && /^\/documents\/[^/]+\/craft\/ai-commands\/?$/.test(req.path);
+    const swarmEdit = craftAI && req.body?.workflow === 'motion_swarm';
+    const craftClipReview = req.method === 'POST' && /^\/documents\/[^/]+\/craft\/clip-review\/?$/.test(req.path);
+    const timer = setTimeout(() => controller.abort(), swarmEdit ? 3_730_000 : craftAI ? 1_090_000 : craftClipReview || timelineProof || deepEdit ? 730_000 : sceneDirection || openEdit ? 490_000 : creativeCut ? 320_000 : 180_000);
     const abort = () => { if (!res.writableEnded) controller.abort(); };
     req.on('aborted', abort); res.on('close', abort);
     try {
@@ -107,23 +143,33 @@ export function createStudiosProxy(options: { origin?: string; secret?: string; 
       if (target.origin !== origin.origin) return res.status(400).json({ detail: 'Destino inválido.' });
       const imageRoute = imageJobRoute(req);
       const editingRoute = editingJobRoute(req);
+      const avatarRoute = avatarJobRoute(req);
+      const appearanceRoute = appearanceJobRoute(req);
+      if (avatarRoute && (module !== 'create-video' || req.body?.operation !== 'generate_avatar'
+        || typeof req.body?.documentId !== 'string')) {
+        return res.status(422).json({ detail: 'Solicite a apresentação pelo Studio de Vídeo.', code: 'VIDEO_REQUEST_INVALID' });
+      }
+      if (appearanceRoute && (module !== 'create-image' || req.body?.operation !== 'generate_image')) {
+        return res.status(422).json({ detail: 'Solicite a imagem pelo Studio de Imagem.', code: 'IMAGE_REQUEST_INVALID' });
+      }
       const forward = (receiptId?: string) => {
-        if (receiptId && editingRoute) headers.set('authorization', `Bearer ${studioBridgeToken(auth, clientId, module, secret, {
-          id: receiptId, documentId: editingRoute[1], key: req.header('idempotency-key'), operation: req.body.operation,
-          ...(req.body.operation === 'generate_video' ? { seconds: Number(req.body.durationSeconds ?? 8) } : {}),
+        if (receiptId && (editingRoute || avatarRoute || appearanceRoute)) headers.set('authorization', `Bearer ${studioBridgeToken(auth, clientId, module, secret, {
+          id: receiptId, documentId: appearanceRoute ? appearanceRoute[1] : avatarRoute ? req.body.documentId : editingRoute![1], key: req.header('idempotency-key'), operation: req.body.operation,
+          ...(['generate_video', 'generate_avatar'].includes(req.body.operation) ? { seconds: Number(req.body.durationSeconds ?? 8) } : {}),
         })}`);
         return upstreamFetch(target, {
         method: req.method, headers, signal: controller.signal,
-        body: editingRoute ? JSON.stringify(req.body) : ['GET', 'HEAD'].includes(req.method) ? undefined : req as unknown as BodyInit,
+        body: editingRoute || avatarRoute || appearanceRoute || canonicalJsonRoute(req) ? JSON.stringify(req.body) : ['GET', 'HEAD'].includes(req.method) ? undefined : req as unknown as BodyInit,
         duplex: ['GET', 'HEAD'].includes(req.method) ? undefined : 'half',
       } as RequestInit & { duplex?: 'half' });
       };
-      const upstream = imageRoute ? await forwardMeteredImageRequest({
-        auth, clientId, documentId: imageRoute[1], key: req.header('idempotency-key'), body: req.body, signal: controller.signal, forward,
-      }) : editingRoute && module === 'create-video' ? await forwardMeteredVideoRequest({
-        auth, clientId, documentId: editingRoute[1], key: req.header('idempotency-key'), body: req.body, forward,
+      const upstream = imageRoute || appearanceRoute ? await forwardMeteredImageRequest({
+        auth, clientId, documentId: appearanceRoute ? appearanceRoute[1] : imageRoute![1], targetType: appearanceRoute ? 'project' : 'document', key: req.header('idempotency-key'), body: req.body, signal: controller.signal, forward,
+      }) : (editingRoute || avatarRoute) && module === 'create-video' ? await forwardMeteredVideoRequest({
+        auth, clientId, documentId: avatarRoute ? req.body.documentId : editingRoute![1], key: req.header('idempotency-key'), body: req.body, forward,
       }) : await forward();
-      if (upstream.ok && module === 'create-video' && /\/jobs\/[^/]+(?:\/(?:cancel|retry))?\/?$/.test(req.path)) {
+      if (upstream.ok && module === 'create-video' && (/\/jobs\/[^/]+(?:\/(?:cancel|retry))?\/?$/.test(req.path)
+        || /\/projects\/[^/]+\/avatar\/cancel\/?$/.test(req.path))) {
         const job = await upstream.clone().json();
         if (job && typeof job.id === 'string') reconcileStudioVideoJob(auth, job);
       }

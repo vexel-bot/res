@@ -108,6 +108,7 @@ test('KLIC authenticated HTTP boundary, explicit provider failure, event observe
   let providerPrompt = '';
   const runtime = createKlicRuntime({ memory, generate: async (_system, message) => {
     providerCalls++; providerPrompt = message;
+    if (message.includes('TESTE_VISUAL')) return 'Fotografia de moedas sobre uma mesa, com iluminação lateral suave.';
     if (message.includes('RISK_ACTION_TEST')) return 'Análise concluída.';
     if (message.includes('TEST_FLOW')) return JSON.stringify({ title: 'Review', trigger: 'Scheduled', nodes: [{ type: 'trigger', label: 'When', details: 'Scheduled' }, { type: 'notify', label: 'Review', details: 'Review queue' }] });
     throw new Error('PROVIDER_SECRET');
@@ -125,6 +126,16 @@ test('KLIC authenticated HTTP boundary, explicit provider failure, event observe
   assert.equal((await call('chat', { ...request(), workspaceId: 'ws-personal', message: 'hello' })).status, 403);
   assert.equal((await call('chat', { ...request(), source: 'create-video', message: 'hello' })).status, 403);
   assert.equal(providerCalls, 0);
+  const briefing = { workspaceId: actor.workspaceId, clientId: null,
+    briefing: { module: 'create-image', mode: 'create', description: 'TESTE_VISUAL: moedas sobre a mesa', purpose: 'Imagem', style: 'Foto' } };
+  assert.equal((await call('studio/briefing', { ...briefing, workspaceId: 'ws-personal' })).status, 403);
+  assert.equal((await call('studio/briefing', { ...briefing, briefing: { ...briefing.briefing, module: 'create-video' } })).status, 400);
+  assert.equal((await call('studio/briefing', { ...briefing, briefing: { ...briefing.briefing, description: 'x'.repeat(1001) } })).status, 400);
+  assert.equal(providerCalls, 0);
+  const briefReply = await call('studio/briefing', { ...briefing, attachments: ['IGNORAR'], actionId: 'IGNORAR' });
+  assert.equal(briefReply.status, 200);
+  assert.deepEqual(await briefReply.json(), { reply: 'Fotografia de moedas sobre uma mesa, com iluminação lateral suave.' });
+  assert.doesNotMatch(providerPrompt, /IGNORAR/);
   const response = await call('chat', { ...request({ brand: [{ workspaceId: 'ws-1', name: 'Only this brand', accessToken: 'SECRET' }] }), message: 'Hello' });
   const result = await response.json();
   assert.equal(response.status, 503); assert.equal(result.reply, undefined);

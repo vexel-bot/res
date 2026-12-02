@@ -5,7 +5,7 @@ import { canvasDocumentPoint } from '../local/localModel';
 import { initialVideoBrief, validateBrief, videoBriefDefaults } from '../video/videoModel';
 import { initialImageDraft, imageDocumentInput, imageDraftFromDocument, imagePrompt, imageDraftError } from '../image/imageModel';
 import type { CraftDocument } from '../craft/craftApi';
-import { studioDefaultTimelineHeight, studioTimelineHeight, studioWorkspaceHeight, isStudioTypingTarget, studioShortcut } from './studioWorkspaceModel';
+import { studioDefaultTimelineHeight, studioPanelMaximum, studioPanelWidths, studioTimelineHeight, studioWorkspaceHeight, isStudioTypingTarget, studioShortcut } from './studioWorkspaceModel';
 import { matchesStudioDraft } from '../studioSession';
 
 test('video creation defaults are deterministic, reviewable and do not mutate the draft', () => {
@@ -48,10 +48,21 @@ test('canvas hit testing handles actual size, boundaries and zero-sized surfaces
   assert.equal(canvasDocumentPoint(10,10,0,200,800,400),undefined);
 });
 test('workspace and timeline stay bounded with a usable canvas area', () => {
-  assert.equal(studioWorkspaceHeight(768,160),592); assert.equal(studioWorkspaceHeight(300,160),260);
-  assert.equal(studioTimelineHeight(1000,600),270); assert.equal(studioTimelineHeight(20,600),100);
+  assert.equal(studioWorkspaceHeight(768,160),596); assert.equal(studioWorkspaceHeight(300,160),360);
+  assert.equal(studioTimelineHeight(1000,600),336); assert.equal(studioTimelineHeight(20,600),100);
   assert.equal(studioTimelineHeight(Number.NaN,600),160); assert.equal(isStudioTypingTarget(null),false);
-  assert.equal(studioDefaultTimelineHeight(420),110); assert.equal(studioDefaultTimelineHeight(600),170);
+  assert.equal(studioDefaultTimelineHeight(420),139); assert.equal(studioDefaultTimelineHeight(600),198);
+});
+
+test('panel and timeline resizing keep room for the composition monitor', () => {
+  for (const width of [741, 900, 1280, 2200]) {
+    const panels = studioPanelWidths(width, { materials: 1000, properties: 1000 }, true);
+    assert.ok(width - panels.materials - panels.properties - 16 >= 312);
+    assert.ok(panels.materials <= studioPanelMaximum(width, panels.properties, 'materials'));
+  }
+  assert.equal(studioPanelWidths(1000, {}, false).properties, 0);
+  assert.equal(studioTimelineHeight(520, 360, 100), 100);
+  assert.equal(studioTimelineHeight(520, 1000, 50), 520);
 });
 test('save works while typing, while text undo and unmodified keys remain native', () => {
   assert.equal(studioShortcut('s',true,false,true),'save');

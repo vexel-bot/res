@@ -1,4 +1,5 @@
 import React from 'react';
+import { KlicCreditPurchasePanel } from './KlicCreditPurchasePanel';
 import {
   ArrowUpRight, CalendarClock, CircleAlert, HardDrive, Image as ImageIcon,
   Link2, RefreshCw, Users, Video, Workflow,
@@ -98,5 +99,6 @@ export const ConsumptionSettingsView: React.FC = () => {
     <section className="cu-summary" aria-label="Resumo do período de consumo"><div><span className="cu-overline">PLANO ATUAL</span><h3>{planName}</h3><p>{environmentMode === 'company' ? 'Consumo compartilhado deste workspace.' : 'Consumo exclusivo do seu perfil pessoal.'}</p></div><div className="cu-cycle"><CalendarClock size={17} /><div><span>Período atual</span><strong>{formatDate(usage.periodStartedAt)} — {formatDate(periodEnd)}</strong></div></div><p className="cu-renewal">Os limites são renovados automaticamente a cada novo ciclo da assinatura.</p></section>
     {renderGroup('main', 'Uso principal', 'Criação e inteligência incluídas no plano.')}
     {renderGroup('account', 'Recursos da conta', 'Capacidade estrutural disponível neste ambiente.')}
+    <KlicCreditPurchasePanel />
   </div>;
 };

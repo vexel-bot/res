@@ -5,6 +5,7 @@ import {
   ShieldCheck, Users, Workflow, X,
 } from 'lucide-react';
 import { useGovernance } from '../context/GovernanceContext';
+import { EnvironmentDataNotice } from './EnvironmentDataNotice';
 import { useOffers } from '../context/OfferContext';
 import type { SaaSPlan, SubscriptionStatus, WorkspaceSubscription } from '../types';
 import { allowance, comparisonRows, questions } from './SubscriptionExperience';
@@ -105,6 +106,7 @@ export const SubscriptionView: React.FC = () => {
   if (loading && !subscription) return <div id="clicko-subscription-page" className="clicko-billing-page"><div className="cb-loading"><ClickoLoader context="section" label="Carregando sua assinatura" message="Carregando sua assinatura…" /></div></div>;
 
   return <div id="clicko-subscription-page" className="clicko-billing-page">
+    <EnvironmentDataNotice workspaceId={workspace?.id} billing providerConfirmed={Boolean(subscription?.provider === 'stripe' && subscription.providerSubscriptionId)} />
     <header className="cb-hero"><div className="cb-hero-copy"><span className="cb-eyebrow"><span className="cb-dot" /> PLANOS E ASSINATURA</span><h1>Sua operação,<br />no seu ritmo.</h1><p>Gerencie sua assinatura e acompanhe a capacidade que sustenta cada etapa de criação, inteligência e crescimento da Clicko.</p></div><SubscriptionScene /></header>
 
     <section className="cb-overview" aria-label="Sua assinatura atual">

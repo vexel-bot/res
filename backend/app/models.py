@@ -281,6 +281,21 @@ class LibraryAsset(Base, TimestampMixin):
     deletion_receipt: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
 
 
+class StudioLibraryFolder(Base, TimestampMixin):
+    __tablename__ = "studio_library_folders"
+    __table_args__ = (UniqueConstraint("workspace_id", "name_key", name="uq_studio_library_folder_name"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    name_key: Mapped[str] = mapped_column(String(240), nullable=False)
+
+
+class StudioLibraryPlacement(Base):
+    __tablename__ = "studio_library_placements"
+    asset_id: Mapped[str] = mapped_column(ForeignKey("library_assets.id", ondelete="CASCADE"), primary_key=True)
+    folder_id: Mapped[str] = mapped_column(ForeignKey("studio_library_folders.id", ondelete="CASCADE"), index=True)
+
+
 EMBEDDING_DIMENSIONS = 1536
 
 

@@ -1,15 +1,15 @@
 import React from 'react';
-import { Clapperboard, Image, Video, Megaphone, SlidersHorizontal } from 'lucide-react';
+import { Clapperboard, Image, Layers3, Video, Megaphone, SlidersHorizontal } from 'lucide-react';
 import { useGovernance } from '../context/GovernanceContext';
 import { AccessDeniedView } from '../components/AccessDeniedView';
 import { ClickoSelectMenu } from '../components/ClickoSelectMenu';
 import type { NavigationTab } from '../types';
 import { ClickoStudioView } from './ClickoStudioView';
 import { StudioKlicButton } from './shared/StudioWorkspace';
-import { categoryStudioTool, futureStudioTools, permittedStudioTools, studioCategories, studioNavigationAllowed, studioTool, type StudioCategory, type StudioTool, type StudioToolId } from './studioNavigation';
+import { categoryStudioTool, futureStudioTools, permittedStudioTools, studioCategories, studioMenuTools, studioNavigationAllowed, studioTool, type StudioCategory, type StudioTool, type StudioToolId } from './studioNavigation';
 import './studios-workspace.css';
 
-const icons = { image: Image, video: Video, advertising: Megaphone, tools: SlidersHorizontal };
+const icons = { image: Image, video: Video, motion: Layers3, advertising: Megaphone, tools: SlidersHorizontal };
 
 export function StudiosWorkspace({ tool, onToolChange, onNavigate }: {
   tool: StudioTool; onToolChange: (tool: StudioTool) => void; onNavigate: (tab: NavigationTab) => void;
@@ -17,11 +17,11 @@ export function StudiosWorkspace({ tool, onToolChange, onNavigate }: {
   const { canAccess } = useGovernance();
   const allowed = permittedStudioTools(canAccess);
   const remembered = React.useRef<Partial<Record<StudioCategory, StudioToolId>>>({});
-  React.useEffect(() => { remembered.current[tool.category] = tool.id; }, [tool]);
+  React.useEffect(() => { if (tool.id !== 'video-projects') remembered.current[tool.category] = tool.id; }, [tool]);
   const selectTool = (next: StudioTool) => {
     if (!allowed.some(item => item.id === next.id)) return;
     if (next.id !== tool.id && !studioNavigationAllowed()) return;
-    remembered.current[next.category] = next.id;
+    if (next.id !== 'video-projects') remembered.current[next.category] = next.id;
     onToolChange(next);
   };
   const selectCategory = (category: StudioCategory) => {
@@ -38,7 +38,8 @@ export function StudiosWorkspace({ tool, onToolChange, onNavigate }: {
     buttons[next]?.focus();
   };
   const category = studioCategories.find(item => item.id === tool.category)!;
-  const categoryTools = allowed.filter(item => item.category === tool.category);
+  const categoryTools = studioMenuTools(allowed, tool.category);
+  const showToolMenu = tool.category !== 'motion' && categoryTools.length > 0;
   const future = futureStudioTools[tool.category] || [];
 
   return <section className="studios-workspace" aria-label="Studios Clicko">
@@ -57,16 +58,17 @@ export function StudiosWorkspace({ tool, onToolChange, onNavigate }: {
           </button>;
         })}
       </nav>
-      <nav className="studios-tool-nav" aria-label={'Ferramentas de ' + category.label} onKeyDown={arrowNavigation}>
+      {showToolMenu && <nav className="studios-tool-nav" aria-label={'Ferramentas de ' + category.label} onKeyDown={arrowNavigation}>
         {categoryTools.map(item => <button type="button" key={item.id} aria-current={item.id === tool.id ? 'page' : undefined} onClick={() => selectTool(item)}>{item.label}</button>)}
         {future.map(label => <button type="button" disabled key={label} title="Ainda não implementado">{label}<small>Em breve</small></button>)}
-      </nav>
-      <div className="studios-compact-navigation" aria-label="Navegação compacta dos Studios">
+      </nav>}
+      <div className={`studios-compact-navigation${showToolMenu ? '' : ' studios-compact-navigation--single'}`} aria-label="Navegação compacta dos Studios">
         <ClickoSelectMenu label="Área dos Studios" ariaLabel="Área dos Studios" value={tool.category}
           options={studioCategories.filter(item => allowed.some(next => next.category === item.id)).map(item => [item.id, item.label])}
           onChange={id => selectCategory(id as StudioCategory)}/>
-        <ClickoSelectMenu label="Ferramenta" ariaLabel="Ferramenta dos Studios" value={tool.id} options={categoryTools.map(item => [item.id, item.label])}
-          onChange={id => { const next = categoryTools.find(item => item.id === id); if (next) selectTool(next); }}/>
+        {showToolMenu && <ClickoSelectMenu label="Ferramenta" ariaLabel="Ferramenta dos Studios" value={tool.id}
+          options={[...(!categoryTools.some(item => item.id === tool.id) ? [['', 'Selecione uma ferramenta']] : []), ...categoryTools.map(item => [item.id, item.label])]}
+          onChange={id => { const next = categoryTools.find(item => item.id === id); if (next) selectTool(next); }}/>}
         {future.length > 0 && <small className="studios-future-note">Em breve: {future.join(' · ')}</small>}
       </div>
     </div>

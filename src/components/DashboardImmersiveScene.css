@@ -1,8 +1,9 @@
 .cd-space {
+  --cd-brand-intro-duration: 2.6s;
+  --cd-brand-ease: cubic-bezier(.22, 1, .36, 1);
   position: absolute;
   inset: 0;
   overflow: hidden;
-  perspective: 1200px;
   pointer-events: none;
   contain: layout paint;
 }
@@ -18,6 +19,7 @@
   transform: translate(-50%, -50%);
 }
 
+/* Existing footprint retained. No parallax or ambient motion after the intro. */
 .cd-space-object {
   position: absolute;
   z-index: 1;
@@ -25,41 +27,7 @@
   top: 47%;
   width: clamp(275px, 32vw, 440px);
   aspect-ratio: 1;
-  transform-style: preserve-3d;
-  transform: translate3d(calc(-50% + var(--cd-pointer-x, 0px)), calc(-50% + var(--cd-pointer-y, 0px)), 0) rotateX(calc(5deg + var(--cd-pointer-rx, 0deg))) rotateY(calc(-7deg + var(--cd-pointer-ry, 0deg)));
-  transition: transform .95s cubic-bezier(.18, .72, .18, 1);
-}
-.cd-space.is-playing .cd-space-object { will-change: transform; }
-.cd-space-depth,
-.cd-space-face {
-  position: absolute;
-  inset: 0;
-  display: block;
-  backface-visibility: hidden;
-  mask-image: url('/branding/simbolo_escuro.png');
-  mask-mode: luminance;
-  mask-size: contain;
-  mask-position: center;
-  mask-repeat: no-repeat;
-}
-.cd-space-depth {
-  background: linear-gradient(135deg, #77736f, #4a4542 68%, #674940);
-}
-.cd-space-depth-back { transform: translate3d(7px, 10px, -25px); opacity: .21; }
-.cd-space-depth-front { transform: translate3d(3px, 4px, -8px); opacity: .34; }
-.cd-space-face {
-  transform: translateZ(28px);
-  background: linear-gradient(140deg, #fff 20%, #e5e3e0 49%, #aaa8a5 85%);
-  filter: drop-shadow(20px 28px 20px rgba(0, 0, 0, .19));
-}
-/* The outer object keeps the existing position, dimensions and cursor parallax.
-   Only these two absolute layers participate in the institutional sequence. */
-.cd-brand-symbol {
-  position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
-  transform-origin: 53.1% 49.7%;
-  animation: cd-brand-present 8.4s cubic-bezier(.45, 0, .2, 1) infinite paused;
+  transform: translate(-50%, -50%);
 }
 .cd-brand-signature {
   position: absolute;
@@ -68,28 +36,44 @@
   width: 66%;
   aspect-ratio: 704 / 215;
   transform: translateY(-50%);
-  opacity: 0;
-  clip-path: inset(0 100% 0 0);
-  animation: cd-brand-reveal 8.4s cubic-bezier(.45, 0, .2, 1) infinite paused;
 }
-.cd-brand-signature svg { display: block; width: 100%; height: 100%; overflow: hidden; }
-.cd-brand-signature svg.cd-brand-signature-light { display: none; }
-[data-theme="light"] .cd-brand-signature svg.cd-brand-signature-dark { display: none; }
-[data-theme="light"] .cd-brand-signature svg.cd-brand-signature-light { display: block; }
-.cd-space.is-playing :is(.cd-brand-symbol, .cd-brand-signature) { animation-play-state: running; }
+.cd-brand-signature svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.cd-brand-ink-light { display: none; }
+[data-theme="light"] .cd-brand-ink-dark { display: none; }
+[data-theme="light"] .cd-brand-ink-light { display: block; }
+.cd-brand-emblem { transform-origin: 323px 562.5px; }
+.cd-brand-reveal-mask { transform-box: fill-box; transform-origin: left center; }
+.cd-space.is-pending .cd-brand-signature { opacity: 0; }
 
-@keyframes cd-brand-present {
-  0%, 18%, 85%, 100% { transform: translate3d(0, 0, 0) rotateZ(0deg) scale(1); opacity: 1; }
-  34% { transform: translate3d(0, 0, 0) rotateZ(360deg) scale(1); opacity: 1; }
-  40% { transform: translate3d(-24%, 0, -36px) rotateZ(360deg) scale(.27); opacity: 0; }
-  /* Reset the completed turn only while hidden; the return has no reverse spin. */
-  43%, 70% { transform: translate3d(-24%, 0, -36px) rotateZ(0deg) scale(.27); opacity: 0; }
-  76% { transform: translate3d(-12%, 0, -18px) rotateZ(0deg) scale(.6); opacity: 1; }
+.cd-space.is-running :is(.cd-brand-emblem, .cd-brand-wordmark, .cd-brand-reveal-mask) {
+  animation-duration: var(--cd-brand-intro-duration);
+  animation-timing-function: var(--cd-brand-ease);
+  animation-iteration-count: 1;
+  animation-fill-mode: both;
+  animation-play-state: paused;
+  will-change: transform, opacity;
 }
-@keyframes cd-brand-reveal {
-  0%, 34%, 78%, 100% { clip-path: inset(0 100% 0 0); opacity: 0; transform: translate3d(0, -50%, -24px) scale(.94); }
-  40%, 70% { clip-path: inset(0 74% 0 0); opacity: 1; transform: translate3d(0, -50%, -12px) scale(.97); }
-  43%, 65% { clip-path: inset(0 0 0 0); opacity: 1; transform: translate3d(0, -50%, 0) scale(1); }
+.cd-space.is-running .cd-brand-emblem { animation-name: cd-brand-intro-emblem; }
+.cd-space.is-running .cd-brand-wordmark { animation-name: cd-brand-intro-ink; }
+.cd-space.is-running .cd-brand-reveal-mask { animation-name: cd-brand-intro-reveal; }
+.cd-space.is-running.is-playing :is(.cd-brand-emblem, .cd-brand-wordmark, .cd-brand-reveal-mask) {
+  animation-play-state: running;
+}
+
+@keyframes cd-brand-intro-emblem {
+  0% { opacity: 0; transform: translate(255px, 8px) rotate(-16deg) scale(.96); }
+  18% { opacity: 1; transform: translate(255px, 0) rotate(-16deg) scale(1); }
+  34% { opacity: 1; transform: translate(255px, 0) rotate(12deg) scale(1); }
+  76%, 100% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(1); }
+}
+@keyframes cd-brand-intro-ink {
+  0%, 34% { opacity: 0; transform: translateX(8px); }
+  86%, 100% { opacity: 1; transform: translateX(0); }
+}
+/* Only the reveal aperture scales; the official letters never stretch. */
+@keyframes cd-brand-intro-reveal {
+  0%, 34% { transform: scaleX(0); }
+  86%, 100% { transform: scaleX(1); }
 }
 
 .cd-space-shadow {
@@ -103,19 +87,8 @@
   transform: translateX(-50%);
   filter: blur(18px);
 }
-.cd-space-fallback { display: none; position: absolute; inset: 0; }
-
 [data-theme="light"] .cd-space-light {
   background: radial-gradient(circle, rgba(255, 255, 255, .42), rgba(242, 133, 0, .025) 40%, transparent 68%);
-}
-[data-theme="light"] .cd-space-depth {
-  background: linear-gradient(135deg, #b9b3ad, #a39c96 64%, #af8f81);
-}
-[data-theme="light"] .cd-space-depth-back { opacity: .13; }
-[data-theme="light"] .cd-space-depth-front { opacity: .23; }
-[data-theme="light"] .cd-space-face {
-  background: linear-gradient(140deg, #141414 19%, #303030 52%, #666 88%);
-  filter: drop-shadow(18px 23px 15px rgba(63, 42, 28, .13));
 }
 [data-theme="light"] .cd-space-shadow {
   background: radial-gradient(ellipse, rgba(59, 45, 38, .13), rgba(242, 133, 0, .025) 38%, transparent 70%);
@@ -125,30 +98,16 @@
   .cd-space-object { width: clamp(250px, 35vw, 360px); }
 }
 @media (max-width: 750px) {
-  .cd-space-object { left: 55%; width: min(60vw, 320px); transform: translate(-50%, -50%) rotateX(4deg) rotateY(-6deg); }
+  .cd-space-object { left: 55%; width: min(60vw, 320px); }
   .cd-space-light, .cd-space-shadow { left: 55%; }
-  .cd-space-depth-back { display: none; }
 }
 @media (max-width: 480px) {
   .cd-space-object { left: 50%; top: 48%; width: min(60vw, 240px); }
   .cd-space-light, .cd-space-shadow { left: 50%; }
-  .cd-space-depth-front { opacity: .18; }
   .cd-space-shadow { bottom: 6%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cd-space *, .cd-space *::before, .cd-space *::after { animation: none !important; transition: none !important; }
-  .cd-space-object { transform: translate(-50%, -50%) rotateX(4deg) rotateY(-6deg); will-change: auto; }
-  .cd-brand-signature { display: none; }
-}
-@supports not (transform-style: preserve-3d) {
-  .cd-space-object { transform: translate(-50%, -50%); }
-  .cd-space-depth { display: none !important; }
-  .cd-space-face { transform: none; }
-}
-@supports not (mask-mode: luminance) {
-  .cd-space-depth, .cd-space-face { display: none !important; }
-  .cd-space-fallback { background-position: center; background-repeat: no-repeat; background-size: contain; }
-  .cd-space-fallback-dark { display: block; background-image: url('/branding/simbolo_escuro.png'); mix-blend-mode: screen; }
-  [data-theme="light"] .cd-space-fallback-dark { display: none; }
-  [data-theme="light"] .cd-space-fallback-light { display: block; background-image: url('/branding/simbolo_claro.png'); mix-blend-mode: multiply; }
+  .cd-space *, .cd-space *::before, .cd-space *::after { animation: none !important; transition: none !important; will-change: auto !important; }
+  .cd-space .cd-brand-signature { opacity: 1; }
+  .cd-brand-emblem, .cd-brand-wordmark, .cd-brand-reveal-mask { transform: none; opacity: 1; }
 }

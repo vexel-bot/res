@@ -278,7 +278,15 @@ def editing_ai_status(user: User = Depends(get_current_user)):
     providers = []
     for key, spec in ADAPTERS.items():
         reason = None
-        if key == "gemini":
+        if key == "local_image":
+            from ..providers.studios.local_image import binding
+
+            try:
+                binding(settings)
+                configured = True
+            except ValueError as error:
+                configured, reason = False, str(error)
+        elif key == "gemini":
             configured = gemini_status(user)["configured"]
             if not configured:
                 reason = "editing_gemini_not_configured"
@@ -322,7 +330,12 @@ def editing_ai_status(user: User = Depends(get_current_user)):
             assert_operation(settings, provider["id"], operation)
             if key == "gemini" and settings.studio_gemini_video_model.startswith("veo-") and operation == "edit_video":
                 raise ValueError("veo_edit_video_unsupported")
-            stages[operation] = {"provider": key, "configured": provider["configured"], "label": provider["label"]}
+            stages[operation] = {
+                "provider": key,
+                "configured": provider["configured"],
+                "label": provider["label"],
+                **({"reason": provider["reason"]} if provider["reason"] else {}),
+            }
         except ValueError as error:
             stages[operation] = {"provider": None, "configured": False, "reason": str(error)}
     return {

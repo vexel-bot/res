@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     studio_craft_effectcraft_binary: str | None = None
     studio_llm_credential_key: SecretStr | None = Field(default=None, min_length=32)
     clicko_dev_mode: bool = False
+    clicko_local_owner_mode: bool = False
     clicko_motion_gemini_experimental: bool = False
     clicko_motion_gemini_free_tier_evidence_file: str | None = None
     studio_craft_timeout_seconds: int = Field(default=600, ge=5, le=3600)
@@ -48,7 +49,7 @@ class Settings(BaseSettings):
     studio_gemini_enabled: bool = False
     studio_editing_ai_provider: Literal["none", "compatible", "gemini"] = "gemini"
     studio_editing_ai_planning_provider: Literal["none", "compatible", "gemini"] | None = None
-    studio_editing_ai_image_provider: Literal["none", "gemini"] | None = None
+    studio_editing_ai_image_provider: Literal["none", "gemini", "local_image"] | None = None
     studio_editing_ai_video_provider: Literal["none", "gemini", "runway", "sora"] | None = None
     studio_runway_enabled: bool = False
     studio_runway_test_key: SecretStr | None = None
@@ -141,6 +142,7 @@ class Settings(BaseSettings):
     studio_worker_manifest_path: str | None = None
     studio_worker_capability: Literal["media_cpu", "speech_cpu", "speech_gpu", "vision_gpu"] | None = None
     studio_worker_instance_id: str | None = Field(default=None, max_length=160)
+    studio_speech_runtime_config_file: str | None = None
     studio_worker_image_digest: str | None = Field(default=None, pattern=r"^sha256:[a-f0-9]{64}$")
     studio_acoustic_promotion_hmac_secret: str | None = Field(default=None, min_length=32)
     studio_acoustic_promotion_key_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$")

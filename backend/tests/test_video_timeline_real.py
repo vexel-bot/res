@@ -55,6 +55,16 @@ def test_timeline_revision_isolation_and_unsupported_effects(monkeypatch, tmp_pa
         assert client.put(path, headers={**auth, "Idempotency-Key": "save-timeline-005"}, json=malformed).status_code == 422
 
 
+def test_empty_timeline_cannot_start_render(monkeypatch, tmp_path):
+    auth = setup(monkeypatch, tmp_path)
+    with TestClient(app) as client:
+        _, doc = create(client, auth)
+        response = client.post(f"/api/v1/studios/v1/video/documents/{doc['documentId']}/render-jobs",
+                               headers={**auth, "Idempotency-Key": "no-empty-timeline"}, json={"expectedRevision": 1})
+        assert response.status_code == 422
+        assert response.json()["detail"]["code"] == "timeline_empty"
+
+
 def test_concurrent_studio_bootstrap_reuses_the_same_identity(monkeypatch, tmp_path):
     from concurrent.futures import ThreadPoolExecutor
     from sqlalchemy import select, func
@@ -191,3 +201,34 @@ def test_real_upload_trim_title_audio_render_download_library_restart_and_replay
         assert reopened.get("/api/v1/studios/v1/video/library", headers=auth).json()[0]["id"] == result["assetId"]
         assert reopened.get(f"/api/v1/studios/v1/jobs/{job.json()['id']}", headers=auth).json()["status"] == "succeeded"
         assert reopened.post(path+"/render-jobs", headers=request_headers, json={"expectedRevision": 2}).json()["id"] == job.json()["id"]
+
+
+@pytest.mark.skipif(not ff.capability()["available"], reason="Actual FFmpeg/ffprobe and H.264/AAC are required")
+def test_configured_mp4_export_preserves_sequence_and_has_distinct_idempotency(monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+    auth = setup(monkeypatch, tmp_path)
+    with TestClient(app) as client:
+        _, doc = create(client, auth)
+        path = f"/api/v1/studios/v1/video/documents/{doc['documentId']}"
+        timeline = doc["composition"]["mediaTimeline"]
+        timeline["tracks"] = [{"id": "title", "kind": "caption", "name": "Texto", "cues": [{
+            "id": "caption", "text": "Clicko", "timeline": {"startFrame": 0, "durationFrames": 24},
+        }]}]
+        saved = client.put(path + "/timeline", headers={**auth, "Idempotency-Key": "export-config-save"}, json={"expectedRevision": 1, "timeline": timeline})
+        assert saved.status_code == 200, saved.text
+        params = {"expectedRevision": 2, "export": {"resolution": "720p", "fps": 30, "bitrateMbps": 3, "filename": "Cena revisão"}}
+        headers_export = {**auth, "Idempotency-Key": "export-config-001"}
+        job = client.post(path + "/render-jobs", headers=headers_export, json=params)
+        assert job.status_code == 202, job.text
+        assert client.post(path + "/render-jobs", headers=headers_export, json={**params, "export": {**params["export"], "fps": 60}}).status_code == 409
+        with SessionLocal() as db:
+            row = db.get(StudioGenerationJob, job.json()["id"])
+            assert execute_job_once(db, row) == "succeeded", row.error_message
+            result = row.result_payload
+        assert (result["width"], result["height"], result["frameRate"]) == (1280, 1280, 30)
+        delivery = client.get(f"/api/v1/studios/v1/video/library/{result['assetId']}/content?download=1", headers=auth)
+        assert delivery.status_code == 200
+        assert "Cena%20revis%C3%A3o.mp4" in delivery.headers["content-disposition"]
+        latest = client.get(f"/api/v1/studios/v1/documents/{doc['documentId']}", headers=auth).json()
+        assert latest["composition"]["pages"][0]["width"] == 320
+        assert latest["composition"]["mediaTimeline"]["frameRate"]["numerator"] == 24

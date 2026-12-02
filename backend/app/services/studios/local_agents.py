@@ -12,6 +12,17 @@ def normalized(text):
     return "".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c))
 
 
+def requests_silent_continuity(instruction):
+    text = normalized(instruction)
+    return bool(re.search(r"\b(sem audio|sem faixa de audio|silencioso|silenciosa)\b", text) and re.search(
+        r"\b(continuo|continua|continuidade|procedural)\b", text
+    ))
+
+
+def editorial_depth_requested(instruction):
+    return bool(re.search(r"\b(paineis em profundidade|palco editorial|editorial depth)\b", normalized(instruction)))
+
+
 def history_undo(contract, instruction, versions, selected_ids=()):
     """Propose the immediately preceding saved composition; never mutate here.
 
@@ -216,6 +227,39 @@ def motion_composition(contract, instruction, image_agent):
     return CreativeCompositionV1.model_validate(composition)
 
 
+def continuous_direction(contract, instruction):
+    """Offline fallback for explicit silent/continuous requests; no inference."""
+    from ...domain.studios.motion_gemini import MotionCreativePlanV1
+    from .motion_plan_compiler import compile_motion_plan
+
+    match = re.search(r"(\d{1,3})\s*(?:segundos?|s\b)", normalized(instruction))
+    seconds = int(match[1]) if match else 35
+    if not 3 <= seconds <= 120:
+        raise ValueError("agent_template_duration_between_3_and_120_seconds")
+    headings = re.findall(r'["“]([^"”]{1,100})["”]', instruction)[:6]
+    if not headings:
+        headings = [contract.title[:100], "Expansão", "Transformação", "Construção", "O próximo passo"]
+    headings = headings[:seconds]
+    while seconds > len(headings) * 20:
+        headings.insert(-1, "Em movimento")
+    base, extra = divmod(seconds, len(headings))
+    plan = MotionCreativePlanV1.model_validate({
+        "concept": contract.title[:500],
+        "visualMode": "editorial_depth_silent" if editorial_depth_requested(instruction) else "continuous_silent",
+        "durationSeconds": seconds,
+        "identity": {
+            "background": "#080B16", "textColor": "#F4F7FC",
+            "primaryColor": "#FF8F63", "accentColor": "#6C90E8",
+        },
+        "scenes": [{
+            "title": heading[:80], "headline": heading, "supportingText": "",
+            "durationSeconds": base + (index < extra), "graphic": ("circle", "bars", "card")[index % 3],
+            "movement": ("rise", "slide", "rise")[index % 3], "transition": "fade",
+        } for index, heading in enumerate(headings)],
+    })
+    return compile_motion_plan(contract, plan)
+
+
 def plan(contract, instruction, role, image_agent, selected_ids=()):
     text = normalized(instruction)
     text = re.sub(r'["“][^"”]*["”]', "", text)
@@ -240,6 +284,8 @@ def plan(contract, instruction, role, image_agent, selected_ids=()):
         )
         and any(word in text for word in ("motion", "animad", "crie", "criar"))
     ):
+        if requests_silent_continuity(instruction):
+            return continuous_direction(contract, instruction)
         composition = motion_composition(contract, instruction, image_agent)
         commands = [{"id": "composition.replace", "params": {"composition": composition.model_dump(by_alias=True)}}]
         explanation = (

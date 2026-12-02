@@ -15,7 +15,7 @@ from ...domain.studios.contracts import (
     ExportReferenceV1,
     ReviewReferenceV1,
 )
-from ...domain.studios.timeline_editor import JOB_TYPE, PROVIDER, MotionKey, VisualMotion
+from ...domain.studios.timeline_editor import JOB_TYPE, PROVIDER, MotionKey, TimelineExportOptions, VisualMotion
 from ...models import CreativeDocument, LibraryAsset, StudioDomainEvent, StudioGenerationJob
 from ...providers.studios import timeline_ffmpeg as renderer
 from ..object_storage import get_object_storage, sha256_file
@@ -51,8 +51,17 @@ def validate(contract, *, require_content=False):
     from ...domain.studios.local_composition import validate_composition
 
     ids = {layer.id for layer in page.layers}
+    renderable = bool(page.layers)
     asset_ids = validate_composition(contract.composition, contract.content_type) if page.layers else set()
+    masked = set()
     for track in timeline.tracks:
+        if track.kind == "mask":
+            target = next((t for t in timeline.tracks if t.id == track.target_track_id), None)
+            if not target or target.kind not in {"video", "overlay"} or target.id in masked:
+                raise ValueError("timeline_mask_target_invalid")
+            masked.add(target.id)
+            asset_ids.add(track.artifact_asset_id)
+            continue
         if track.kind not in {"video", "audio", "overlay", "caption", "marker"}:
             raise ValueError("timeline_track_unsupported")
         items = track.cues if track.kind == "caption" else getattr(track, "clips", [])
@@ -60,6 +69,8 @@ def validate(contract, *, require_content=False):
             if item.id in ids:
                 raise ValueError("timeline_item_ids_must_be_unique")
             ids.add(item.id)
+            if getattr(item, "enabled", True) and not (track.kind == "audio" and track.muted):
+                renderable = True
             if item.timeline.start_frame + item.timeline.duration_frames > timeline.duration_frames:
                 raise ValueError("timeline_item_exceeds_duration")
             if track.kind == "caption":
@@ -80,6 +91,8 @@ def validate(contract, *, require_content=False):
                 raise ValueError("timeline_keyframes_invalid")
             if any(k.frame > item.timeline.duration_frames for k in keys):
                 raise ValueError("timeline_keyframe_exceeds_clip")
+            if any(k.property in {"cropX", "cropY"} for k in keys) and motion.crop is None:
+                raise ValueError("timeline_crop_motion_requires_window")
             if motion.fade_in_frames + motion.fade_out_frames > item.timeline.duration_frames:
                 raise ValueError("timeline_fade_exceeds_clip")
             if track.kind == "audio" and (
@@ -88,7 +101,7 @@ def validate(contract, *, require_content=False):
                 raise ValueError("timeline_audio_parameters_unsupported")
     if len(ids) > 32:
         raise ValueError("timeline_layer_limit")
-    if require_content and not ids:
+    if require_content and not renderable:
         raise ValueError("timeline_empty")
     return asset_ids
 
@@ -97,8 +110,10 @@ def digest(value):
     return sha256(json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
 
 
-def save(db, record, request, user, key, *, operation=None):
+def save(db, record, request, user, key, *, operation=None, extra_asset_ids=()):
     fingerprint = digest(request.model_dump(mode="json", by_alias=True))
+    if extra_asset_ids:
+        fingerprint = digest({"request": fingerprint, "importAssetIds": sorted(set(extra_asset_ids))})
     events = db.scalars(
         select(StudioDomainEvent).where(
             StudioDomainEvent.aggregate_id == record.id, StudioDomainEvent.event_type == "studio.video.timeline.saved"
@@ -123,7 +138,7 @@ def save(db, record, request, user, key, *, operation=None):
     ]
     composition = current.composition.model_copy(update={"media_timeline": request.timeline, "pages": pages})
     contract = current.model_copy(update={"composition": composition})
-    references = validate(contract)
+    references = validate(contract) | set(extra_asset_ids)
     assets = {a.id: a for a in current.assets}
     total = 0
     for identifier in references:
@@ -227,6 +242,8 @@ def validate_admission(db, request):
     ):
         raise ValueError("timeline_render_snapshot_conflict")
     validate(snapshot, require_content=True)
+    if request.request.get("export") is not None:
+        TimelineExportOptions.model_validate(request.request["export"])
     known = {asset.id: asset.checksum for asset in snapshot.assets}
     for identifier in validate(snapshot):
         if not known.get(identifier):
@@ -239,6 +256,7 @@ def validate_admission(db, request):
 def create_render(db, record, request, user, key):
     from .jobs import create_job
 
+    options = request.export.model_dump(mode="json", by_alias=True) if request.export else None
     # Replaying an admitted request remains safe after the project changes.
     previous = db.scalar(
         select(StudioGenerationJob).where(
@@ -251,6 +269,7 @@ def create_render(db, record, request, user, key):
         if (
             previous.document_id != record.id
             or previous.request_payload.get("documentRevision") != request.expected_revision
+            or previous.request_payload.get("export") != options
         ):
             raise ValueError("idempotency_payload_conflict")
         return previous, False
@@ -268,6 +287,7 @@ def create_render(db, record, request, user, key):
             request={
                 "documentSnapshot": contract.model_dump(by_alias=True, mode="json"),
                 "documentRevision": contract.revision,
+                **({"export": options} if options else {}),
             },
         ),
         key,
@@ -320,6 +340,22 @@ def execute(db, job, progress, is_cancelled):
                         raise ValueError("timeline_source_resolution_limit")
             timeline = contract.composition.media_timeline
             fps = timeline.frame_rate.numerator / timeline.frame_rate.denominator
+            for mask in (t for t in timeline.tracks if t.kind == "mask"):
+                target = next(t for t in timeline.tracks if t.id == mask.target_track_id)
+                mask_info = media_info.get(mask.artifact_asset_id)
+                if mask_info:
+                    if not any(s["codec_type"] == "video" for s in mask_info["streams"]):
+                        raise ValueError("timeline_mask_visual_required")
+                    # Moving mattes use the same source time/rate as each target clip.
+                    for clip in target.clips:
+                        start = clip.source.start_microseconds / 1e6 if clip.source else 0
+                        if start + clip.timeline.duration_frames / fps * clip.playback_rate > float(mask_info["format"]["duration"]) + 1 / fps:
+                            raise ValueError("timeline_mask_source_range_exceeded")
+                elif mask.mode == "alpha":
+                    from PIL import Image
+                    with Image.open(paths[mask.artifact_asset_id]) as image:
+                        if "A" not in image.getbands():
+                            raise ValueError("timeline_mask_alpha_missing")
             for track in timeline.tracks:
                 for clip in getattr(track, "clips", []):
                     if clip.asset_id not in media_info:
@@ -338,7 +374,8 @@ def execute(db, job, progress, is_cancelled):
                     ):
                         raise ValueError("timeline_media_stream_missing")
             progress(10)
-            output, metadata = renderer.render(contract, paths, directory, media_info, is_cancelled)
+            options = TimelineExportOptions.model_validate(job.request_payload["export"]) if job.request_payload.get("export") else None
+            output, metadata = renderer.render(contract, paths, directory, media_info, is_cancelled, **({"options": options} if options else {}))
             progress(90)
             if is_cancelled():
                 return {"cancelled": True}
@@ -350,7 +387,8 @@ def execute(db, job, progress, is_cancelled):
                 media_type="video/mp4",
                 asset_type="video",
                 title=f"{contract.title} · revisão {contract.revision}",
-                metadata={"timelineJobId": job.id, "documentRevision": contract.revision},
+                metadata={"timelineJobId": job.id, "documentRevision": contract.revision,
+                          **({"exportFilename": options.filename + ".mp4"} if options and options.filename else {})},
             )
             written = storage, storage_key
             db.flush()

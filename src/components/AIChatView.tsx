@@ -417,8 +417,8 @@ export function AIChatView({ onNavigate }: { onNavigate?: (tab: NavigationTab) =
           </div>
           <div className="flex shrink-0 items-center gap-1.5 max-[400px]:ml-auto">
             <button onClick={() => { endConversation(); chat.newConversation(); }} disabled={loading} aria-label="Nova conversa" className="grid h-9 w-9 place-items-center text-[#808080]"><Plus className="h-4 w-4" /></button>
-            <button onClick={() => { setSideMode('history'); setMobilePanelOpen(true); }} className="flex h-9 items-center gap-2 rounded-full px-3 text-[10px] text-[#808080] transition-colors hover:bg-white/[0.04] hover:text-white"><Search className="h-3.5 w-3.5" /><span className="hidden sm:inline">Conversas</span></button>
-            <button onClick={() => { setSideMode('memory'); setMobilePanelOpen(true); }} className="flex h-9 items-center gap-2 rounded-full px-3 text-[10px] text-[#808080] transition-colors hover:bg-white/[0.04] hover:text-[#FF7F50]"><BrainCircuit className="h-3.5 w-3.5" /><span className="hidden sm:inline">Histórico</span><span className="text-[#FF7F50]">{aiMemory.length}</span></button>
+            <button aria-label="Conversas" onClick={() => { setSideMode('history'); setMobilePanelOpen(true); }} className="flex h-9 items-center gap-2 rounded-full px-3 text-[10px] text-[#808080] transition-colors hover:bg-white/[0.04] hover:text-white"><Search className="h-3.5 w-3.5" /><span className="hidden sm:inline">Conversas</span></button>
+            <button aria-label={`Histórico de memórias: ${aiMemory.length}`} onClick={() => { setSideMode('memory'); setMobilePanelOpen(true); }} className="flex h-9 items-center gap-2 rounded-full px-3 text-[10px] text-[#808080] transition-colors hover:bg-white/[0.04] hover:text-[#FF7F50]"><BrainCircuit className="h-3.5 w-3.5" /><span className="hidden sm:inline">Histórico</span><span className="text-[#FF7F50]">{aiMemory.length}</span></button>
           </div>
         </header>
 

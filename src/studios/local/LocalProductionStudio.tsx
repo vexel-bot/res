@@ -12,13 +12,17 @@ import { CanonicalVideoEditor } from '../video/CanonicalVideoEditor';
 import { videoOutputUrl } from '../video/canonicalVideoApi';
 import { LocalMonitor } from './LocalMonitor';
 import { localApi, localBase, type LocalDocument, type LocalLayer, type LocalOperation, type AgentTask, type AgentRoles } from './localApi';
-import { localError, newLayer, duplicateLayer, localScenes, localRecoveryMatchesProject, mergeAgentTasks } from './localModel';
+import { localError, newLayer, duplicateLayer, localScenes, localRecoveryMatchesProject, mergeAgentTasks, MAX_LOCAL_LAYERS } from './localModel';
+import { studioCreationUrl, studioLibraryUrl } from '../library/studioLibrary';
 import { LocalInspector } from './LocalInspector';
 import { StudioEditorFrame, StudioKlicButton, StudioUtilityPanel, useStudioShortcuts } from '../shared/StudioWorkspace';
 import type { StudioPane } from '../shared/studioWorkspaceModel';
 import './local-production.css';
 import type { NavigationTab } from '../../types';
 import { MotionGeminiSettings, motionGeminiError, type MotionGeminiStatus } from './MotionGeminiSettings';
+import { useAuth } from '../../context/AuthContext';
+import { hasRenderableContent, motionProductionState, isGeminiPlanOperation, recoverableMotionOperation } from './motionProductionState';
+import { MotionProductionStatus } from './MotionProductionStatus';
 type Pending = {
     path: string;
     body: unknown;
@@ -47,6 +51,7 @@ function LocalRoom({ module, workspaceId, userId }: {
     const data = useProductData();
     const { activeAccount } = useGovernance();
     const { activeClient } = useOperations();
+    const { development } = useAuth();
     const video = module === 'create-video';
     const storageKey = `clicko:local-production:v1:${userId}:${workspaceId}:${module}`;
     const [doc, setDoc] = React.useState<LocalDocument>();
@@ -70,6 +75,7 @@ function LocalRoom({ module, workspaceId, userId }: {
     const [frame, setFrame] = React.useState(0);
     const [playing, setPlaying] = React.useState(false);
     const [download, setDownload] = React.useState<string>();
+    const [exportedImage, setExportedImage] = React.useState<{ documentId: string; assetId: string }>();
     const [mediaOpen, setMediaOpen] = React.useState(false);
     const [utility, setUtility] = React.useState<'projects' | 'history' | 'project' | 'production' | 'output' | null>(null);
     const [pane, setPane] = React.useState<StudioPane>('preview');
@@ -79,6 +85,8 @@ function LocalRoom({ module, workspaceId, userId }: {
     const [plannerMode, setPlannerMode] = React.useState<'deterministic'|'gemini_experimental'>('deterministic');
     const [planDuration, setPlanDuration] = React.useState(15);
     const [planningDocument, setPlanningDocument] = React.useState<string>();
+    const [planningFailure, setPlanningFailure] = React.useState<{documentId:string;revision:number;message:string}>();
+    const [geminiRequestAuthorized, setGeminiRequestAuthorized] = React.useState(false);
     const editorRoot = React.useRef<HTMLElement>(null);
     useStudioShortcuts(editorRoot, !mediaOpen);
     const [pending, setPending] = React.useState<Pending>();
@@ -93,7 +101,23 @@ function LocalRoom({ module, workspaceId, userId }: {
     const fps = timeline ? timeline.frameRate.numerator / timeline.frameRate.denominator : 24;
     const duration = timeline?.durationFrames || 1;
     const rendering = Boolean(job && !['succeeded', 'failed', 'cancelled'].includes(job.status));
-    const locked = busy || Boolean(pending) || rendering || mediaOpen;
+    const renderable = hasRenderableContent(doc);
+    const planningInProgress = Boolean(doc && (planningDocument===doc.documentId ||
+        pending?.path.endsWith(`/documents/${doc.documentId}/agent-tasks`) ||
+        tasks.some(task=>task.documentId===doc.documentId&&task.documentRevision===doc.revision&&['running','cancel_requested'].includes(task.status))));
+    const locked = busy || Boolean(pending) || rendering || mediaOpen || planningInProgress;
+    const currentFailure = doc&&planningFailure?.documentId===doc.documentId&&planningFailure.revision===doc.revision ? planningFailure:undefined;
+    const currentTask = tasks.find(task=>task.documentId===doc?.documentId&&task.documentRevision===doc?.revision);
+    const stage = motionProductionState({doc,tasks,planning:planningInProgress,job,download,dirty,planningFailure:!!currentFailure});
+    React.useEffect(()=>{setGeminiRequestAuthorized(false);},[instruction,gemini?.model,doc?.documentId]);
+    React.useEffect(()=>{if(!renderable||planningInProgress)setPlaying(false);},[renderable,planningInProgress]);
+    React.useEffect(()=>{
+        if(!video||!development?.enabled)return;
+        const controller=new AbortController();
+        void apiFetch<MotionGeminiStatus>(`${localBase}/agents/motion-gemini?workspace_id=${encodeURIComponent(workspaceId)}`,{signal:controller.signal})
+            .then(value=>{if(!controller.signal.aborted)setGemini(value);}).catch(()=>{});
+        return ()=>controller.abort();
+    },[video,workspaceId,development?.enabled]);
     useKlicPageDetails(module, klicPageScope(activeAccount.workspaceId, activeClient?.id), {
         view: mediaOpen ? 'Montagem audiovisual' : video ? 'Motion Design Studio' : 'Image Studio local', ...(doc ? { selected: { kind: 'studio-document', id: doc.documentId },
             selectedLayerIds: !mediaOpen && selected && layer ? [selected] : [] } : {})
@@ -122,8 +146,9 @@ function LocalRoom({ module, workspaceId, userId }: {
                 setNotice('Rascunho local recuperado. Confira e salve para continuar.');
             }
             if (matches && saved?.pending?.path?.startsWith(localBase + '/')) {
-                pendingRef.current = saved.pending;
-                setPending(saved.pending);
+                const recovered=recoverableMotionOperation(saved.pending);
+                pendingRef.current = recovered;
+                setPending(recovered);
             }
         }
         catch {
@@ -159,7 +184,7 @@ function LocalRoom({ module, workspaceId, userId }: {
     }, [workspaceId, storageKey, video]);
     React.useEffect(() => {
         if (doc)
-            localStorage.setItem(storageKey, JSON.stringify({ selectedId: doc.documentId, doc: dirty || pending ? doc : undefined, pending }));
+            localStorage.setItem(storageKey, JSON.stringify({ selectedId: doc.documentId, doc: dirty || pending ? doc : undefined, pending:recoverableMotionOperation(pending) }));
     }, [storageKey, doc, dirty, pending]);
     React.useEffect(() => {
         if (!doc)
@@ -173,6 +198,27 @@ function LocalRoom({ module, workspaceId, userId }: {
             setError(e.message); });
         return () => { active = false; };
     }, [doc?.documentId, doc?.revision]);
+    React.useEffect(()=>{
+        if(!doc||!planningInProgress)return;
+        let active=true;
+        const timer=setTimeout(()=>void localApi.tasks(doc.documentId).then(value=>{
+            if(active)setTasks(rows=>mergeAgentTasks(rows,value));
+        }).catch(()=>{}),1500);
+        return ()=>{active=false;clearTimeout(timer);};
+    },[doc?.documentId,planningInProgress,tasks]);
+    React.useEffect(()=>{
+        if(!video||!doc||dirty)return;
+        let active=true;
+        void productApi.studioGenerationJobs(workspaceId,{documentId:doc.documentId,jobType:'timeline_render',limit:20}).then(rows=>{
+            if(!active)return;
+            const candidate=rows.find(row=>row.request?.documentRevision===doc.revision);
+            if(!candidate)return;
+            setJob(current=>current&&current.documentId===candidate.documentId&&current.createdAt>candidate.createdAt?current:candidate);
+            if(candidate.status==='succeeded'&&candidate.result?.assetId)
+                setDownload(videoOutputUrl(String(candidate.result.assetId),workspaceId,activeClient?.id));
+        }).catch(()=>{});
+        return ()=>{active=false;};
+    },[video,doc?.documentId,doc?.revision,workspaceId,activeClient?.id,dirty]);
     React.useEffect(() => {
         if (!dirty && !pending && !busy)
             return;
@@ -244,7 +290,7 @@ function LocalRoom({ module, workspaceId, userId }: {
         const value = { path, body, key: crypto.randomUUID() };
         pendingRef.current = value;
         setPending(value);
-        localStorage.setItem(storageKey, JSON.stringify({ doc, pending: value }));
+        localStorage.setItem(storageKey, JSON.stringify({ doc, pending:recoverableMotionOperation(value) }));
         try {
             const result = await apiFetch<T>(path, { method: 'POST', body: JSON.stringify(body), headers: { 'Idempotency-Key': value.key } });
             pendingRef.current = undefined;
@@ -262,6 +308,19 @@ function LocalRoom({ module, workspaceId, userId }: {
     async function confirmPending() {
         if (!pending) return;
         try {
+            if(isGeminiPlanOperation(pending)){
+                const match=pending.path.match(/\/documents\/([^/]+)\/agent-tasks$/);
+                if(!match)throw new Error('Não foi possível identificar o pedido pendente. Nenhuma inferência foi reenviada.');
+                const rows=await localApi.tasks(decodeURIComponent(match[1]));
+                setTasks(current=>mergeAgentTasks(current,rows));
+                const task=rows.find(row=>row.requestKey===pending.key);
+                if(!task){setNotice('Nenhuma tarefa admitida foi encontrada. Nenhuma chamada foi reenviada. Reconsulte antes de iniciar um novo pedido autorizado.');return;}
+                if(['running','cancel_requested'].includes(task.status)){
+                    setNotice('O pedido original ainda está em andamento. Nenhuma nova inferência foi iniciada.');return;
+                }
+                pendingRef.current=undefined;setPending(undefined);
+                setNotice('Resultado do pedido original recuperado. Nenhuma nova inferência foi iniciada.');return;
+            }
             const result = await apiFetch<unknown>(pending.path, {
                 method:'POST', body:JSON.stringify(pending.body), headers:{'Idempotency-Key':pending.key},
             });
@@ -297,17 +356,23 @@ function LocalRoom({ module, workspaceId, userId }: {
         return; if (!dirty)
         return doc; const updated = await write<LocalDocument>(`${localBase}/documents/${doc.documentId}/local-commands`, { expectedRevision: doc.revision, commands: [{ id: 'composition.replace', params: { composition: doc.composition } }] }); adopt(updated); return updated; }
     async function plan() {
+        if(gemini?.available&&plannerMode==='gemini_experimental'&&!geminiRequestAuthorized)
+            throw new Error('motion_gemini_call_authorization_required');
         let current = await save();
         if (!current) {
             current = await createEmptyProject();
         }
         setPlanningDocument(current.documentId);
+        setPlanningFailure(undefined);
         let task:AgentTask;
         try { task = await write<AgentTask>(`${localBase}/documents/${current.documentId}/agent-tasks`, { expectedRevision: current.revision,
             instruction: gemini?.available && plannerMode==='deterministic' ? instruction+` Duração solicitada: ${planDuration} segundos.` : instruction, role: 'auto',
-            ...(gemini?.available ? {planner:plannerMode,durationSeconds:planDuration} : {}),
+            ...(gemini?.available ? {planner:plannerMode,durationSeconds:planDuration,
+                creativePlanAuthorized:plannerMode==='gemini_experimental'&&geminiRequestAuthorized} : {}),
             selectedLayerIds: selected && current.composition.pages[0].layers.some(row=>row.id===selected) ? [selected] : [] });
-        } finally { setPlanningDocument(undefined); }
+        } catch(e) {setPlanningFailure({documentId:current.documentId,revision:current.revision,
+            message:motionGeminiError(e instanceof Error?localError(e.message):'O planejamento falhou.')});throw e;
+        } finally { setPlanningDocument(undefined);setGeminiRequestAuthorized(false); }
         setTasks(rows => [task, ...rows.filter(row => row.id !== task.id)]);
         setUtility('production');
         if (task.status === 'failed')
@@ -340,6 +405,7 @@ function LocalRoom({ module, workspaceId, userId }: {
         if(asset.metadata?.rightsStatus === 'restricted') throw new Error('Este material possui restrição de uso.');
         const operations: LocalOperation[] = [{ id: 'asset.attach', params: { assetId: asset.id } }];
         if (asset.mediaType?.startsWith('image/')) {
+            if (page.layers.length >= MAX_LOCAL_LAYERS) throw new Error('Limite de camadas atingido. Remova uma camada antes de inserir a imagem.');
             const graphic = newLayer('image', page.width, page.height, video ? duration : undefined);
             graphic.name = asset.title || 'Imagem da biblioteca';
             graphic.zIndex = page.layers.length + 20;
@@ -360,6 +426,7 @@ function LocalRoom({ module, workspaceId, userId }: {
         adopt(await write<LocalDocument>(`${localBase}/documents/${current.documentId}/local-commands`, { expectedRevision: current.revision, commands: operations }));
     }
     async function exportProject() {
+        if(video&&!renderable)throw new Error('Adicione conteúdo renderizável antes de exportar. Nenhum vídeo foi gerado.');
         const current = await save();
         if (!current)
             return;
@@ -370,9 +437,11 @@ function LocalRoom({ module, workspaceId, userId }: {
         else {
             const result = await write<{
                 downloadUrl: string;
+                assetId: string;
             }>(`${localBase}/documents/${current.documentId}/local-image-export`, { expectedRevision: current.revision });
+            setExportedImage({ documentId: current.documentId, assetId: result.assetId });
             await downloadImage(result.downloadUrl);
-            setNotice('PNG exportado; o projeto e os originais foram preservados.');
+            setNotice('PNG disponível na Biblioteca dos Studios. O projeto e os originais foram preservados.');
         }
     }
     const options = projects.map(row => ({ value: row.documentId, label: row.title }));
@@ -380,6 +449,11 @@ function LocalRoom({ module, workspaceId, userId }: {
     const materials = [...extraAssets,...(data.snapshot?.assets || [])].filter((asset,index,rows)=>
         rows.findIndex(row=>row.id===asset.id)===index && /^(image|video|audio)\//.test(asset.mediaType || '')
         && (video || asset.mediaType?.startsWith('image/')));
+    const linkParams = new URLSearchParams(window.location.search);
+    const libraryAsset = doc?.documentId === linkParams.get('document') ? materials.find(asset => asset.id === linkParams.get('asset')
+        && !asset.metadata?.reviewRequired && (!asset.metadata?.visualReview || asset.metadata.visualReview === 'passed')) : undefined;
+    const libraryAssetPlaced = libraryAsset && (page?.layers.some(item => item.properties.assetId === libraryAsset.id)
+        || timeline?.tracks.some(track => track.clips?.some(clip => clip.assetId === libraryAsset.id)));
     const scenes = localScenes(doc?.composition.narrative);
     function selectLayer(id: string) { setSelected(id); setPane('properties'); }
     function undoLocal() {
@@ -392,6 +466,7 @@ function LocalRoom({ module, workspaceId, userId }: {
     }
     function addElement(kind: 'text' | 'shape') {
         if (!doc || !page || locked) return;
+        if (page.layers.length >= MAX_LOCAL_LAYERS) { setError('Limite de camadas atingido. Remova uma camada para adicionar outra.'); return; }
         const item = newLayer(kind, page.width, page.height, video ? duration : undefined);
         change({ ...doc.composition, pages: [{ ...page, layers: [...page.layers, item] }] }); selectLayer(item.id);
     }
@@ -403,10 +478,12 @@ function LocalRoom({ module, workspaceId, userId }: {
     </>;
     const planningForm = <>
         {gemini?.available&&<><label>Planejador<ClickoSelectMenu ariaLabel="Planejador do Motion" value={plannerMode} disabled={locked}
-            options={[{value:'deterministic',label:'A · Planejador atual (regras locais)'},{value:'gemini_experimental',label:'B · Gemini experimental'}]} onChange={value=>setPlannerMode(value as typeof plannerMode)}/></label>
+            options={[{value:'deterministic',label:'A · Planejador atual (regras locais)'},{value:'gemini_experimental',label:'B · Gemini experimental'}]} onChange={value=>{setPlannerMode(value as typeof plannerMode);setGeminiRequestAuthorized(false);if(value==='gemini_experimental')setPlanDuration(5);}}/></label>
             <label>Duração solicitada (s)<input type="number" min={3} max={120} value={planDuration} onChange={e=>setPlanDuration(Number(e.target.value))}/></label></>}
         <label>{doc ? 'Pedido de edição' : 'Descreva sua ideia'}<textarea className="studio-start__idea" aria-label="Briefing ou comando de produção" value={instruction} maxLength={8000} onChange={event => setInstruction(event.target.value)} rows={3} placeholder={video ? 'Ex.: três cenas sobre inovação, com títulos e cartões animados.' : 'Ex.: um cartão com o título “Ideias que ganham forma”.'}/></label>
-        <button type="button" disabled={locked || !instruction.trim() || (gemini?.available&&plannerMode==='gemini_experimental'&&!gemini.inferenceReady)} onClick={() => void run(plan)}><Sparkles size={15}/>{busy ? 'Preparando…' : gemini?.available&&plannerMode==='gemini_experimental'?'Planejar com Gemini':'Preparar plano'}</button>
+        {gemini?.available&&plannerMode==='gemini_experimental'&&<><p>Primeiro teste: uma cena de 5 segundos. O Gemini fornece direção criativa; a Clicko compila as camadas. Nenhuma chamada é automática.</p>
+            <label className="lp-call-authorization"><input type="checkbox" checked={geminiRequestAuthorized} disabled={locked} onChange={e=>setGeminiRequestAuthorized(e.target.checked)}/>Autorizo uma chamada Gemini gratuita para este pedido.</label></>}
+        <button type="button" disabled={locked || !instruction.trim() || (gemini?.available&&plannerMode==='gemini_experimental'&&(!gemini.inferenceReady||!geminiRequestAuthorized))} onClick={() => void run(plan)}><Sparkles size={15}/>{busy ? 'Preparando…' : gemini?.available&&plannerMode==='gemini_experimental'?'Planejar com Gemini':'Preparar plano'}</button>
         {planningDocument&&gemini?.available&&<button type="button" onClick={()=>{
             const key=pendingRef.current?.key;if(!key)return;
             void apiFetch(`${localBase}/agents/motion-gemini/cancel/${encodeURIComponent(planningDocument)}`,{method:'POST',body:JSON.stringify({requestKey:key})})
@@ -414,7 +491,7 @@ function LocalRoom({ module, workspaceId, userId }: {
                 .catch(()=>setError('A tarefa ainda não confirmou o cancelamento. Aguarde o resultado; nenhuma aplicação é automática.'));
         }}>Cancelar planejamento</button>}
         {gemini?.available&&plannerMode==='gemini_experimental'&&!gemini.inferenceReady&&<p>Gemini ainda não admitido: confira chave, modelo, ativação e comprovação gratuita nas Configurações do projeto.</p>}
-        <p className="studio-compact-note">{roles?.[video ? 'audiovisual' : 'image'].mode === 'local_model' ? 'Modelo local configurado. Revise o plano antes de aplicar.' : 'Produção por regras locais, sem inferência de IA. Você também pode editar manualmente.'}</p>
+        <p className="studio-compact-note">{gemini?.available&&plannerMode==='gemini_experimental'?'Direção criativa via Gemini; compilação determinística local e revisão obrigatória. A autorização no painel não substitui a comprovação gratuita no servidor.':roles?.[video ? 'audiovisual' : 'image'].mode === 'local_model' ? 'Modelo local configurado. Revise o plano antes de aplicar.' : 'Produção por regras locais, sem inferência de IA. Você também pode editar manualmente.'}</p>
     </>;
     const library = <div className="lp-material-list">
         <button type="button" disabled={locked} onClick={() => file.current?.click()}><Upload size={15}/>Importar arquivo</button>
@@ -423,7 +500,8 @@ function LocalRoom({ module, workspaceId, userId }: {
     </div>;
     return <section ref={editorRoot} className="lp-root vs-root lp-integrated" aria-label={video ? 'Motion Design Studio local' : 'Image Studio local'}>
         {error && <p role="alert" className="lp-error">{error}</p>}{notice && <p role="status" className="lp-notice">{notice}</p>}
-        {pending && <aside className="lp-recovery"><p>Uma operação aguarda confirmação.</p><button disabled={busy} onClick={() => void run(confirmPending)}>Confirmar operação pendente</button></aside>}
+        {pending && <aside className="lp-recovery"><p>Uma operação aguarda confirmação.{isGeminiPlanOperation(pending)&&' A recuperação Gemini só consulta o pedido original; não reenvia inferência.'}</p><button disabled={busy} onClick={() => void run(confirmPending)}>{isGeminiPlanOperation(pending)?'Consultar pedido Gemini sem reenviar':'Confirmar operação pendente'}</button>
+            {isGeminiPlanOperation(pending)&&<button disabled={busy} onClick={()=>{pendingRef.current=undefined;setPending(undefined);setGeminiRequestAuthorized(false);setNotice('Recuperação local encerrada sem reenviar ou apagar a tarefa original. Um novo pedido exige nova autorização.');}}>Encerrar recuperação local sem reenviar</button>}</aside>}
         <input ref={file} type="file" hidden accept={video ? 'image/png,image/jpeg,image/webp,video/mp4,audio/wav,audio/mpeg' : 'image/png,image/jpeg,image/webp'} onChange={event => {
             const chosen = event.target.files?.[0]; event.target.value = '';
             if (chosen && !busy && !pending && !rendering) void run(async () => { const current = doc ? await save() : await createEmptyProject(); if (current) await upload(chosen, current); });
@@ -432,7 +510,7 @@ function LocalRoom({ module, workspaceId, userId }: {
             <h2>{video ? 'O que vamos colocar em movimento?' : 'O que você quer criar?'}</h2>
             <p>Descreva uma ideia para revisar um plano, ou deixe em branco para editar manualmente.</p>
             {gemini?.available ? planningForm : <label>Descreva sua ideia <small>Opcional</small><textarea className="studio-start__idea" aria-label="Ideia inicial do projeto" value={instruction} maxLength={8000} rows={3} onChange={event => setInstruction(event.target.value)} placeholder={video ? "Ex.: três cenas sobre inovação, com títulos animados." : "Ex.: um cartão com o título “Ideias que ganham forma”."}/></label>}
-            <div className="studio-start__actions"><button type="button" className="lp-primary" disabled={locked || Boolean(instruction.trim()&&gemini?.available&&plannerMode==='gemini_experimental'&&!gemini.inferenceReady)} onClick={() => void run(instruction.trim() ? plan : createEmptyProject)}><Plus size={16}/>Criar projeto</button><button type="button" disabled={locked} onClick={() => file.current?.click()}><Upload size={15}/>Importar materiais</button>{projectButtons}</div>
+            <div className="studio-start__actions"><button type="button" className="lp-primary" disabled={locked || Boolean(instruction.trim()&&gemini?.available&&plannerMode==='gemini_experimental'&&(!gemini.inferenceReady||!geminiRequestAuthorized))} onClick={() => void run(instruction.trim() ? plan : createEmptyProject)}><Plus size={16}/>Criar projeto</button><button type="button" disabled={locked} onClick={() => file.current?.click()}><Upload size={15}/>Importar materiais</button>{projectButtons}</div>
             <details className="studio-fold"><summary>Nome e formato · opções</summary>
                 <label>Nome do projeto<input value={title} maxLength={120} onChange={event => setTitle(event.target.value)}/></label>
                 <label>Formato<ClickoSelectMenu value={format} options={[{ value:'1:1',label:'Quadrado · 1:1' },{ value:'16:9',label:'Horizontal · 16:9' },{ value:'9:16',label:'Vertical · 9:16' }]} onChange={setFormat} ariaLabel="Formato do projeto local" disabled={locked}/></label>
@@ -445,8 +523,8 @@ function LocalRoom({ module, workspaceId, userId }: {
                 <button type="button" data-studio-action="undo" aria-label="Desfazer edição local" title="Desfazer · Ctrl+Z" disabled={locked || !undo.length} onClick={undoLocal}><Undo2 size={15}/></button>
                 <button type="button" data-studio-action="redo" aria-label="Refazer edição local" title="Refazer · Ctrl+Shift+Z" disabled={locked || !redo.length} onClick={redoLocal}><Redo2 size={15}/></button>
                 <button type="button" data-studio-action="save" disabled={locked || !dirty} onClick={() => void run(save)}><Save size={15}/>Salvar</button>
-                {video && <button type="button" aria-label={playing ? 'Pausar prévia' : 'Reproduzir prévia'} title={playing ? 'Pausar prévia' : 'Reproduzir prévia'} onClick={() => setPlaying(value => !value)}>{playing ? <Pause size={15}/> : <Play size={15}/>}</button>}
-                <button type="button" className="lp-primary" disabled={locked} onClick={() => void run(exportProject)}><Download size={15}/>Exportar {video ? 'MP4' : 'PNG'}</button>
+                {video && <button type="button" disabled={!renderable||planningInProgress} aria-label={playing ? 'Pausar prévia' : 'Reproduzir prévia'} title={playing ? 'Pausar prévia' : 'Reproduzir prévia'} onClick={() => setPlaying(value => !value)}>{playing ? <Pause size={15}/> : <Play size={15}/>}</button>}
+                <button type="button" className="lp-primary" disabled={locked||(video&&!renderable)} onClick={() => void run(exportProject)}><Download size={15}/>Exportar {video ? 'MP4' : 'PNG'}</button>
                 <button type="button" onClick={() => setUtility('production')}>Produção{tasks[0]?.result?.commands?.length && !tasks[0]?.appliedRevision ? ' · plano' : ''}</button>
                 {projectButtons}
                 <span className="studio-save-state">{dirty ? 'Alterações não salvas' : 'Salvo'} · v{doc.version}{rendering ? ' · renderizando' : ''}</span>
@@ -463,15 +541,28 @@ function LocalRoom({ module, workspaceId, userId }: {
                 }}>Editar cortes, materiais e áudio</button></details>}
             </>}
             preview={<>
+                {exportedImage?.documentId === doc.documentId && <a href={studioCreationUrl(exportedImage.assetId)} onClick={event => {
+                    if (!window.dispatchEvent(new Event('clicko:studio-before-leave', { cancelable: true }))) event.preventDefault();
+                }}>Ver na Biblioteca dos Studios</a>}
+                {libraryAsset && !libraryAssetPlaced && <button type="button" disabled={locked}
+                    onClick={() => void run(() => insertAsset(libraryAsset))}><Plus size={15}/>Adicionar arquivo da Biblioteca</button>}
+                {video&&renderable&&<MotionProductionStatus stage={stage}
+                    detail={stage==='failed'?currentFailure?.message||motionGeminiError(currentTask?.errorCode||''):undefined}
+                    onReview={stage==='completed'?()=>setUtility('output'):stage==='review'||stage==='failed'?()=>setUtility('production'):undefined}/>}
                 <div className="lp-canvas-stage" onDragOver={event => { if (!locked && event.dataTransfer.types.includes('Files')) event.preventDefault(); }} onDrop={event => {
                     if (!event.dataTransfer.files.length) return; event.preventDefault();
                     if (event.dataTransfer.files.length > 1) { setError('Importe um arquivo por vez para confirmar cada material no projeto.'); return; }
                     const picked = event.dataTransfer.files[0];
                     if (!locked) void run(() => upload(picked));
-                }}><LocalMonitor doc={doc} frame={frame} selected={selected} onSelect={selectLayer}/></div>
-                {video && <div className="lp-playback"><input type="range" aria-label="Posição na timeline" min={0} max={duration-1} value={frame} onChange={event => {setPlaying(false);setFrame(Number(event.target.value));}}/><span>{(frame/fps).toFixed(1)} / {(duration/fps).toFixed(1)} s</span></div>}
+                }}>{video&&!renderable?<MotionProductionStatus stage={stage} placeholder
+                    detail={stage==='failed'?currentFailure?.message||motionGeminiError(currentTask?.errorCode||''):undefined}
+                    onReview={stage==='review'||stage==='failed'?()=>setUtility('production'):undefined}/>:<LocalMonitor key={doc.documentId} doc={doc} frame={frame} selected={selected} onSelect={setSelected} onMove={!locked && !playing ? ({ id, x, y }) => {
+                        if (!page.layers.some(item => item.id === id && !item.locked)) return;
+                        change({ ...doc.composition, pages: [{ ...page, layers: page.layers.map(item => item.id === id ? { ...item, x, y } : item) }] });
+                    } : undefined}/>}</div>
+                {video && <div className="lp-playback"><input type="range" disabled={!renderable} aria-label="Posição na timeline" min={0} max={duration-1} value={frame} onChange={event => {setPlaying(false);setFrame(Number(event.target.value));}}/><span>{renderable?`${(frame/fps).toFixed(1)} / ${(duration/fps).toFixed(1)} s`:'Nenhum vídeo gerado'}</span></div>}
                 {timeline?.tracks.some(track => track.clips?.length || track.cues?.length) && <p className="studio-compact-note">Prévia de camadas. Confira vídeo e áudio juntos na exportação ou em “Vídeo e áudio”.</p>}
-                {download && <button type="button" onClick={() => setUtility('output')}>Visualizar MP4 exportado</button>}
+                {download && stage !== 'completed' && <button type="button" onClick={() => setUtility('output')}>Visualizar MP4 exportado</button>}
             </>}
             inspector={layer ? <LocalInspector layer={layer} locked={locked} video={video} duration={duration} patch={patch} deselect={() => {setSelected(undefined);setPane('preview');}} duplicate={() => {
                 try { const copy=duplicateLayer(layer,page.layers);change({...doc.composition,pages:[{...page,layers:[...page.layers,copy]}]});selectLayer(copy.id); }
@@ -515,7 +606,7 @@ function LocalRoom({ module, workspaceId, userId }: {
         <StudioUtilityPanel title="Exportação" open={utility==='output'} onClose={()=>setUtility(null)}>
             {rendering&&<p role="status">Renderizando… {job?.progress}% <button type="button" onClick={()=>void run(async()=>setJob(await apiFetch(localBase+'/jobs/'+job!.id+'/cancel',{method:'POST',body:JSON.stringify({reason:'Cancelado pelo usuário'})})))}>Cancelar</button></p>}
             {job?.status==='failed'&&<p role="alert">{job.errorMessage||job.errorCode}</p>}
-            {download&&<section className="lp-output"><video controls playsInline src={download}/><a href={download+(download.includes('?')?'&':'?')+'download=1'} download>Baixar MP4</a></section>}
+            {download&&<section className="lp-output"><video controls playsInline src={download}/><a href={download+(download.includes('?')?'&':'?')+'download=1'} download>Baixar MP4</a><a href={typeof job?.result?.assetId === 'string' ? studioCreationUrl(job.result.assetId) : studioLibraryUrl} onClick={event => { if (!window.dispatchEvent(new Event('clicko:studio-before-leave', { cancelable: true }))) event.preventDefault(); }}>Ver na Biblioteca dos Studios</a></section>}
             {!rendering&&!download&&job?.status!=='failed'&&<p>A exportação concluída aparecerá aqui.</p>}
         </StudioUtilityPanel>
     </section>;

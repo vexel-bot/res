@@ -34,7 +34,7 @@ def bridge_claims(credentials: HTTPAuthorizationCredentials | None):
             issuer="clicko-governance",
             options={"require": ["exp", "iat", "sub", "workspaceId", "module"]},
         )
-        if payload.get("type") != "studio_bridge" or payload["module"] not in {"create-image", "create-video"}:
+        if payload.get("type") != "studio_bridge" or payload["module"] not in {"create-image", "create-video", "library"}:
             raise ValueError("Invalid studio context")
         return payload
     except (jwt.InvalidTokenError, ValueError, KeyError) as exc:
@@ -57,10 +57,27 @@ def bridge_user(
     )
     request.state.studio_media_admission = claims.get("mediaAdmission")
     workspace_id, user_id = scoped_ids(claims)
+    request.state.studio_workspace_id = workspace_id
+    if claims["module"] == "library" and not request.url.path.startswith("/api/v1/studios/v1/library/"):
+        raise HTTPException(403, "Esta sessão é exclusiva da Biblioteca.")
+    library_scope = request.url.path.removeprefix("/api/v1/studios/v1/library/creations/")
+    if library_scope != request.url.path:
+        required = {"image": "create-image", "video": "create-video"}.get(library_scope.split("/")[0])
+        if required and claims["module"] != required:
+            raise HTTPException(403, "Formato indisponível nesta sessão.")
     if request.url.path.startswith("/api/v1/studios/v1/video/") and claims["module"] != "create-video":
         raise HTTPException(403, "Abra o Studio de Vídeo para esta operação.")
     # Format and engine selection cannot escalate an image-only account into Video.
     selected = getattr(request.state, "studio_body", {})
+    if "/avatar" in request.url.path and "/projects/" in request.url.path and claims["module"] != "create-video":
+        raise HTTPException(403, "Abra o Studio de Vídeo para produzir a apresentação.")
+    if (
+        request.method == "POST"
+        and request.url.path.rstrip("/").endswith("/appearance")
+        and "/projects/" in request.url.path
+        and claims["module"] != "create-image"
+    ):
+        raise HTTPException(403, "Abra o Studio de Imagem para produzir a imagem.")
     if request.url.path.endswith("/editing-gemini-jobs"):
         raise HTTPException(410, detail={"code": "use_image_editing_jobs_endpoint"})
     if "/production-runs" in request.url.path and claims["module"] != "create-video":
@@ -69,7 +86,7 @@ def bridge_user(
     if (
         request.url.path.rstrip("/") == "/api/v1/studios/v1/jobs"
         and request.method == "POST"
-        and generic_job_type in {"scene_generation", "avatar_video"}
+        and generic_job_type in {"scene_generation", "avatar_video", "appearance_image"}
     ):
         raise HTTPException(422, detail={"code": "use_metered_media_endpoint"})
     if generic_job_type == "timeline_render" and claims["module"] != "create-video":

@@ -1,5 +1,41 @@
 # Changelog
 
+## Local, não publicado — 2026-10-25 · Recuperação Motion Gemini
+
+- Contrato criativo declarativo e compilador backend determinístico para cenas,
+  camadas e keyframes locais; sem executar comandos gerados pelo modelo.
+- Primeiro teste limitado a uma cena curta, pedido menor, até 2.400 tokens e
+  timeout HTTP de 60 s. Consentimento específico por inferência, sem substituir
+  os controles financeiros/DEV, e nenhum retry automático.
+- Sete estados de produção; falha/ausência de conteúdo sobre a prévia, sem
+  canvas preto apresentado como vídeo; reprodução/exportação bloqueadas quando vazio.
+- Fixture offline declarada produziu MP4 real de 5 s, 1280×720/24 fps, reproduzido
+  no navegador. Projetos anteriores, KLIC, credenciais e agentes preservados.
+- Recuperação Gemini incerta somente por consulta da tarefa original, sem
+  reenviar inferência nem persistir consentimento no rascunho.
+- Regressão direcionada: 96 testes Python e 280 Node/SSR/Vite aprovados;
+  TypeScript, build, Ruff pertinente e whitespace aprovados.
+- Nenhuma nova inferência. A homologação Gemini aguarda resposta real, revisão,
+  aplicação e MP4 verificado, após nova autorização e comprovação gratuita/quota.
+- Detalhes e evidências no relatório `CLICKO_MOTION_GEMINI_RECUPERACAO_2026-10-25.md`.
+
+## Local, não publicado — 2026-10-25 · Gemini: compatibilidade e teste real
+
+- Grammar JSON enviada ao Google simplificada sem limites combinatórios de
+  arrays/números; schema completo no prompt e validação Pydantic/renderer
+  obrigatórios preservados. Esta é uma mitigação de compatibilidade, não uma
+  causa confirmada do HTTP 400 anterior.
+- Instrução experimental passa a incluir `direction`; Gemini 3.8 Flash usa
+  `thinkingLevel: LOW`, sem desativar raciocínio ou mudar o modelo da KLIC.
+- Diagnóstico de HTTP 400 limitado a 16 KiB e códigos fixos; corpos brutos,
+  mensagens e credenciais não são retornados nem registrados. Mensagem de
+  indisponibilidade 503 adicionada ao painel.
+- 49 testes Python pertinentes, 273 testes Node/SSR/Vite, tipagem, build e Ruff
+  pertinentes aprovados; sem chamadas externas nos testes automatizados.
+- Após autorização explícita para uma única chamada extra gratuita, Gemini
+  retornou 503 novamente. Sem plano aplicado, renderização, fallback, nova
+  repetição, deploy ou push. Ver relatório de validação real de 25/10.
+
 ## Atualização do repositório — 2026-10-25
 
 - Publicação da integração experimental do Gemini no Motion, por solicitação

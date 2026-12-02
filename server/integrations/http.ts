@@ -3,6 +3,8 @@ import type { FetchLike } from './types';
 
 type ProviderRequestInit = RequestInit & { retryTransient?: boolean };
 
+export const socialExternalIntegrationsEnabled = () => process.env.CLICKO_DEV_MODE !== 'true' && process.env.CLICKO_LOCAL_OWNER_MODE !== 'true';
+
 const wait = (milliseconds: number, signal: AbortSignal) => new Promise<void>((resolve, reject) => {
   if (signal.aborted) return reject(signal.reason);
   const onAbort = () => { clearTimeout(timer); reject(signal.reason); };
@@ -23,7 +25,8 @@ function retryDelay(response: Response, attempt: number) {
 function providerFailure(response: Response, body: Record<string, unknown>) {
   const error = body.error as Record<string, unknown> | string | undefined;
   const providerCode = typeof error === 'string' ? error : typeof error?.code === 'string' || typeof error?.code === 'number' ? String(error.code) : '';
-  if (response.status === 401 || providerCode === 'invalid_grant' || providerCode === 'invalid_token') {
+  if (['scope_not_authorized', 'scope_permission_missed'].includes(providerCode)) return new SocialIntegrationError('SOCIAL_PERMISSION_INSUFFICIENT', 403, 'As permissões concedidas não são suficientes para esta ação.');
+  if (response.status === 401 || ['invalid_grant', 'invalid_token', 'access_token_invalid', '190'].includes(providerCode)) {
     return new SocialIntegrationError('SOCIAL_AUTHORIZATION_REVOKED', 401, 'A autorização foi revogada ou expirou. Reconecte a conta.');
   }
   if (response.status === 403) return new SocialIntegrationError('SOCIAL_PERMISSION_INSUFFICIENT', 403, 'As permissões concedidas não são suficientes para esta ação.');
@@ -34,12 +37,12 @@ function providerFailure(response: Response, body: Record<string, unknown>) {
 }
 
 export async function providerResponse<T>(fetcher: FetchLike, url: string, init: ProviderRequestInit = {}): Promise<{ response: Response; body: T }> {
-  if (process.env.CLICKO_DEV_MODE === 'true') throw new SocialIntegrationError('DEV_EXTERNAL_INTEGRATION_DISABLED', 503, 'Integrações externas estão desativadas no modo DEV.');
+  if (!socialExternalIntegrationsEnabled()) throw new SocialIntegrationError('DEV_EXTERNAL_INTEGRATION_DISABLED', 503, 'Integrações externas estão desativadas neste ambiente local.');
   const timeout = AbortSignal.timeout(15_000);
   const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
   const { retryTransient, ...requestInit } = init;
   const safeMethod = String(init.method || 'GET').toUpperCase();
-  const mayRetry = retryTransient === true || ['GET', 'HEAD', 'OPTIONS'].includes(safeMethod);
+  const mayRetry = retryTransient ?? ['GET', 'HEAD', 'OPTIONS'].includes(safeMethod);
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     let response: Response;
     try { response = await fetcher(url, { ...requestInit, signal }); }
@@ -49,7 +52,11 @@ export async function providerResponse<T>(fetcher: FetchLike, url: string, init:
     }
     const body: unknown = await response.json().catch(() => ({}));
     const errorBody = body !== null && typeof body === 'object' ? body as Record<string, unknown> : {};
-    const failed = !response.ok || Boolean(errorBody.error);
+    // TikTok V2 includes an error envelope even on success. Do not relax this
+    // for other providers, whose unknown error envelopes must fail closed.
+    const tiktokSuccess = new URL(url).hostname === 'open.tiktokapis.com' && errorBody.error !== null
+      && typeof errorBody.error === 'object' && (errorBody.error as Record<string, unknown>).code === 'ok';
+    const failed = !response.ok || (Boolean(errorBody.error) && !tiktokSuccess);
     const transient = response.status === 429 || response.status === 408 || response.status >= 500;
     if (failed && transient && mayRetry && attempt < 3) {
       await wait(retryDelay(response, attempt), signal);

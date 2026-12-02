@@ -20,6 +20,7 @@ from ...domain.studios.contracts import (
     CreateGenerationJobRequest,
     CreativeDocumentV1,
     GenerationJobV1,
+    SpeechSynthesisRequestV1,
     TranscriptionRequestV1,
 )
 from ...domain.studios.execution import execution_profile
@@ -74,36 +75,49 @@ def require_speech_provider_admission(
     *,
     job_type: str,
     provider_name: str,
+    provider_version: str | None = None,
+    model_digest_sha256: str | None = None,
 ) -> None:
     if job_type not in {"stock_voice", "voice_clone"}:
         return
-    registration = db.scalar(
+    registrations = db.scalars(
         select(StudioProviderRegistration).where(
             StudioProviderRegistration.provider == provider_name,
             StudioProviderRegistration.capability == job_type,
             StudioProviderRegistration.status == "approved",
+            *([StudioProviderRegistration.provider_version == provider_version] if provider_version else []),
         )
-    )
-    if registration is None:
+    ).all()
+    if not registrations:
         raise ValueError("speech_provider_not_approved")
-    manifest = registration.manifest or {}
-    if manifest.get("benchmarkStatus") != "passed":
+    benchmark_passed = advertised = False
+    for registration in registrations:
+        manifest = registration.manifest or {}
+        if manifest.get("benchmarkStatus") != "passed":
+            continue
+        benchmark_passed = True
+        if manifest.get("workerAdvertised") is not True:
+            continue
+        advertised = True
+        models = db.scalars(
+            select(StudioModelRegistration).where(
+                StudioModelRegistration.provider_registration_id == registration.id,
+                StudioModelRegistration.status == "approved",
+                *([StudioModelRegistration.digest_sha256 == model_digest_sha256] if model_digest_sha256 else []),
+            )
+        ).all()
+        if any(
+            model.commercial_use == "approved"
+            and job_type in (model.capabilities or [])
+            and (model.manifest or {}).get("benchmarkStatus") == "passed"
+            for model in models
+        ):
+            return
+    if not benchmark_passed:
         raise ValueError("speech_provider_benchmark_pending")
-    if manifest.get("workerAdvertised") is not True:
+    if not advertised:
         raise ValueError("speech_provider_not_advertised")
-    model = db.scalar(
-        select(StudioModelRegistration).where(
-            StudioModelRegistration.provider_registration_id == registration.id,
-            StudioModelRegistration.status == "approved",
-        )
-    )
-    if (
-        model is None
-        or model.commercial_use != "approved"
-        or job_type not in (model.capabilities or [])
-        or (model.manifest or {}).get("benchmarkStatus") != "passed"
-    ):
-        raise ValueError("speech_model_not_approved")
+    raise ValueError("speech_model_not_approved")
 
 
 def require_transcription_provider_admission(
@@ -297,7 +311,8 @@ def require_avatar_video_binding(
     identity_version_id: str | None,
     voice_version_id: str | None,
     consent_grant_id: str | None,
-) -> None:
+    independent_cast: bool = False,
+) -> dict | None:
     """Bind one presenter job to content, active versions and live rights.
 
     This repeats the HTTP validation for direct task/CLI callers. No provider
@@ -306,10 +321,12 @@ def require_avatar_video_binding(
     if not document_id:
         raise ValueError("document_required")
     document = db.scalar(
-        select(CreativeDocument).where(
+        select(CreativeDocument)
+        .where(
             CreativeDocument.id == document_id,
             CreativeDocument.workspace_id == workspace_id,
         )
+        .execution_options(populate_existing=True)
     )
     if document is None:
         raise ValueError("document_not_found")
@@ -317,6 +334,10 @@ def require_avatar_video_binding(
         raise ValueError("identity_version_required")
     if not voice_version_id:
         raise ValueError("voice_version_required")
+    if independent_cast:
+        from .casting import resolve_avatar_cast
+
+        return resolve_avatar_cast(db, document, identity_version_id, voice_version_id, consent_grant_id)
     if not consent_grant_id:
         raise ValueError("consent_required")
 
@@ -373,10 +394,12 @@ def require_avatar_v2_media_binding(
 ) -> AvatarVideoRequestV2:
     request = AvatarVideoRequestV2.model_validate(payload)
     document = db.scalar(
-        select(CreativeDocument).where(
+        select(CreativeDocument)
+        .where(
             CreativeDocument.id == document_id,
             CreativeDocument.workspace_id == workspace_id,
         )
+        .execution_options(populate_existing=True)
     )
     if not document or document.revision != request.expected_document_revision:
         raise ValueError("studio_document_conflict")
@@ -425,11 +448,12 @@ def require_avatar_v2_media_binding(
         produced_duration = (speech_result.get("speech") or {}).get("durationMs")
         if produced_duration != request.driving_audio_duration_ms:
             raise ValueError("avatar_driving_audio_duration_mismatch")
-        if (
-            expected_job_type == "voice_clone"
-            and (audio.object_metadata or {}).get("voiceVersionId") != voice_version_id
-        ):
+        if (audio.object_metadata or {}).get("voiceVersionId") != voice_version_id:
             raise ValueError("avatar_driving_audio_voice_mismatch")
+        voice_profile = db.get(StudioVoiceProfile, voice_version.profile_id)
+        expected_voice_type = "cloned" if expected_job_type == "voice_clone" else "stock"
+        if not voice_profile or voice_profile.voice_type != expected_voice_type:
+            raise ValueError("avatar_driving_audio_voice_type_mismatch")
     elif isinstance(speech_result, dict):
         raise ValueError("avatar_driving_audio_origin_mismatch")
     for asset in (image, audio):
@@ -487,14 +511,16 @@ def require_voice_clone_binding(
     if not consent_grant_id:
         raise ValueError("consent_required")
     version = db.scalar(
-        select(StudioVoiceVersion).where(
+        select(StudioVoiceVersion)
+        .where(
             StudioVoiceVersion.id == voice_version_id,
             StudioVoiceVersion.workspace_id == workspace_id,
         )
+        .execution_options(populate_existing=True)
     )
     if not version:
         raise ValueError("voice_version_not_active")
-    profile = db.get(StudioVoiceProfile, version.profile_id)
+    profile = db.get(StudioVoiceProfile, version.profile_id, populate_existing=True)
     if not profile or profile.workspace_id != workspace_id or profile.voice_type != "cloned":
         raise ValueError("voice_clone_profile_required")
     if not profile.identity_profile_id:
@@ -512,6 +538,40 @@ def require_voice_clone_binding(
         raise ValueError("consent_subject_mismatch")
     if "voice.clone" not in set(grant.scopes):
         raise ValueError("consent_scope_missing")
+    return version
+
+
+def require_stock_voice_binding(
+    db: Session,
+    *,
+    workspace_id: str,
+    voice_version_id: str | None,
+    provider: str,
+    payload: dict,
+) -> StudioVoiceVersion | None:
+    """A named library voice must select its reviewed provider timbre exactly.
+
+    Unbound stock synthesis remains available for existing callers. Those
+    outputs cannot later impersonate a selected library voice in an avatar.
+    """
+    if not voice_version_id:
+        return None
+    from .casting import resolve_cast
+
+    resolve_cast(db, workspace_id, None, voice_version_id)
+    version = db.get(StudioVoiceVersion, voice_version_id)
+    profile = db.get(StudioVoiceProfile, version.profile_id)
+    if profile.voice_type != "stock":
+        raise ValueError("stock_voice_profile_required")
+    request = SpeechSynthesisRequestV1.model_validate(payload)
+    binding = (version.pronunciation_profile or {}).get("synthesisBinding") or {}
+    if (
+        not isinstance(binding, dict)
+        or binding.get("provider") != provider
+        or not binding.get("voiceKey")
+        or binding.get("voiceKey") != request.voice_key
+    ):
+        raise ValueError("stock_voice_synthesis_binding_mismatch")
     return version
 
 
@@ -570,21 +630,72 @@ def create_job(
     *,
     commit: bool = True,
     trusted_editing_envelope: bool = False,
+    trusted_appearance_envelope: bool = False,
+    commercial_admission: dict | None = None,
 ) -> tuple[StudioGenerationJob, bool]:
     if request.job_type in {"editing_ai", "editing_gemini"} and not trusted_editing_envelope:
         # Pricing, financial identity and provider bindings are server-owned.
         # A generic job payload is not authority to select them, even in app.main.
         raise ValueError("use_editing_jobs_endpoint")
+    if request.job_type == "appearance_image":
+        # Only the project endpoint with commercial admission may opt in.
+        # Generic API callers cannot supply their own trusted plan.
+        if not trusted_appearance_envelope:
+            raise ValueError("use_project_appearance_endpoint")
+        from ...models import WorkspaceResource
+        from .project_appearance import admitted_provider, plan_project_appearance
+
+        plan = request.request.get("plan")
+        if not isinstance(plan, dict):
+            raise ValueError("appearance_project_plan_required")
+        if getattr(user, "password_hash", None) == "!session-bridge-only":
+            admission = commercial_admission or {}
+            if (
+                admission.get("operation") != "generate_image"
+                or admission.get("documentId") != plan.get("projectId")
+                or admission.get("key") != idempotency_key
+                or not isinstance(admission.get("id"), str)
+                or len(admission["id"]) != 64
+                or any(c not in "0123456789abcdef" for c in admission["id"])
+                or request.request.get("commercialAdmission") != admission
+            ):
+                raise ValueError("commercial_media_admission_required")
+        row = db.get(WorkspaceResource, plan.get("projectId"))
+        if not row or row.kind != "studio_department" or row.workspace_id != request.workspace_id:
+            raise ValueError("appearance_project_not_found")
+        source = plan.get("request") or {}
+        if plan_project_appearance(db, row, source.get("direction"), seed=source.get("seed")) != plan:
+            raise ValueError("appearance_project_plan_changed")
+        if request.identity_version_id != (plan.get("casting", {}).get("identity") or {}).get("id"):
+            raise ValueError("appearance_identity_binding_mismatch")
+        admitted_provider(db, request.provider)
     if getattr(user, "password_hash", None) == "!session-bridge-only" and request.job_type in {
         "scene_generation",
         "avatar_video",
     }:
         # Orchestrated paid scenes need the same commercial admission as the
         # public media endpoint. Never route around that boundary internally.
-        raise ValueError("commercial_media_admission_required")
+        seconds = request.request.get("drivingAudioDurationMs", 0) / 1000
+        admission = commercial_admission or {}
+        if (
+            request.job_type != "avatar_video"
+            or request.request.get("schemaVersion") != "studio.avatar-video-request.v2"
+            or admission.get("operation") != "generate_avatar"
+            or admission.get("documentId") != request.document_id
+            or admission.get("key") != idempotency_key
+            or not isinstance(admission.get("id"), str)
+            or len(admission["id"]) != 64
+            or any(c not in "0123456789abcdef" for c in admission["id"])
+            or admission.get("seconds") != seconds
+            or seconds <= 0
+        ):
+            raise ValueError("commercial_media_admission_required")
     if request.job_type == "timeline_render":
         from .timeline_editor import validate_admission
 
+        validate_admission(db, request)
+    if request.job_type == "material_effect":
+        from .material_effects import validate_admission
         validate_admission(db, request)
     if request.job_type == "video_render":
         raise ValueError("craft_editors_replaced_legacy_renderer_use_craft_render_jobs")
@@ -681,7 +792,12 @@ def create_job(
 
         settings = get_settings()
         parsed = EditingAIRequestV1.model_validate(request.request.get("input", {}))
-        if request.provider == "local.smolvlm-material-inspection":
+        if request.provider == "local.sd-turbo":
+            from ...providers.studios.local_image import binding, dimensions
+
+            _, _, model, fingerprint = binding(settings, request.request.get("model"))
+            dimensions(parsed)
+        elif request.provider == "local.smolvlm-material-inspection":
             from .local_material_inspection import binding
 
             _python, _worker, model = binding(settings)
@@ -725,6 +841,14 @@ def create_job(
             or request.request.get("environment") != settings.environment
         ):
             raise ValueError("editing_ai_provider_binding_conflict")
+    if request.job_type == "stock_voice":
+        require_stock_voice_binding(
+            db,
+            workspace_id=request.workspace_id,
+            voice_version_id=request.voice_version_id,
+            provider=request.provider,
+            payload=request.request,
+        )
     if request.job_type == "voice_clone":
         require_voice_clone_binding(
             db,
@@ -733,16 +857,18 @@ def create_job(
             consent_grant_id=request.consent_grant_id,
         )
     if request.job_type == "avatar_video":
-        require_avatar_video_binding(
+        schema_version = request.request.get("schemaVersion") or request.request.get("schema_version")
+        is_v2 = schema_version == "studio.avatar-video-request.v2"
+        cast_binding = require_avatar_video_binding(
             db,
             workspace_id=request.workspace_id,
             document_id=request.document_id,
             identity_version_id=request.identity_version_id,
             voice_version_id=request.voice_version_id,
             consent_grant_id=request.consent_grant_id,
+            independent_cast=is_v2,
         )
-        schema_version = request.request.get("schemaVersion") or request.request.get("schema_version")
-        if schema_version == "studio.avatar-video-request.v2":
+        if is_v2:
             require_avatar_v2_media_binding(
                 db,
                 workspace_id=request.workspace_id,
@@ -761,6 +887,8 @@ def create_job(
                     "schemaVersion": "studio.avatar-execution-binding.v1",
                     "hybrid": hybrid_binding,
                     "provider": provider_binding,
+                    "cast": cast_binding,
+                    **({"commercialAdmission": commercial_admission} if commercial_admission else {}),
                 },
             }
         else:
@@ -780,7 +908,7 @@ def create_job(
         job_type=request.job_type,
         provider_name=request.provider,
     )
-    profile = execution_profile(request.job_type)
+    profile = execution_profile(request.job_type, request.provider)
     job = StudioGenerationJob(
         workspace_id=request.workspace_id,
         requested_by=user.id,
@@ -796,7 +924,9 @@ def create_job(
         hard_time_limit_seconds=(
             1890 if request.provider == "alight-motion.contextual-v1" else profile.hard_time_limit_seconds
         ),
-        max_attempts=1 if request.provider == "alight-motion.contextual-v1" else 3,
+        max_attempts=1
+        if request.provider == "alight-motion.contextual-v1" or request.job_type == "appearance_image"
+        else 3,
         idempotency_key=idempotency_key,
         payload_hash=digest,
         correlation_id=request.correlation_id or idempotency_key,
@@ -906,7 +1036,7 @@ def request_cancel(db: Session, job: StudioGenerationJob, reason: str, actor_id:
 
 
 def retry_job(db: Session, job: StudioGenerationJob, actor_id: str) -> StudioGenerationJob:
-    if job.job_type in {"external_call", "agent_plan"}:
+    if job.job_type in {"external_call", "agent_plan", "craft_ai"}:
         raise ValueError(
             "agent_plan_not_executable" if job.job_type == "agent_plan" else "financial_receipt_not_executable"
         )
@@ -936,7 +1066,7 @@ def retry_job(db: Session, job: StudioGenerationJob, actor_id: str) -> StudioGen
 
 
 def execute_job_once(db: Session, job: StudioGenerationJob) -> str:
-    if job.job_type in {"external_call", "agent_plan"}:
+    if job.job_type in {"external_call", "agent_plan", "craft_ai"}:
         raise ValueError(
             "agent_plan_not_executable" if job.job_type == "agent_plan" else "financial_receipt_not_executable"
         )
@@ -987,9 +1117,11 @@ def execute_job_once(db: Session, job: StudioGenerationJob) -> str:
             "media_waveform",
             "video_render",
             "avatar_video",
+            "appearance_image",
             "scene_generation",
             "craft_render",
             "timeline_render",
+            "material_effect",
         }
     ):
         provider = PROVIDERS.get(job.provider)
@@ -1034,7 +1166,11 @@ def execute_job_once(db: Session, job: StudioGenerationJob) -> str:
             )
         job.worker_execution_context = context.model_dump(by_alias=True, mode="json")
         db.commit()
-        if job.provider == "local.smolvlm-material-inspection":
+        if job.provider == "local.sd-turbo":
+            from .local_image_generation import execute_local_image
+
+            result = execute_local_image(db, job, progress, is_cancelled)
+        elif job.provider == "local.smolvlm-material-inspection":
             from .local_material_inspection import execute_local_material_inspection
 
             result = execute_local_material_inspection(db, job, progress, is_cancelled)
@@ -1062,6 +1198,9 @@ def execute_job_once(db: Session, job: StudioGenerationJob) -> str:
             from .timeline_editor import execute
 
             result = execute(db, job, progress, is_cancelled)
+        elif job.job_type == "material_effect":
+            from .material_effects import execute
+            result = execute(db, job, progress, is_cancelled)
         elif job.job_type == "craft_render":
             from .craft import execute_render_job
 
@@ -1072,6 +1211,18 @@ def execute_job_once(db: Session, job: StudioGenerationJob) -> str:
             from .avatar_video import execute_avatar_video
 
             result = execute_avatar_video(db, job, progress, is_cancelled)
+        elif job.job_type == "appearance_image":
+            from ...models import WorkspaceResource
+            from .project_appearance import execute_project_appearance
+
+            plan = job.request_payload.get("plan") or {}
+            row = db.get(WorkspaceResource, plan.get("projectId"))
+            if not row or row.kind != "studio_department" or row.workspace_id != job.workspace_id:
+                raise ValueError("appearance_project_not_found")
+            asset = execute_project_appearance(
+                db, row, plan, job.provider, progress, is_cancelled, generation_job_id=job.id
+            )
+            result = {"assetId": asset.id, "checksumSha256": asset.checksum_sha256, "reviewRequired": True}
         elif job.job_type == "scene_generation":
             from .scene_generation import execute_scene_generation
 
@@ -1157,7 +1308,8 @@ def execute_job_once(db: Session, job: StudioGenerationJob) -> str:
             job.job_type in {"editing_gemini", "editing_ai"}
             and isinstance(error, ValueError)
             and (
-                provider_quota_terminal
+                job.provider == "local.sd-turbo"
+                or provider_quota_terminal
                 or isinstance(error, ValidationError)
                 or any(
                     marker in str(error)

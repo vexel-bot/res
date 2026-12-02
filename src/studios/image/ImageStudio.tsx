@@ -1,4 +1,5 @@
 import React from "react";
+import { studioCreationUrl } from '../library/studioLibrary';
 import {
   ArrowLeft,
   ArrowRight,
@@ -91,6 +92,7 @@ export function ImageStudio(props: {
   requestedEntry?: ImageEntry;
   onModeChange?: (mode: ImageMode) => void;
   onEditorial?: () => void;
+  onCompose?: () => void;
 }) {
   const data = useProductData();
   if (!data.activeWorkspace || !data.bootstrap || data.status !== "ready")
@@ -133,6 +135,7 @@ function ImageRoom({
   requestedEntry,
   onModeChange,
   onEditorial,
+  onCompose,
 }: {
   initialBrief?: { title: string; objective: string };
   onNavigate: (tab: NavigationTab) => void;
@@ -142,6 +145,7 @@ function ImageRoom({
   requestedEntry?: ImageEntry;
   onModeChange?: (mode: ImageMode) => void;
   onEditorial?: () => void;
+  onCompose?: () => void;
 }) {
   const data = useProductData();
   const klic = useKlicClient();
@@ -199,6 +203,7 @@ function ImageRoom({
   pendingRef.current = pending;
   const creationRef = React.useRef<StudioDocumentCreate | undefined>(undefined);
   const action = React.useRef(false);
+  const openedLibraryProject = React.useRef(false);
   const alive = React.useRef(true);
   const draftVersion = React.useRef(0);
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -236,6 +241,7 @@ function ImageRoom({
   const activeJob = !terminal(job);
   const locked = busy || activeJob || Boolean(pending);
   const operation = mode === "edit" ? "edit_image" : "generate_image";
+  const localImage = status?.stages?.generate_image?.provider === "local_image";
   const ready =
     status?.stages?.[operation]?.configured === true &&
     status.operations.includes(operation);
@@ -365,6 +371,20 @@ function ImageRoom({
       active = false;
     };
   }, [outputId, refresh]);
+  React.useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    const id = query.get('document');
+    if (!workspaceId || !id || openedLibraryProject.current) return;
+    openedLibraryProject.current = true;
+    const jobId = query.get('job');
+    void run(async () => {
+      await openDocument(id);
+      if (jobId && docRef.current?.documentId === id) {
+        const restoredJob = await productApi.studioGenerationJob(jobId);
+        if (restoredJob.documentId === id && imageJobOperation(restoredJob)) rememberJob(restoredJob);
+      }
+    });
+  }, [workspaceId]);
   React.useEffect(() => {
     setReviewNotes("");
     setReviewConfirmed(false);
@@ -534,6 +554,8 @@ function ImageRoom({
         ...references,
       ]),
     ];
+    if (localImage && inputs.length)
+      throw new Error("Remova as imagens de referência para gerar a partir do texto no modelo local.");
     if (mode === "edit" && !source)
       throw new Error("Escolha uma imagem para editar.");
     if (
@@ -576,6 +598,7 @@ function ImageRoom({
       sourceId,
       references,
       brandContext,
+      localImage ? "local" : "standard",
     );
     const request = {
       documentId: active.documentId,
@@ -705,13 +728,13 @@ function ImageRoom({
   async function suggest() {
     if (!draft.prompt.trim())
       throw new Error("Escreva sua ideia antes de pedir uma sugestão.");
-    const reply = await klic.request<{ reply: string }>(
-      "chat",
-      "create-image",
-      {
-        message: `Ajude a aprimorar APENAS a descrição visual abaixo para ${mode === "edit" ? "editar uma imagem" : "criar uma imagem"}. Retorne somente uma sugestão de prompt em português, até 1000 caracteres, sem executar ações, sem prometer recursos, sem inventar detalhes da marca. Preserve a intenção do usuário.\nDescrição: ${draft.prompt}\nObjetivo: ${draft.purpose}\nEstilo: ${draft.style}`,
-      },
-    );
+    const reply = await klic.suggestStudioBriefing({
+      module: "create-image",
+      mode: mode === "edit" ? "edit" : "create",
+      description: draft.prompt.trim(),
+      purpose: draft.purpose,
+      style: draft.style,
+    });
     if (!reply.reply?.trim())
       throw new Error(
         "A KLIC não retornou uma sugestão. Seu texto foi mantido.",
@@ -867,7 +890,7 @@ function ImageRoom({
           <DepartmentStudio
             mode="image"
             pathname="/image"
-            search=""
+              search={window.location.search}
             navigate={navigateNative}
             initialBrief={initialBrief}
           />
@@ -1402,6 +1425,7 @@ function ImageRoom({
             )}
             {result && (
               <div className="is-result-next">
+                <a href={studioCreationUrl(result.id)} onClick={event => { if (!window.dispatchEvent(new Event('clicko:studio-before-leave', { cancelable: true }))) event.preventDefault(); }}>Ver na Biblioteca dos Studios</a>
                 <button
                   disabled={locked || requiresImageReview(result)}
                   onClick={() => {
@@ -1637,6 +1661,7 @@ function ImageRoom({
                   !ready ||
                   !draft.prompt.trim() ||
                   (mode === "edit" && !source) ||
+                  (localImage && hasInputs) ||
                   (hasInputs && !authorized)
                 }
                 onClick={() => void run(generate)}
@@ -1651,11 +1676,20 @@ function ImageRoom({
               </button>
               <small>
                 {ready
-                  ? "Cada solicitação aceita consome 1 imagem da cota, mesmo se falhar ou for cancelada."
+                  ? localImage
+                    ? hasInputs
+                      ? "O gerador local aceita apenas texto. Remova as imagens de referência para continuar."
+                      : "Geração local em PNG, até 512 px, sem cobrança externa. Cada solicitação aceita conta na cota."
+                    : "Cada solicitação aceita consome 1 imagem da cota, mesmo se falhar ou for cancelada."
                   : loading
                     ? "Conferindo o serviço de imagens…"
-                    : "Geração indisponível neste ambiente. Consulte Serviço e utilização."}
+                    : status
+                      ? "Nenhum gerador de imagens está ativo nesta prévia. A KLIC pode aprimorar o texto, mas não gera o arquivo."
+                      : "Não foi possível verificar o serviço de imagens. Atualize o status em Serviço e utilização."}
               </small>
+              {!ready && !loading && onCompose && <button type="button" className="is-local-compose" disabled={locked} onClick={onCompose}>
+                <Layers3 size={16} aria-hidden="true" /> Compor imagem no editor local
+              </button>}
             </div>
             <div className="is-creation-details">
             <details className="is-details"><summary>Finalidade e formato técnico</summary>              <ClickoSelectMenu
@@ -1665,8 +1699,8 @@ function ImageRoom({
                 onChange={(value) => change("purpose", value)}
               />
               <small className="is-field-note">
-                Proporção enviada nativamente ao modelo e conferida no arquivo
-                recebido. Resolução de geração: 1K; o tamanho do projeto não altera a resolução do provedor.
+                {localImage ? "O PNG local respeita o enquadramento e tem até 512 px no lado maior." :
+                  "Proporção enviada nativamente ao modelo e conferida no arquivo recebido. Resolução de geração: 1K; o tamanho do projeto não altera a resolução do provedor."}
               </small>
             </details>
 
@@ -1792,7 +1826,7 @@ function ImageRoom({
                   {status?.stages?.[operation]?.label || "Não confirmado"}
                 </dd>
                 <dt>Modelo de imagem</dt>
-                <dd>{model || "Não confirmado"}</dd>
+                <dd>{localImage ? "SD-Turbo local" : model || "Não confirmado"}</dd>
                 <dt>Validação audiovisual/visual</dt>
                 <dd>
                   {status?.qualification === "pending_real_media_validation"
@@ -1854,6 +1888,10 @@ function ImageRoom({
 
 function imageError(cause: unknown) {
   const message = craftError(cause);
+  if (/local_image_timeout/.test(message))
+    return "O gerador local ultrapassou o tempo de processamento. Seu briefing foi preservado.";
+  if (/local_image_(generation_failed|output_invalid|output_blank)/.test(message))
+    return "O gerador local não produziu um PNG válido. Nenhum resultado foi salvo; seu briefing foi preservado.";
   if (/budget|quota|limit|usage|exhausted/i.test(message))
     return "O limite de uso ou orçamento deste ambiente foi atingido. Confira o consumo e as permissões antes de tentar novamente.";
   if (

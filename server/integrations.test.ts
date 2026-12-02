@@ -105,6 +105,7 @@ test('social OAuth persists encrypted tokens, isolates owners, refreshes, valida
   await new Promise<void>(resolve => server.once('listening', resolve));
   t.after(() => new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())));
   const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/api/integrations`;
+  process.env.TIKTOK_REDIRECT_URI = `${base}/oauth/callback`;
   const company = { 'x-workspace-id': 'ws-1', 'x-user-id': 'usr-master', 'Content-Type': 'application/json' };
   const personal = { 'x-workspace-id': 'ws-personal', 'x-user-id': 'usr-master-personal', 'Content-Type': 'application/json' };
   const request = (route: string, init: RequestInit = {}) => fetch(base + route, { ...init, headers: { ...company, ...init.headers }, redirect: 'manual' });
@@ -200,7 +201,7 @@ test('social OAuth persists encrypted tokens, isolates owners, refreshes, valida
   assert.equal((await request('/connections/validate', { method: 'POST', body: JSON.stringify({ clientId: 'client-clicko', connectionIds: [connectionId], requireScheduling: true }) })).status, 200);
   assert.deepEqual((await (await request('/analytics/snapshots')).json()).snapshots, []);
   assert.deepEqual((await (await fetch(base + '/analytics/snapshots', { headers: personal })).json()).snapshots, []);
-  assert.equal((await request('/tiktok/sync', { method: 'POST', body: JSON.stringify({ connectionId: 'social-other-workspace' }) })).status, 401);
+  assert.equal((await request('/tiktok/sync', { method: 'POST', body: JSON.stringify({ connectionId: 'social-other-workspace' }) })).status, 404);
   const synced = await (await request('/tiktok/sync', { method: 'POST', body: JSON.stringify({ connectionId }) })).json();
   assert.equal(synced.selectedResources, 1);
   assert.equal(synced.analytics, undefined);
@@ -360,6 +361,7 @@ test('OAuth cancellation is explicit and multi-resource selection is one-time an
   await new Promise<void>(resolve => server.once('listening', resolve));
   t.after(() => new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())));
   const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/api/integrations`;
+  process.env.META_REDIRECT_URI = `${base}/oauth/callback`;
   const company = { 'x-workspace-id': 'ws-1', 'x-user-id': 'usr-master', 'Content-Type': 'application/json' };
   const personal = { 'x-workspace-id': 'ws-personal', 'x-user-id': 'usr-master-personal', 'Content-Type': 'application/json' };
   const begin = async () => {

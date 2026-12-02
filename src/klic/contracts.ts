@@ -75,6 +75,13 @@ export type KlicRecommendation = { id: string; text: string; evidence: string[];
 export type KlicAnalysis = { traceId: string; recommendations: KlicRecommendation[]; sources: Array<Omit<KlicSource, 'records'>>; insight: string };
 export const KLIC_DOMAINS: KlicDomain[] = ['brand', 'clients', 'strategy', 'calendar', 'library', 'analytics', 'connections', 'approvals', 'team', 'history', 'automations', 'radar'];
 export const KLIC_MODULES: NavigationTab[] = ['dashboard', 'ai-chat', 'workspace', 'strategy', 'calendar', 'library', 'analytics', 'connected-accounts', 'approvals', 'team', 'automations', 'settings', 'subscription', 'create-copy'];
+export type KlicStudioBriefing = {
+  module: 'create-image';
+  mode: 'create' | 'edit';
+  description: string;
+  purpose: string;
+  style: string;
+};
 export const domainModule: Record<KlicDomain, NavigationTab> = {
   brand: 'workspace', clients: 'workspace', strategy: 'strategy', calendar: 'calendar', library: 'library', analytics: 'analytics', connections: 'connected-accounts',
   approvals: 'approvals', team: 'team', history: 'ai-chat', automations: 'automations', radar: 'ai-chat',

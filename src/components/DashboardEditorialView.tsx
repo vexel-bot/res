@@ -7,6 +7,7 @@ import { useOperations } from '../context/OperationsContext';
 import { DashboardImmersiveScene } from './DashboardImmersiveScene';
 import { DashboardControlPanel } from './DashboardControlPanel';
 import { dashboardGreeting } from './dashboardOperationalModel';
+import { EnvironmentDataNotice } from './EnvironmentDataNotice';
 import './DashboardExperience.css';
 import './DashboardOperations.css';
 
@@ -23,6 +24,7 @@ function DashboardHero({ workspace, firstName, isPersonal, canAccess, onNavigate
   canAccess: (tab: NavigationTab) => boolean; onNavigate: DashboardViewProps['onNavigate']; onNewPost: () => void;
 }) {
   const frame = React.useRef<number | null>(null);
+  const pointer = React.useRef({ x: 0, y: 0 });
   const hero = React.useRef<HTMLElement>(null);
   const [scenePaused, setScenePaused] = React.useState(true);
   const [greeting, setGreeting] = React.useState(() => dashboardGreeting());
@@ -61,10 +63,16 @@ function DashboardHero({ workspace, firstName, isPersonal, canAccess, onNavigate
     if (event.pointerType !== 'mouse' || window.matchMedia('(prefers-reduced-motion: reduce), (max-width: 750px), (pointer: coarse)').matches) return;
     const element = event.currentTarget;
     const rect = element.getBoundingClientRect();
-    const x = (event.clientX - rect.left) / rect.width - 0.5;
-    const y = (event.clientY - rect.top) / rect.height - 0.5;
-    if (frame.current !== null) cancelAnimationFrame(frame.current);
+    if (!rect.width || !rect.height) return;
+    pointer.current = {
+      x: Math.max(-0.5, Math.min(0.5, (event.clientX - rect.left) / rect.width - 0.5)),
+      y: Math.max(-0.5, Math.min(0.5, (event.clientY - rect.top) / rect.height - 0.5)),
+    };
+    // Coalesce high-frequency mouse events instead of cancelling a pending frame.
+    if (frame.current !== null) return;
     frame.current = requestAnimationFrame(() => {
+      frame.current = null;
+      const { x, y } = pointer.current;
       element.style.setProperty('--cd-pointer-x', `${(x * 10).toFixed(1)}px`);
       element.style.setProperty('--cd-pointer-y', `${(y * 8).toFixed(1)}px`);
       element.style.setProperty('--cd-pointer-ry', `${(x * 7).toFixed(1)}deg`);
@@ -73,6 +81,8 @@ function DashboardHero({ workspace, firstName, isPersonal, canAccess, onNavigate
   };
   const resetPointer = (event: React.PointerEvent<HTMLElement>) => {
     if (frame.current !== null) cancelAnimationFrame(frame.current);
+    frame.current = null;
+    pointer.current = { x: 0, y: 0 };
     event.currentTarget.style.setProperty('--cd-pointer-x', '0px');
     event.currentTarget.style.setProperty('--cd-pointer-y', '0px');
     event.currentTarget.style.setProperty('--cd-pointer-ry', '0deg');
@@ -110,6 +120,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ posts, activeWorks
     return () => { observer.disconnect(); element.classList.remove('cd-enhanced'); };
   }, [activeWorkspace.id, environmentMode]);
   return <div ref={root} className="clicko-dashboard-editorial cd-root">
+    <EnvironmentDataNotice workspaceId={activeWorkspace.id} />
     <DashboardHero workspace={activeWorkspace} firstName={firstName} isPersonal={isPersonal} canAccess={canAccess} onNavigate={onNavigate} onNewPost={onNewPost} />
     <DashboardControlPanel posts={workspacePosts} assets={workspaceAssets} approvals={workspaceApprovals} accounts={workspaceAccounts} clients={clients} workspace={activeWorkspace} isPersonal={isPersonal} canAccess={canAccess} onNavigate={onNavigate} onNewPost={onNewPost} onSelectPost={onSelectPost} />
   </div>;

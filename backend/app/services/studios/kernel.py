@@ -18,6 +18,7 @@ from ...domain.studios.contracts import (
 from ...models import BrandProfile, CreativeDocument, ExternalSignal, Opportunity, StudioDomainEvent, User
 from ...services.brand import brand_readiness
 from .asset_rights import project_natural_sound_rights
+from .casting import validate_document_cast
 from .compatibility import composition_to_canvas, persist_contract, record_to_contract
 from .review_binding import invalidate_linked_post_review, reviewable_content
 
@@ -47,7 +48,13 @@ def emit_event(
 
 
 def create_document(
-    db: Session, request: CreateStudioDocumentRequest, user: User, *, creation_key: str | None = None
+    db: Session,
+    request: CreateStudioDocumentRequest,
+    user: User,
+    *,
+    creation_key: str | None = None,
+    document_id: str | None = None,
+    commit: bool = True,
 ) -> CreativeDocument:
     creation_key = creation_key or (
         f"studio:{request.workspace_id}:post:{request.post_id}:{request.content_type}" if request.post_id else None
@@ -58,7 +65,7 @@ def create_document(
         existing = db.scalar(select(CreativeDocument).where(CreativeDocument.studio_creation_key == creation_key))
         if existing:
             return existing
-    document_id = str(uuid4())
+    document_id = document_id or str(uuid4())
     now = datetime.now(UTC)
     correlation_id = request.correlation_id or str(uuid4())
     brand = db.scalar(select(BrandProfile).where(BrandProfile.workspace_id == request.workspace_id))
@@ -91,9 +98,12 @@ def create_document(
         brief=request.brief,
         composition=request.composition,
         assets=request.assets,
+        identity_ref=request.identity_ref,
+        voice_ref=request.voice_ref,
         created_at=now,
         updated_at=now,
     )
+    validate_document_cast(db, contract)
     contract = project_natural_sound_rights(db, contract)
     record = CreativeDocument(
         id=document_id,
@@ -124,7 +134,10 @@ def create_document(
         payload={"schemaVersion": contract.schema_version, "contentType": contract.content_type},
     )
     try:
-        db.commit()
+        if commit:
+            db.commit()
+        else:
+            db.flush()
     except IntegrityError:
         db.rollback()
         if not creation_key:
@@ -144,6 +157,7 @@ def replace_document(
     if request.expected_revision != record.revision:
         raise ValueError("studio_document_conflict")
     incoming = project_natural_sound_rights(db, request.document)
+    validate_document_cast(db, incoming)
     current = record_to_contract(record)
     if incoming.native_editor_state != current.native_editor_state or incoming.composition != current.composition:
         raise ValueError("craft_project_content_requires_native_commands_or_migration")

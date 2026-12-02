@@ -20,10 +20,12 @@ export function MotionGeminiSettings({workspaceId,documentId,revision,onStatus}:
   const [busy,setBusy] = React.useState(false);
   const [error,setError] = React.useState('');
   const [probeResult,setProbeResult] = React.useState('');
+  const [probeAuthorized,setProbeAuthorized] = React.useState(false);
   const callback=React.useRef(onStatus); callback.current=onStatus;
   const endpoint='/api/v1/studios/v1/agents/motion-gemini?workspace_id='+encodeURIComponent(workspaceId);
   const route=(suffix:string)=>endpoint.replace('?',suffix+'?');
   const accept=(value:MotionGeminiStatus)=>{setStatus(value);callback.current(value);};
+  React.useEffect(()=>{setProbeAuthorized(false);},[documentId,status?.model]);
   React.useEffect(()=>{
     if (!development?.enabled) return;
     const controller=new AbortController();
@@ -34,7 +36,7 @@ export function MotionGeminiSettings({workspaceId,documentId,revision,onStatus}:
   async function run(action:()=>Promise<MotionGeminiStatus>) {
     if(busy)return; setBusy(true);setError('');setProbeResult('');
     try{accept(await action());}catch(e){setError(motionGeminiError(e instanceof Error?e.message:'Falha na configuração.'));}
-    finally{setBusy(false);}
+    finally{setBusy(false);setProbeAuthorized(false);}
   }
   return <details className="lp-settings motion-gemini-settings"><summary>IA Experimental — Gemini · {status.enabled?'ativado':'desativado'}</summary>
     <p>Somente DEV. O Gemini planeja texto/JSON; a Clicko renderiza localmente. A KLIC não é alterada.</p>
@@ -53,13 +55,16 @@ export function MotionGeminiSettings({workspaceId,documentId,revision,onStatus}:
     <div className="lp-actions"><button type="button" disabled={busy||!status.model} onClick={()=>void run(()=>apiFetch(endpoint,{method:'PUT',body:JSON.stringify({enabled:!status.enabled,model:status.model})}))}>{status.enabled?'Restaurar planejador anterior':'Ativar Gemini experimental'}</button>
       <button type="button" disabled={busy||!status.hasCredential} onClick={()=>void run(()=>apiFetch(route('/key'),{method:'DELETE'}))}>Remover chave</button>
       <button type="button" disabled={busy} onClick={()=>void run(()=>apiFetch(endpoint))}>Atualizar status</button></div>
-    <button type="button" disabled={busy||!status.inferenceReady||!documentId||!revision} onClick={()=>void run(async()=>{
+    <details><summary>Diagnóstico de inferência · consome outra chamada</summary>
+    <p>Não é necessário executar este teste antes do planejamento criativo. É uma inferência separada, limitada a 128 tokens de saída.</p>
+    <label className="lp-call-authorization"><input type="checkbox" checked={probeAuthorized} disabled={busy} onChange={e=>setProbeAuthorized(e.target.checked)}/>Autorizo uma chamada gratuita de diagnóstico, sem criar cenas.</label>
+    <button type="button" disabled={busy||!status.inferenceReady||!documentId||!revision||!probeAuthorized} onClick={()=>void run(async()=>{
       const task=await apiFetch<{status:string;errorCode?:string}>(`/api/v1/studios/v1/documents/${encodeURIComponent(documentId!)}/agent-tasks`,{
-        method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({expectedRevision:revision,planner:'gemini_experimental',probe:true,instruction:'Teste mínimo autorizado de conexão; não editar o projeto.'})});
+        method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({expectedRevision:revision,planner:'gemini_experimental',probe:true,creativePlanAuthorized:probeAuthorized,instruction:'Teste mínimo autorizado de conexão; não editar o projeto.'})});
       if(task.status!=='succeeded')throw new Error(task.errorCode||'A solicitação mínima falhou.');
       setProbeResult('Solicitação mínima validada. Nenhuma edição ou renderização foi aplicada.');
       return apiFetch(endpoint);
-    })}>Testar solicitação mínima · somente após admissão gratuita</button>
+    })}>Testar solicitação mínima · somente após admissão gratuita</button></details>
     {error&&<p role="alert">{error}</p>}
     {probeResult&&<p role="status">{probeResult}</p>}
   </details>;

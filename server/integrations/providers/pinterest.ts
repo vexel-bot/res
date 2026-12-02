@@ -1,7 +1,7 @@
 import { providerJson } from '../http';
 import { SocialIntegrationError } from '../errors';
 import type { SocialProvider } from '../types';
-import { capabilities, configured, hasAny, requireToken, scopeList } from './shared';
+import { capabilities, configured, hasAny, paginatedItems, requireToken, scopeList } from './shared';
 
 const defaultScopes = ['user_accounts:read', 'boards:read', 'pins:read', 'pins:write'];
 const requestedScopes = () => scopeList(process.env.PINTEREST_SCOPES || defaultScopes.join(','));
@@ -46,10 +46,11 @@ export const pinterestProvider: SocialProvider = {
     return account.id === providerAccountId ? { id: account.id, username: account.username, displayName: account.username || 'Conta do Pinterest', avatarUrl: account.profile_image, accountType: account.account_type || 'profile' } : null;
   },
   resources: async ({ fetch, signal }, token) => {
-    const data = await providerJson<{ items?: Array<{ id?: string; name?: string; description?: string }> }>(fetch, 'https://api.pinterest.com/v5/boards?page_size=100', {
+    type Board = { id?: string; name?: string; description?: string };
+    const items = await paginatedItems<Board, { items?: Board[]; bookmark?: string }>(fetch, 'https://api.pinterest.com/v5/boards?page_size=100', {
       headers: { Authorization: `Bearer ${token.accessToken}` }, signal,
-    });
-    return (data.items || []).filter(board => board.id && board.name).map(board => ({ id: board.id!, name: board.name!, type: 'board' as const, metadata: board.description ? { description: board.description } : undefined }));
+    }, 'bookmark', page => ({ items: page.items || [], next: page.bookmark }));
+    return [...new Map(items.filter(board => board.id && board.name).map(board => [board.id, board])).values()].map(board => ({ id: board.id!, name: board.name!, type: 'board' as const, metadata: board.description ? { description: board.description } : undefined }));
   },
   refresh: async ({ credentials: auth, fetch, signal }, refreshToken) => tokenRequest(fetch, auth, {
     grant_type: 'refresh_token', refresh_token: refreshToken,

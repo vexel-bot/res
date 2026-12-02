@@ -5,7 +5,6 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..database import get_db
-from ..domain.studios.craft import CraftAICommandRequestV1
 from ..domain.studios.timeline_editor import TimelineEditRequest, TimelineRenderRequest
 from ..models import User
 from ..providers.studios.timeline_ffmpeg import capability, probe
@@ -56,7 +55,9 @@ def recover_interrupted_local_jobs():
                 and not (job.result_payload or {}).get("providerOperationId")
             )
             job.error_code = (
-                "editing_submission_outcome_unknown_manual_reconciliation_required"
+                "craft_agent_interrupted"
+                if job.job_type == "craft_ai" and job.request_payload.get("input", {}).get("operation") == "native_tool_session"
+                else "editing_submission_outcome_unknown_manual_reconciliation_required"
                 if unknown
                 else "timeline_interrupted_restart"
                 if job.job_type == "timeline_render"
@@ -82,24 +83,39 @@ def capabilities(user: User = Depends(get_current_user)):
     return capability()
 
 
-@router.post("/documents/{document_id}/ai-commands")
-def ai_commands(
-    document_id: str,
-    request: CraftAICommandRequestV1,
-    key: str = Header(alias="Idempotency-Key", min_length=8, max_length=160),
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-):
-    from ..services.studios.craft_ai import ai_commands as apply_ai
+@router.get("/generation-capabilities")
+def generation_capabilities(user: User = Depends(get_current_user)):
+    """Report the configured adapter contract without making a provider call."""
+    from ..providers.studios.editing_ai import selected_adapter
+    from ..providers.studios.runway_editing import runway_binding
+    from ..services.studios.external_policy import assert_operation
+    from ..services.studios.gemini_editing import provider_key
 
-    record = owned_document(db, user.id, document_id)
-    if record_to_contract(record).native_editor_state:
-        raise HTTPException(422, detail={"code": "timeline_requires_canonical_video_project"})
+    settings = get_settings()
     try:
-        return apply_ai(db, record, request, user, key)
+        key, adapter = selected_adapter(settings, "generate_video")
+        assert_operation(settings, adapter.id, "generate_video")
+        if key == "gemini":
+            provider_key(settings)
+            model = settings.studio_gemini_video_model
+            veo = model.startswith("veo-")
+            durations = [4, 6, 8] if veo else list(range(3, 11))
+            references = [] if veo else ["image", "video"]
+            budget = settings.studio_gemini_test_budget_usd
+            output = "720p · 9:16" if veo else None
+        elif key == "runway":
+            model, _ = runway_binding(settings, "generate_video")
+            durations, references = list(range(2, 11)), ["image"]
+            budget, output = settings.studio_runway_test_budget_usd, None
+        else:
+            return {"available": False, "reason": "video_generation_adapter_unavailable"}
+        if settings.environment != "production" and budget <= 0:
+            return {"available": False, "reason": "video_generation_budget_not_configured"}
+        return {"available": True, "provider": adapter.label, "model": model,
+                "durations": durations, "referenceKinds": references, "output": output,
+                "maxPromptLength": 1000 if key == "runway" else 12000}
     except ValueError as error:
-        db.rollback()
-        raise failure(error) from error
+        return {"available": False, "reason": str(error)}
 
 
 @router.get("/library")
@@ -137,11 +153,17 @@ def video_content(
         asset = scoped_asset(db, membership.workspace_id, asset_id)
     except ValueError as error:
         raise HTTPException(404, "Vídeo não encontrado.") from error
-    if "clicko-video-export" not in (asset.tags or []):
+    if "clicko-video-export" not in (asset.tags or []) and (asset.object_metadata or {}).get("editorialPreview") is not True:
         raise HTTPException(404, "Vídeo não encontrado.")
     response = download_asset(asset_id, db, user)
     if not request.query_params.get("download") and response.status_code != 307:
         response.headers["content-disposition"] = 'inline; filename="clicko-video.mp4"'
+    elif request.query_params.get("download") and response.status_code != 307:
+        from urllib.parse import quote
+
+        filename = (asset.object_metadata or {}).get("exportFilename")
+        if isinstance(filename, str) and filename.endswith(".mp4") and len(filename) <= 84:
+            response.headers["content-disposition"] = "attachment; filename*=UTF-8''" + quote(filename, safe="")
     return response
 
 

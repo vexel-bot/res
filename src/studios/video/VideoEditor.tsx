@@ -50,6 +50,8 @@ import {
   type VideoTool,
 } from "./videoUsability";
 import type { VideoController } from "./VideoStudio";
+import { StudioEditorFrame } from '../shared/StudioWorkspace';
+import type { StudioPane } from '../shared/studioWorkspaceModel';
 
 type Props = {
   visible: boolean;
@@ -61,6 +63,8 @@ type Props = {
   onUpload: () => void;
   onLibrary: () => void;
   onCreate: () => void;
+  projectToolbar?: React.ReactNode;
+  focusControl?: React.ReactNode;
   locked: boolean;
   run: (task: () => Promise<unknown>) => Promise<void>;
   apply: (command: CraftCommand) => Promise<void>;
@@ -144,11 +148,14 @@ export function VideoEditor({
   onUpload,
   onLibrary,
   onCreate,
+  projectToolbar,
+  focusControl,
   locked,
   run,
   apply,
   outputUrl,
 }: Props) {
+  const [pane, setPane] = React.useState<StudioPane>('preview');
   const [frame, setFrame] = React.useState(0);
   const [playing, setPlaying] = React.useState(false);
   const [zoom, setZoom] = React.useState(1);
@@ -412,9 +419,10 @@ export function VideoEditor({
   }
 
   return (
-    <section className="vs-editor" aria-label="Editor não linear de vídeo">
-      <div className="vs-editor-toolbar">
-        <div>
+    <section className="vs-editor vs-native-editor" aria-label="Editor não linear de vídeo">
+    <StudioEditorFrame className="vs-native-frame" pane={pane} onPaneChange={setPane}
+      toolbar={<div className="vs-editor-toolbar">
+        {projectToolbar || <div>
           <Film size={17} />
           <strong>
             {doc?.nativeEditorState?.engine === "effectcraft"
@@ -426,8 +434,8 @@ export function VideoEditor({
               ? `${doc.composition.pages[0].width} × ${doc.composition.pages[0].height}`
               : "Nenhum projeto aberto"}
           </span>
-        </div>
-        <div>
+        </div>}
+        <div className="vs-editor-history-actions">
           <button
             className="vs-icon"
             aria-label="Desfazer"
@@ -469,10 +477,10 @@ export function VideoEditor({
               <RefreshCw size={14} /> Ativar edição nativa
             </button>
           )}
+          {focusControl}
         </div>
-      </div>
-      <div className="vs-edit-workspace">
-        <aside className="vs-media-panel">
+      </div>}
+      materials={<div className="vs-media-panel">
           <div className="vs-panel-heading">
             <h3>Mídia</h3>
             <button
@@ -541,8 +549,8 @@ export function VideoEditor({
           <button className="vs-text-button" onClick={onLibrary}>
             Biblioteca <ChevronRight size={13} />
           </button>
-        </aside>
-        <div className="vs-monitor">
+        </div>}
+      preview={<div className="vs-monitor">
           <div className="vs-monitor-top">
             <span>
               {outputUrl
@@ -696,8 +704,8 @@ export function VideoEditor({
             </div>
             <span className="vs-fps">{fps} fps</span>
           </div>
-        </div>
-        <aside className="vs-inspector">
+        </div>}
+      inspector={<div className="vs-inspector">
           <div className="vs-panel-heading">
             <h3>Inspetor</h3>
             <Layers3 size={15} />
@@ -949,10 +957,8 @@ export function VideoEditor({
               projeto”, abaixo do editor.
             </p>
           )}
-        </aside>
-      </div>
-      <div className="vs-timeline">
-        <div className="vs-timeline-toolbar">
+        </div>}
+      timelineToolbar={<div className="vs-timeline-toolbar">
           <div>
             <strong>Timeline</strong>
             <button
@@ -989,7 +995,8 @@ export function VideoEditor({
             />
             <Plus size={13} />
           </div>
-        </div>
+        </div>}
+      timeline={<div className="vs-timeline">
         <div className="vs-timeline-scroll">
           <div
             className="vs-timeline-inner"
@@ -1171,7 +1178,7 @@ export function VideoEditor({
             ? "Estrutura somente para leitura até a ativação do motor. Nenhum ajuste é aplicado sem confirmação."
             : "Selecione um clipe para ajustar cortes no inspetor. Arraste para reposicionar; alterações são confirmadas pelo servidor."}
         </p>
-      </div>
+      </div>} />
     </section>
   );
 }

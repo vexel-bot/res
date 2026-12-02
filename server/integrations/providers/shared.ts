@@ -1,4 +1,5 @@
 import { providerJson } from '../http';
+import { SocialIntegrationError } from '../errors';
 import type { ProviderCredentials, ProviderTokenSet, SocialCapabilities } from '../types';
 
 export const expiresAt = (seconds: unknown) => {
@@ -46,6 +47,25 @@ export async function postForm(fetcher: typeof fetch, url: string, values: Recor
     body: new URLSearchParams(values),
     signal,
   });
+}
+
+// Follow only opaque cursors against the original endpoint, never a provider-
+// supplied URL carrying our Authorization header. Fail rather than silently
+// returning a partial selection when the provider loops or exceeds the bound.
+export async function paginatedItems<T, Page>(fetcher: typeof fetch, endpoint: string, init: RequestInit,
+  cursorParameter: string, readPage: (page: Page) => { items: T[]; next?: string }) {
+  const url = new URL(endpoint);
+  const seen = new Set<string>();
+  const items: T[] = [];
+  for (let pageIndex = 0; pageIndex < 25; pageIndex++) {
+    const page = readPage(await providerJson<Page>(fetcher, url.toString(), init));
+    items.push(...page.items);
+    if (!page.next) return items;
+    if (seen.has(page.next) || page.next.length > 4096) break;
+    seen.add(page.next);
+    url.searchParams.set(cursorParameter, page.next);
+  }
+  throw new SocialIntegrationError('SOCIAL_PAGINATION_INCOMPLETE', 502, 'A plataforma não concluiu a listagem de contas e recursos. Tente novamente.');
 }
 
 export function configured(clientId: string | undefined, clientSecret: string | undefined, redirectUri: string | undefined): ProviderCredentials | null {

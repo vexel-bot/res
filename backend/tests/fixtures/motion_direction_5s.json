@@ -1,0 +1,19 @@
+{
+  "concept": "FIXTURE OFFLINE — não é uma resposta real do Gemini. Introdução à inteligência artificial nas empresas.",
+  "durationSeconds": 5,
+  "identity": {
+    "background": "#000000",
+    "textColor": "#FFFFFF",
+    "primaryColor": "#FF7F50",
+    "accentColor": "#6EB8F5"
+  },
+  "scenes": [{
+    "title": "Inteligência em movimento",
+    "durationSeconds": 5,
+    "headline": "Inteligência que move empresas",
+    "supportingText": "Mais foco. Decisões melhores.",
+    "graphic": "circle",
+    "movement": "rise",
+    "transition": "fade"
+  }]
+}

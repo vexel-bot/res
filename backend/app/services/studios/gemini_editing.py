@@ -539,7 +539,14 @@ def create_editing_job(
     runway = adapter == "runway"
     sora = adapter == "sora"
     local_vlm = adapter == "local_vlm"
-    if local_vlm:
+    local_image = adapter == "local_image"
+    if local_image:
+        from ...providers.studios.local_image import binding as local_image_binding, dimensions, preferred_recipe
+
+        _runner, weights, local_model, local_fingerprint = local_image_binding(settings)
+        dimensions(request)
+        local_recipe = preferred_recipe(weights, local_model)
+    elif local_vlm:
         from .local_material_inspection import binding as local_vlm_binding
 
         if request.operation != "plan" or request.material_inspection is None:
@@ -570,6 +577,8 @@ def create_editing_job(
     if record.revision != request.expected_document_revision:
         raise ValueError("studio_document_conflict")
     contract = record_to_contract(record)
+    if local_image and contract.content_type not in {"visual", "carousel"}:
+        raise ValueError("local_image_document_unsupported")
     refs = {r.id: r for r in contract.assets}
     if request.material_inspection:
         from .material_inspection import bound_asset
@@ -590,11 +599,13 @@ def create_editing_job(
             settings.studio_gemini_video_model if "video" in request.operation else settings.studio_gemini_image_model
         )
     )
-    if request.operation in {"generate_image", "edit_image"}:
+    if local_image:
+        model = local_model
+    elif request.operation in {"generate_image", "edit_image"}:
         from ...providers.studios.gemini_editing import image_config
 
         image_config(model, request.aspect_ratio, request.image_size)
-    if not compatible and not local_vlm:
+    if not (compatible or local_vlm or local_image):
         assert_operation(
             settings,
             "runway.editing-video" if runway else "openai.sora-2" if sora else "google.gemini-editing",
@@ -691,6 +702,11 @@ def create_editing_job(
             envelope["pricing"]["minimumReservationUsd"] = min(
                 float(envelope["pricing"]["minimumReservationUsd"]), 0.02
             )
+    if local_image:
+        envelope.update(
+            endpointFingerprint=local_fingerprint, priceVersion="local-processing-v1",
+            pricing={}, localImageRecipe=local_recipe,
+        )
     if runway:
         page = contract.composition.pages[0]
         envelope.update(
@@ -740,8 +756,10 @@ def create_editing_job(
         CreateGenerationJobRequest(
             workspace_id=record.workspace_id,
             document_id=record.id,
-            job_type="editing_ai" if compatible or local_vlm or runway or sora else "editing_gemini",
-            provider="local.smolvlm-material-inspection"
+            job_type="editing_ai" if compatible or local_vlm or local_image or runway or sora else "editing_gemini",
+            provider="local.sd-turbo"
+            if local_image
+            else "local.smolvlm-material-inspection"
             if local_vlm
             else "runway.editing-video"
             if runway

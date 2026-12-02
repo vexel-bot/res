@@ -35,7 +35,7 @@ export function LocalLayerControls({ layer, disabled, video, duration, patch, du
             {video && <details className="lp-key-editor"><summary>Editar keyframes · {keys.length}/32</summary>
                 {keys.map((key,index) => <div className="lp-key-row" key={index}>
                     <label>Propriedade<LocalSelect ariaLabel={`Propriedade do keyframe ${index+1}`} value={key.property}
-                        options={['x','y','scale','rotation','opacity'].map(value => ({value,label:value}))}
+                        options={['x','y','scale','rotation','opacity','revealProgress'].map(value => ({value,label:value === 'revealProgress' ? 'Revelação' : value}))}
                         onChange={value => updateKey(index,{property:value as LocalKey['property']})}/></label>
                     <label>Quadro<input type="number" min={0} max={layer.properties.durationFrames || duration} value={key.frame} onChange={event => updateKey(index,{frame:Number(event.target.value)})}/></label>
                     <label>Valor<input type="number" step={.05} value={key.value} onChange={event => updateKey(index,{value:Number(event.target.value)})}/></label>

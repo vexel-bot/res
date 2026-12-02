@@ -16,3 +16,15 @@ test('two profiles from one provider keep their independent server identities an
   assert.equal(accounts[0].capabilities?.canPublishImage, true);
   assert.equal(accounts[1].capabilities?.canPublishImage, false);
 });
+
+test('server-backed channel and sync choices survive a fresh account mapping', () => {
+  const capabilities = { canReadProfile: true, canReadAnalytics: true, canPublishText: false, canPublishImage: false,
+    canPublishCarousel: false, canPublishVideo: false, canPublishShortVideo: false, canPublishStory: false,
+    canPublishDocument: false, canSchedule: false, canReadPosts: true, canReadComments: false, canReplyComments: false };
+  const record: SocialConnectionSummary = { id: 'youtube-one', provider: 'youtube', providerAccountId: 'channel-one',
+    displayName: 'Channel', scopes: ['youtube.readonly'], status: 'connected', capabilities,
+    selectedResourceIds: ['channel-one'], syncPreferences: ['profile', 'analytics'] };
+  const [mapped] = connectedAccountsFromServer('workspace-one', [record], []);
+  assert.deepEqual(mapped.selectedResourceIds, ['channel-one']);
+  assert.deepEqual(mapped.syncPreferences, ['profile', 'analytics']);
+});
