@@ -27,7 +27,7 @@
 
 ---
 
-## 🆕 Novidades (Devlog)
+## Novidades (Devlog)
 
 Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link do commit e arquivos alterados. Clique para abrir. Os 15 mais recentes ficam aqui; o histórico completo por versão está no [CHANGELOG](CHANGELOG.md). Este bloco é regenerado pelo workflow, não edite à mão.
 
@@ -48,47 +48,18 @@ A **Clicko AI Studios** reúne estúdios de **imagem**, **vídeo** e **publicida
 - **Governança financeira.** Chamadas externas pagas exigem reserva prévia, orçamento positivo e recibo comercial assinado. Sem isso, a operação falha fechada.
 - **Revisão humana.** Resultados de IA são candidatos; nada é aplicado ou renderizado automaticamente.
 
-## 🧰 Stack e ferramentas
+## Stack e ferramentas
 
-### Frontend
-<img src="https://skillicons.dev/icons?i=react,ts,vite,tailwind&perline=8" alt="" height="48" />
-
-React 19 · TypeScript 5.8 · Vite 6 · Tailwind CSS 4 · lucide-react · react-markdown + remark-gfm
-
-### BFF (Node)
-<img src="https://skillicons.dev/icons?i=nodejs,express&perline=8" alt="" height="48" />
-
-Express 4 · `tsx` · `esbuild` · `openapi-fetch` · `pg` · `sharp` · `exceljs` · `mammoth` · `pdf-parse` · `fflate`
-
-### Serviço de mídia e jobs
-<img src="https://skillicons.dev/icons?i=python,fastapi,redis&perline=8" alt="" height="48" /> <img src="https://img.shields.io/badge/SQLAlchemy-D71F00?style=flat-square&logo=sqlalchemy&logoColor=white" alt="SQLAlchemy" /> <img src="https://img.shields.io/badge/Celery-37814A?style=flat-square&logo=celery&logoColor=white" alt="Celery" />
-
-Python 3.12 · FastAPI · Uvicorn · SQLAlchemy 2 · Alembic · Pydantic Settings · Celery · httpx · Pillow · boto3
-
-### Dados
-<img src="https://skillicons.dev/icons?i=postgres,redis,sqlite,aws&perline=8" alt="" height="48" />
-
-PostgreSQL com pgvector · Redis (filas Celery) · SQLite no perfil DEV · armazenamento compatível com S3
-
-### IA, voz e mídia
-<img src="https://img.shields.io/badge/Google%20Gemini-8E75B2?style=flat-square&logo=googlegemini&logoColor=white" alt="Google Gemini" /> <img src="https://img.shields.io/badge/Cloud%20TTS-4285F4?style=flat-square&logo=googlecloud&logoColor=white" alt="Cloud TTS" /> <img src="https://img.shields.io/badge/FFmpeg-007808?style=flat-square&logo=ffmpeg&logoColor=white" alt="FFmpeg" />
-
-Gemini (`@google/genai`) · Google Cloud Text-to-Speech · conexões LLM configuráveis · FFmpeg/FFprobe (H.264/AAC) · MoneyPrinterTurbo · motores Craft (PhotoCraft, FilmCraft, EffectCraft)
-
-### Autenticação
-<img src="https://img.shields.io/badge/JWT-000000?style=flat-square&logo=jsonwebtokens&logoColor=white" alt="JWT" /> <img src="https://img.shields.io/badge/bcrypt-003A70?style=flat-square&logo=letsencrypt&logoColor=white" alt="bcrypt" />
-
-PyJWT · bcrypt · ponte assinada Express → FastAPI
-
-### Testes e qualidade
-<img src="https://img.shields.io/badge/Playwright-2EAD33?style=flat-square&logo=playwright&logoColor=white" alt="Playwright" /> <img src="https://img.shields.io/badge/pytest-0A9EDC?style=flat-square&logo=pytest&logoColor=white" alt="pytest" /> <img src="https://img.shields.io/badge/Ruff-D7FF64?style=flat-square&logo=ruff&logoColor=black" alt="Ruff" /> <img src="https://img.shields.io/badge/axe--core-663399?style=flat-square&logo=axe&logoColor=white" alt="axe-core" />
-
-Node test runner · Playwright · axe-core (acessibilidade) · pytest · Ruff · `tsc --noEmit`
-
-### Infra e documentação
-<img src="https://skillicons.dev/icons?i=docker,githubactions,obsidian&perline=8" alt="" height="48" />
-
-Docker (multi-stage, Node 22 Alpine) · GitHub Actions · cofre Obsidian *Clicko — Desenvolvimento*
+| Camada | Tecnologias | Detalhes |
+| --- | --- | --- |
+| **Frontend** | <img src="https://img.shields.io/badge/React-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React" /> <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" /> <img src="https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite" /> <img src="https://img.shields.io/badge/Tailwind%20CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind%20CSS" /> | React 19, TypeScript 5.8, Vite 6, Tailwind CSS 4, lucide-react, react-markdown + remark-gfm |
+| **BFF (Node)** | <img src="https://img.shields.io/badge/Node.js-5FA04E?style=flat-square&logo=nodejs&logoColor=white" alt="Node.js" /> <img src="https://img.shields.io/badge/Express-000000?style=flat-square&logo=express&logoColor=white" alt="Express" /> | Express 4, `tsx`, `esbuild`, `openapi-fetch`, `pg`, `sharp`, `exceljs`, `mammoth`, `pdf-parse`, `fflate` |
+| **Serviço de mídia e jobs** | <img src="https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python" /> <img src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" /> <img src="https://img.shields.io/badge/SQLAlchemy-D71F00?style=flat-square&logo=sqlalchemy&logoColor=white" alt="SQLAlchemy" /> <img src="https://img.shields.io/badge/Celery-37814A?style=flat-square&logo=celery&logoColor=white" alt="Celery" /> | Python 3.12, FastAPI, Uvicorn, SQLAlchemy 2, Alembic, Pydantic Settings, Celery, httpx, Pillow, boto3 |
+| **Dados** | <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL" /> <img src="https://img.shields.io/badge/Redis-DC382D?style=flat-square&logo=redis&logoColor=white" alt="Redis" /> <img src="https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite" /> <img src="https://img.shields.io/badge/S3-569A31?style=flat-square&logo=amazons3&logoColor=white" alt="S3" /> | PostgreSQL com pgvector, Redis (filas Celery), SQLite no perfil DEV, armazenamento compatível com S3 |
+| **IA, voz e mídia** | <img src="https://img.shields.io/badge/Gemini-8E75B2?style=flat-square&logo=googlegemini&logoColor=white" alt="Gemini" /> <img src="https://img.shields.io/badge/Cloud%20TTS-4285F4?style=flat-square&logo=googlecloud&logoColor=white" alt="Cloud%20TTS" /> <img src="https://img.shields.io/badge/FFmpeg-007808?style=flat-square&logo=ffmpeg&logoColor=white" alt="FFmpeg" /> | `@google/genai`, Google Cloud Text-to-Speech, conexões LLM configuráveis, FFmpeg/FFprobe (H.264/AAC), MoneyPrinterTurbo, motores Craft (PhotoCraft, FilmCraft, EffectCraft) |
+| **Autenticação** | <img src="https://img.shields.io/badge/JWT-000000?style=flat-square&logo=jsonwebtokens&logoColor=white" alt="JWT" /> | PyJWT, bcrypt, ponte assinada Express para FastAPI |
+| **Testes e qualidade** | <img src="https://img.shields.io/badge/Playwright-2EAD33?style=flat-square&logo=playwright&logoColor=white" alt="Playwright" /> <img src="https://img.shields.io/badge/pytest-0A9EDC?style=flat-square&logo=pytest&logoColor=white" alt="pytest" /> <img src="https://img.shields.io/badge/Ruff-D7FF64?style=flat-square&logo=ruff&logoColor=black" alt="Ruff" /> <img src="https://img.shields.io/badge/axe--core-663399?style=flat-square&logo=axe&logoColor=white" alt="axe--core" /> | Node test runner, Playwright, axe-core (acessibilidade), pytest, Ruff, `tsc --noEmit` |
+| **Infra e documentação** | <img src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker" /> <img src="https://img.shields.io/badge/GitHub%20Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white" alt="GitHub%20Actions" /> <img src="https://img.shields.io/badge/Obsidian-7C3AED?style=flat-square&logo=obsidian&logoColor=white" alt="Obsidian" /> | Docker (multi-stage, Node 22 Alpine), GitHub Actions, cofre Obsidian *Clicko — Desenvolvimento* |
 
 ## Versionamento
 

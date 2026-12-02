@@ -90,7 +90,7 @@ export function authorLabel(entry) {
 /** Um dropdown por commit. */
 export function renderEntry(entry, repoUrl) {
   const scope = entry.scope ? `(${entry.scope})` : '';
-  const breaking = entry.breaking ? ' ⚠️' : '';
+  const breaking = entry.breaking ? ' [quebra de compatibilidade]' : '';
   const summary = `<b>v${entry.version}</b> · ${formatDate(entry.date)} · ${escapeHtml(TYPES[entry.type])}${escapeHtml(scope)}: ${escapeHtml(entry.subject)}${breaking} — <i>${escapeHtml(authorLabel(entry))}</i>`;
   const lines = [
     '<details>',
