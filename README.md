@@ -27,18 +27,17 @@
 
 ---
 
-## Sumário
+## 🆕 Novidades (Devlog)
 
-- [Visão geral](#visão-geral)
-- [Stack e ferramentas](#stack-e-ferramentas)
-- [Arquitetura](#arquitetura)
-- [Estrutura do repositório](#estrutura-do-repositório)
-- [Começando](#começando)
-- [Scripts](#scripts)
-- [Verificação](#verificação)
-- [Versionamento](#versionamento)
-- [Devlog](#devlog)
-- [Documentação](#documentação)
+Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link do commit e arquivos alterados. Clique para abrir. Os 15 mais recentes ficam aqui; o histórico completo por versão está no [CHANGELOG](CHANGELOG.md). Este bloco é regenerado pelo workflow, não edite à mão.
+
+<!-- devlog:start -->
+_O primeiro registro aparece aqui depois do próximo push na `main`._
+<!-- devlog:end -->
+
+> Contexto e evidências por entrega ficam no [devlog narrativo](Clicko%20-%20Desenvolvimento/03%20Hist%C3%B3rico/Devlog.md) do cofre.
+
+---
 
 ## Visão geral
 
@@ -49,94 +48,47 @@ A **Clicko AI Studios** reúne estúdios de **imagem**, **vídeo** e **publicida
 - **Governança financeira.** Chamadas externas pagas exigem reserva prévia, orçamento positivo e recibo comercial assinado. Sem isso, a operação falha fechada.
 - **Revisão humana.** Resultados de IA são candidatos; nada é aplicado ou renderizado automaticamente.
 
-## Stack e ferramentas
+## 🧰 Stack e ferramentas
 
-| Camada | Tecnologias |
-| --- | --- |
-| **Frontend** | React 19, TypeScript 5.8, Vite 6, Tailwind CSS 4, lucide-react, react-markdown + remark-gfm |
-| **BFF (Node)** | Express 4, `tsx`, `esbuild`, `openapi-fetch`, `pg`, `sharp`, `exceljs`, `mammoth`, `pdf-parse`, `fflate` |
-| **Serviço de mídia e jobs** | Python 3.12, FastAPI, Uvicorn, SQLAlchemy 2, Alembic, Pydantic Settings, Celery, httpx, Pillow, boto3 |
-| **Dados** | PostgreSQL com pgvector, Redis (filas Celery), SQLite no perfil DEV, armazenamento compatível com S3 |
-| **IA e voz** | Google Gemini (`@google/genai`), Google Cloud Text-to-Speech, conexões LLM configuráveis (Chat Completions) |
-| **Mídia** | FFmpeg/FFprobe (H.264/AAC), MoneyPrinterTurbo, motores Craft nativos (PhotoCraft, FilmCraft, EffectCraft) |
-| **Autenticação** | JWT (PyJWT), bcrypt, ponte assinada Express → FastAPI |
-| **Testes e qualidade** | Node test runner, Playwright, axe-core (acessibilidade), pytest, Ruff, `tsc --noEmit` |
-| **Infra e CI** | Docker (multi-stage, Node 22 Alpine), GitHub Actions |
-| **Conhecimento** | Cofre Obsidian *Clicko — Desenvolvimento* versionado em `Clicko - Desenvolvimento/` |
+### Frontend
+<img src="https://skillicons.dev/icons?i=react,ts,vite,tailwind&perline=8" alt="" height="48" />
 
-## Arquitetura
+React 19 · TypeScript 5.8 · Vite 6 · Tailwind CSS 4 · lucide-react · react-markdown + remark-gfm
 
-```text
-Navegador (React/Vite)
-        │  sessão Clicko, sem chaves de provedores
-        ▼
-Express (BFF)  ── RBAC, escopo de cliente, admissão comercial, streaming
-        │  ponte JWT assinada
-        ▼
-FastAPI  ── projetos, mídia, jobs, ledger financeiro USD
-        │
-        ├── PostgreSQL / pgvector      ├── Redis + Celery (workers)
-        └── FFmpeg · Craft · provedores de IA (somente com admissão)
-```
+### BFF (Node)
+<img src="https://skillicons.dev/icons?i=nodejs,express&perline=8" alt="" height="48" />
 
-Detalhes em [docs/evolution/2026-10-29-documentacao-sistema.md](docs/evolution/2026-10-29-documentacao-sistema.md) e nas [ADRs](docs/adr).
+Express 4 · `tsx` · `esbuild` · `openapi-fetch` · `pg` · `sharp` · `exceljs` · `mammoth` · `pdf-parse` · `fflate`
 
-## Estrutura do repositório
+### Serviço de mídia e jobs
+<img src="https://skillicons.dev/icons?i=python,fastapi,redis&perline=8" alt="" height="48" /> <img src="https://img.shields.io/badge/SQLAlchemy-D71F00?style=flat-square&logo=sqlalchemy&logoColor=white" alt="SQLAlchemy" /> <img src="https://img.shields.io/badge/Celery-37814A?style=flat-square&logo=celery&logoColor=white" alt="Celery" />
 
-| Pasta | Conteúdo |
-| --- | --- |
-| `src/` | Aplicação React: Studios, KLIC, Motion, automações, segurança |
-| `server/` e `server.ts` | BFF Express, proxy dos Studios, integrações |
-| `backend/` | FastAPI, serviços, migrações Alembic e testes Python |
-| `workers/` | Workers isolados (Craft, identidade de imagem, mídia) |
-| `scripts/` | Supervisor DEV, auditorias, build e [devlog automático](scripts/devlog.mjs) |
-| `tests/` | Testes Node e Playwright |
-| `docs/` | Arquitetura, operação, auditorias, ADRs e relatórios |
-| `Clicko - Desenvolvimento/` | Cofre de produto e engenharia: mapa, roadmap e devlog narrativo |
-| `public/` | Logo, favicon e assets de marca ([regras de marca](CLICKO-BRAND.md)) |
+Python 3.12 · FastAPI · Uvicorn · SQLAlchemy 2 · Alembic · Pydantic Settings · Celery · httpx · Pillow · boto3
 
-## Começando
+### Dados
+<img src="https://skillicons.dev/icons?i=postgres,redis,sqlite,aws&perline=8" alt="" height="48" />
 
-**Pré-requisitos:** Node 22, Python 3.12 e FFmpeg (ou `FFMPEG_PATH`). PostgreSQL e Redis só são exigidos em produção.
+PostgreSQL com pgvector · Redis (filas Celery) · SQLite no perfil DEV · armazenamento compatível com S3
 
-```powershell
-npm ci
-Copy-Item .env.example .env   # preencha apenas o necessário; nunca versione o .env
+### IA, voz e mídia
+<img src="https://img.shields.io/badge/Google%20Gemini-8E75B2?style=flat-square&logo=googlegemini&logoColor=white" alt="Google Gemini" /> <img src="https://img.shields.io/badge/Cloud%20TTS-4285F4?style=flat-square&logo=googlecloud&logoColor=white" alt="Cloud TTS" /> <img src="https://img.shields.io/badge/FFmpeg-007808?style=flat-square&logo=ffmpeg&logoColor=white" alt="FFmpeg" />
 
-# Perfil DEV local: loopback, sem login comercial, sem gastos
-npm run dev:local
-npm run dev:status            # em outro terminal
-npm run dev:stop
-```
+Gemini (`@google/genai`) · Google Cloud Text-to-Speech · conexões LLM configuráveis · FFmpeg/FFprobe (H.264/AAC) · MoneyPrinterTurbo · motores Craft (PhotoCraft, FilmCraft, EffectCraft)
 
-Depois de subir, abra o [Dashboard](http://127.0.0.1:3018/dashboard) ou os [Studios](http://127.0.0.1:3018/studios). O modo DEV não é um bypass global e rejeita produção, proxies e origens remotas. Guia completo em [Modo desenvolvedor local](CLICKO_MODO_DESENVOLVEDOR_2026-10-23.md).
+### Autenticação
+<img src="https://img.shields.io/badge/JWT-000000?style=flat-square&logo=jsonwebtokens&logoColor=white" alt="JWT" /> <img src="https://img.shields.io/badge/bcrypt-003A70?style=flat-square&logo=letsencrypt&logoColor=white" alt="bcrypt" />
 
-Produção exige PostgreSQL, migrações aplicadas pelo operador, Redis, workers Celery e armazenamento configurado. `ENVIRONMENT=production` valida essas restrições. Veja `npm run validate:production` e [docs/deployment](docs/deployment).
+PyJWT · bcrypt · ponte assinada Express → FastAPI
 
-## Scripts
+### Testes e qualidade
+<img src="https://img.shields.io/badge/Playwright-2EAD33?style=flat-square&logo=playwright&logoColor=white" alt="Playwright" /> <img src="https://img.shields.io/badge/pytest-0A9EDC?style=flat-square&logo=pytest&logoColor=white" alt="pytest" /> <img src="https://img.shields.io/badge/Ruff-D7FF64?style=flat-square&logo=ruff&logoColor=black" alt="Ruff" /> <img src="https://img.shields.io/badge/axe--core-663399?style=flat-square&logo=axe&logoColor=white" alt="axe-core" />
 
-| Comando | Função |
-| --- | --- |
-| `npm run dev:local` | Supervisor DEV (frontend, BFF e FastAPI) |
-| `npm run dev:status` / `dev:stop` | Consulta e para o perfil DEV |
-| `npm run dev:reset` | Arquiva o perfil DEV (recuperável, exige confirmação) |
-| `npm run build` | Build do Vite e bundles do servidor com esbuild |
-| `npm start` | Servidor de produção a partir de `dist/` |
-| `npm run lint` | Verificação de tipos (`tsc --noEmit`) |
-| `npm test` | Testes Node de auditoria e arquivos privados |
-| `npm run validate:production` | Valida o ambiente de produção |
+Node test runner · Playwright · axe-core (acessibilidade) · pytest · Ruff · `tsc --noEmit`
 
-## Verificação
+### Infra e documentação
+<img src="https://skillicons.dev/icons?i=docker,githubactions,obsidian&perline=8" alt="" height="48" />
 
-```powershell
-npm test
-npm run lint
-npm run build
-$env:PYTHONPATH='backend'
-.venv\Scripts\python.exe -m pytest backend/tests
-```
-
-Os testes Python usam banco e armazenamento temporários. Testes com *doubles* validam protocolo, não a qualidade de geração dos provedores. A situação atual das suítes e os limites conhecidos estão no [histórico](docs/historico/README-anterior.md#situação-atual--revisão-de-conclusão-de-22102026) e no [CHANGELOG](CHANGELOG.md).
+Docker (multi-stage, Node 22 Alpine) · GitHub Actions · cofre Obsidian *Clicko — Desenvolvimento*
 
 ## Versionamento
 
@@ -156,16 +108,6 @@ feat(video): adiciona exportação de briefing para o Claude
 fix(studios): corrige recuperação do projeto após reinício
 feat(api)!: remove rota legada de edição de imagem
 ```
-
-## Devlog
-
-Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link do commit e arquivos alterados. Os 15 mais recentes aparecem abaixo; o histórico completo por versão está no [CHANGELOG](CHANGELOG.md) e em `docs/devlog.json`. Não edite este bloco à mão: ele é regenerado pelo workflow.
-
-<!-- devlog:start -->
-_O primeiro registro aparece aqui depois do próximo push na `main`._
-<!-- devlog:end -->
-
-> O devlog narrativo, com contexto e evidências por entrega, fica no cofre em [Clicko - Desenvolvimento/03 Histórico/Devlog.md](Clicko%20-%20Desenvolvimento/03%20Hist%C3%B3rico/Devlog.md).
 
 ## Documentação
 
