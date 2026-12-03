@@ -1,0 +1,92 @@
+[
+  {
+    "id": "shotcraft", "title": "Video Shotcraft", "purpose": "Planos e demonstração de produto",
+    "repository": "Vincentwei1021/video-shotcraft", "revision": "4f1fa2d735fae349f40500d9b77d4d478cc56609", "license": "Apache-2.0",
+    "example": "Combine captura de interface, recorte de detalhe e batida de som para demonstrar uma ação.",
+    "requirements": "Node, Remotion e FFmpeg para o fluxo upstream.", "output": "Projeto Remotion e vídeo",
+    "availability": "reference", "cost": "Requer verificar a licença do renderizador e de cada material."
+  },
+  {
+    "id": "bang-motion", "title": "Bang Motion", "purpose": "Tipografia cinética, aberturas e transições",
+    "repository": "bangtutorial/bang-motion", "revision": "c1aa65e921c970d858705fcb4a53a8294d1a4131", "license": "MIT",
+    "example": "Sincronize a palavra que muda o sentido da frase com a mudança de composição.",
+    "requirements": "HTML e navegador. O renderizador da Clicko pode executar uma releitura em Chromium.",
+    "output": "Animação HTML", "availability": "reference", "cost": "Sem serviço externo obrigatório no exemplo."
+  },
+  {
+    "id": "animation-skills", "title": "Claude Animation Skills", "purpose": "Explicações em 2D e 3D",
+    "repository": "artemnovitckii/claude-animation-skills", "revision": "86f70106c9aeae1334184467da5776c533ada3bc", "license": "MIT",
+    "example": "Separe as partes de um objeto em uma vista explodida antes de mostrar sua função.",
+    "requirements": "Dependem do guia. A vista explodida usa Python, Node, WebGL e FFmpeg. Fontes têm termos próprios.",
+    "output": "Clipes de animação", "availability": "reference", "cost": "Sem serviço externo obrigatório no exemplo."
+  },
+  {
+    "id": "motion-skills", "title": "Motion Skills", "purpose": "Gráficos, mapas, anúncios, WebGL e tipografia",
+    "repository": "iart-ai/motion-skills", "revision": null, "license": "MIT nos subpacotes verificados",
+    "verifiedPacks": {
+      "ad-video-skills": "cc8071678f4225ee7bdccc4506f2468722bb3515",
+      "b-roll-skills": "bcd56742a8a99edaa699a6f7bc5a45922a8ec567",
+      "data-animation-skills": "6570c0c4fbc9daa8d7ac1f1163a890352344206b",
+      "ecommerce-video-skills": "a430fbbb7660783c421ad0a145bcc1c98d6f0b7b",
+      "explainer-video-skills": "3c13a1bc360c08503f24f9c9a99fda6d3d35de56",
+      "freelance-motion-skills": "9f294eb6df73cde7e2dea235f42275df11a16466",
+      "javascript-animation-skills": "060f7467a6e5ae5b57c90c9cb1b3508c13b88e49",
+      "kinetic-typography-skills": "2b79c81230c6647a344844f9ed53b6fa07f3f1f9",
+      "lower-thirds-skills": "58d3623da95a2c97a4890a2d3f6d9d67e040b3d7",
+      "manim-skills": "3e989cb044f6a6fed8c07b06dddade6e3463d7ac",
+      "map-animation-skills": "c8ef8463f5a4a8aa35ff0c6c17f42e52bbf588a5",
+      "motion-design-skills": "b85e50c4cef5ff17aa2187a10d49d2dae9226c74",
+      "talking-head-skills": "eac1f6b01467f6f95d8ab7602310ba0ff67ed91b",
+      "text-message-video-skills": "10ae6bb32e89519c904b8f7950479ff655f839aa",
+      "tiktok-video-skills": "88e7152fc2710fa16852d013959cfd988a8adc8b",
+      "web-animation-skills": "ed3a045192679b24d32090ee7a983871311ababd",
+      "webgl-animation-skills": "0041933813688c357804f7b13dcb85095c5a3210",
+      "youtube-video-skills": "7838388571a3a6301bf5633e91941f9dfed0abfd"
+    },
+    "example": "Mantenha a câmera fixa enquanto o dado muda para que o espectador reconheça a comparação.",
+    "requirements": "Variam por subpacote. A ficha instalada identifica a origem individual.",
+    "output": "Guias e protótipos", "availability": "reference", "cost": "Depende do fluxo selecionado."
+  },
+  {
+    "id": "anything2explainer", "title": "Anything2Explainer", "purpose": "Vídeos explicativos narrados",
+    "repository": "Vincentwei1021/anything2explainer", "revision": "8a2bf43cf656ee26b6b5801325f568031524896c", "license": "PolyForm Noncommercial 1.0.0",
+    "example": "Apresente um conceito e mostre o que muda em uma demonstração visual.",
+    "requirements": "Node, Remotion e ferramentas de narração para o fluxo upstream.",
+    "output": "Projeto Remotion e vídeo narrado", "availability": "restricted", "cost": "Uso comercial do kit exige autorização do autor."
+  },
+  {
+    "id": "vox-director", "title": "Vox Director", "purpose": "Colagem documental e composição por camadas",
+    "repository": "Alisa0808/vox-director", "revision": "6a85a7c341610442a6a5b1885e6e0217ab82a11f", "license": "MIT",
+    "example": "Faça uma imagem de arquivo entrar quando a narração formula a pergunta, e acrescente dados depois.",
+    "requirements": "O fluxo upstream depende do Atlas Cloud e de FFmpeg.", "output": "Vídeo explicativo ou anúncio",
+    "availability": "paid_provider", "cost": "Custo do Atlas Cloud depende da conta e dos modelos. Fora da verba aprovada."
+  },
+  {
+    "id": "cinetic", "title": "Cinetic", "purpose": "Filmes de lançamento e direção cinematográfica",
+    "repository": "Leonxlnx/cinetic", "revision": "95252313ff821e8c450455e13bdf013acb557369", "license": "MIT",
+    "example": "Conserve um motivo visual da abertura até a revelação do produto.",
+    "requirements": "Node 22+, Chromium, FFmpeg e Remotion 4 no fluxo upstream.", "output": "Projeto Remotion e vídeo",
+    "availability": "reference", "cost": "Licenças do renderizador, das músicas e dos logotipos são independentes."
+  },
+  {
+    "id": "openchatcut", "title": "OpenChatCut", "purpose": "Editor completo com linha do tempo multifaixa",
+    "repository": "0xsline/OpenChatCut", "revision": "1d555c2b0684fd765a97652e5ce59989cb8cfed2", "license": "AGPL-3.0",
+    "example": "Avalie o arranjo de faixas e o sincronismo em projeto aberto no editor próprio.",
+    "requirements": "Aplicativo OpenChatCut e servidor MCP do projeto.", "output": "Projeto do editor e vídeo",
+    "availability": "external_editor", "cost": "Depende do ambiente e dos provedores usados pelo editor."
+  },
+  {
+    "id": "motionmaxxing", "title": "Motionmaxxing", "purpose": "Composição, movimento e acabamento",
+    "repository": "Tejashmakwana/motionmaxxing", "revision": "8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c", "license": "Apache-2.0",
+    "example": "Compare a cena com e sem movimento e veja se a hierarquia continua clara.",
+    "requirements": "O fluxo original usa ferramentas distintas conforme a saída.", "output": "Guias, composições e prévias",
+    "availability": "reference", "cost": "Depende da técnica escolhida."
+  },
+  {
+    "id": "claude-shorts", "title": "Claude Shorts", "purpose": "Encontrar cortes e preparar legendas",
+    "repository": "AgriciDaniel/claude-shorts", "revision": "a369fad9d84287edbb8fa3ab515f268e770f683b", "license": "MIT",
+    "example": "Ajuste as bordas do recorte pelo início e pela cauda da fala.",
+    "requirements": "Faster Whisper, FFmpeg e Remotion no fluxo upstream.", "output": "Recortes verticais com legendas",
+    "availability": "reference", "cost": "Depende do modo de transcrição e do agente usado."
+  }
+]

@@ -2,6 +2,12 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 03/12/2026 · Validação do plano audiovisual
+
+O estúdio agora preserva medições importadas em milissegundos, permite ajustar a janela da emenda e guarda a justificativa de escolha da mixagem. A integração registra saldo e reservas do projeto e consulta um inventário com origem, versão, licença declarada e disponibilidade por competência.
+
+No laboratório, duas versões de Cinema conservaram análises separadas. A prévia de Guarda-chuva incluiu o clique de 6,14 s, alinhado ao áudio exportado. A comparação de Lua manteve os 15 s e o áudio idêntico nos dois cortes. O renderizador recusou pacote fora do catálogo e cancelou uma tentativa preservando o último MP4. Gasto de API de US$ 0. A avaliação editorial por espectadores e a consulta com Claude real permanecem em aberto. Veja [[Plano de evolução audiovisual da Clicko]].
+
 ## 03/12/2026 · Direção audiovisual no estúdio
 
 A Clicko registra revisões por projeto. O estúdio mede tempos de fala e leitura, prepara prévias de emenda, compara arquivos e cria mixagens por faixa. O renderizador de cenas usa um contêiner Linux isolado. A integração Anthropic lê o repertório sob demanda e reserva o custo antes de cada chamada.

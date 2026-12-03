@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from app.providers.studios import moneyprinterturbo
 from app.providers.studios.timeline_ffmpeg import probe
 from app.services.studios import video_direction
+from app.services.studios.video_repertoire import lookup_catalog, read_card
 from app.studio_app import app
 from test_clicko_studio_bridge import headers
 from test_video_frontend_contract import draft
@@ -67,7 +68,8 @@ def test_real_preview_mix_and_revision_history(monkeypatch, tmp_path):
         ]}
         base = {"expectedRevision": doc["revision"], "assembly": assembly}
         timing = {**base, "operation": "timing", "cues": [
-            {"clipIndex": 0, "kind": "voice", "label": "Cinema", "startFrame": 0, "endFrame": 155},
+            {"clipIndex": 0, "kind": "voice", "label": "Cinema", "startFrame": 0, "endFrame": 155,
+             "startMs": 0, "endMs": 5150},
         ]}
         time_id = submit(client, auth, root, timing, "timing-cinema")
         assert submit(client, auth, root, timing, "timing-cinema") == time_id
@@ -77,30 +79,55 @@ def test_real_preview_mix_and_revision_history(monkeypatch, tmp_path):
         history = client.get(root + "/direction", headers=auth).json()["items"]
         items = {row["id"]: row for row in history}
         assert items[time_id]["result"]["scenes"][0]["cues"][0]["afterFrames"] == 5
+        assert items[time_id]["result"]["scenes"][0]["cues"][0]["afterMs"] == 150
         assert items[mix_id]["status"] == "succeeded", items[mix_id]
         mix = items[mix_id]["result"]["media"][0]["assetId"]
-        preview = submit(client, auth, root, {**base, "operation": "preview", "cutIndex": 1, "radiusFrames": 20,
-                                             "assembly": {**assembly, "audioAssetId": mix}}, "cut-cinema")
+        selected = {**assembly, "audioAssetId": mix}
+        selection = {**base, "operation": "decision", "direction": "A voz entra no ponto da virada.",
+                     "selectedAssetId": mix, "priorRevisionId": mix_id, "assembly": selected}
+        decision = submit(client, auth, root, selection, "mix-choice-cinema")
+        assert submit(client, auth, root, selection, "mix-choice-cinema") == decision
+        preview = submit(client, auth, root, {**base, "operation": "preview", "cutIndex": 1,
+                                             "beforeFrames": 20, "afterFrames": 15, "assembly": selected}, "cut-cinema")
         row = next(item for item in client.get(root + "/direction", headers=auth).json()["items"] if item["id"] == preview)
         assert row["status"] == "succeeded", row
-        assert (row["result"]["startFrame"], row["result"]["cutFrame"], row["result"]["endFrame"]) == (130, 150, 170)
+        assert (row["result"]["startFrame"], row["result"]["cutFrame"], row["result"]["endFrame"]) == (130, 150, 165)
         media_id = row["result"]["media"][0]["assetId"]
         response = client.get(f"{root}/direction/{preview}/{media_id}/content", headers=auth)
         assert response.status_code == 200, response.text[:200] if response.status_code != 200 else ""
         path = tmp_path / "preview.mp4"
         path.write_bytes(response.content)
         assert any(s["codec_type"] == "audio" for s in probe(path)["streams"])
-        moneyprinterturbo.verify_video(path, 40)
+        moneyprinterturbo.verify_video(path, 35)
         foreign = headers(module="create-video", client="foreign")
         assert client.get(root + "/direction", headers=foreign).status_code == 404
         updated = client.put("/api/v1/studios/v1/documents/" + doc["documentId"], headers=auth,
                              json={"expectedRevision": doc["revision"], "document": {**doc, "title": "Cinema revisto"}})
         assert updated.status_code == 200
-        assert all(row["stale"] for row in client.get(root + "/direction", headers=auth).json()["items"])
+        revisions = client.get(root + "/direction", headers=auth).json()["items"]
+        assert all(row["stale"] for row in revisions)
+        choice = next(row["result"] for row in revisions if row["id"] == decision)
+        assert choice == {"selectedAssetId": mix, "mixRevisionId": mix_id, "reason": selection["direction"]}
+        shortened = {**timing, "expectedRevision": updated.json()["revision"], "priorRevisionId": time_id,
+                     "cues": [{**timing["cues"][0], "endFrame": 144, "endMs": 4800}]}
+        revised_time = submit(client, auth, root, shortened, "cinema-timing-second")
+        comparison = client.get(root + "/direction", headers=auth).json()
+        timings = {row["id"]: row for row in comparison["items"] if row["operation"] == "timing"}
+        assert timings[time_id]["stale"] and not timings[revised_time]["stale"]
+        assert timings[revised_time]["result"]["scenes"][0]["cues"][0]["holdMs"] == 200
+        assert comparison["projectCost"] == {"costUsd": 0, "reservedUsd": 0}
+
+        other = {**draft(doc["workspaceId"]), "title": "Outro projeto", "correlationId": "separate-direction-project"}
+        created = client.post("/api/v1/studios/v1/documents", headers=auth, json=other)
+        assert created.status_code == 201, created.text
+        other_root = f"/api/v1/studios/v1/video/documents/{created.json()['documentId']}/direction"
+        assert client.get(other_root, headers=auth).json()["items"] == []
+        assert client.get(f"{other_root}/{preview}/{media_id}/content", headers=auth).status_code == 404
 
 
 def test_claude_catalog_receipt_and_budget(monkeypatch, tmp_path):
     auth = setup(monkeypatch, tmp_path)
+    monkeypatch.setenv("CLICKO_DIRECTION_SKILLS_DIR", str(tmp_path / "empty-catalog"))
     monkeypatch.setattr(video_direction, "credential", lambda *_: "simulated")
     calls = []
 
@@ -108,9 +135,17 @@ def test_claude_catalog_receipt_and_budget(monkeypatch, tmp_path):
         call = json.loads(request.content)
         calls.append(call)
         if len(calls) == 1:
-            content = [{"type": "tool_use", "name": "ler_guia", "id": "toolu_test", "input": {"id": "voice"}}]
+            index = {entry["id"]: entry for entry in json.loads(call["messages"][0]["content"])["catalog"]}
+            assert index["repertorio/anything2explainer"]["availability"] == "restricted"
+            assert not any(key.startswith("motion/") for key in index)
+            content = [
+                {"type": "tool_use", "name": "ler_guia", "id": "toolu_absent", "input": {"id": "motion/ausente"}},
+                {"type": "tool_use", "name": "ler_guia", "id": "toolu_test", "input": {"id": "voice"}},
+            ]
         else:
-            assert "tempo" in call["messages"][-1]["content"][0]["content"].lower()
+            replies = call["messages"][-1]["content"]
+            assert json.loads(replies[0]["content"]) == {"status": "missing"}
+            assert "tempo" in replies[1]["content"].lower()
             content = [{"type": "text", "text": "A pausa deixa o nome mais claro."}]
         return httpx.Response(200, json={"content": content, "stop_reason": "tool_use" if len(calls) == 1 else "end_turn",
                                          "usage": {"input_tokens": 100, "output_tokens": 10}})
@@ -122,12 +157,65 @@ def test_claude_catalog_receipt_and_budget(monkeypatch, tmp_path):
         data = {"expectedRevision": doc["revision"], "operation": "claude", "direction": "Revise a voz."}
         key = submit(client, auth, root, data, "claude-voice-001")
         assert submit(client, auth, root, data, "claude-voice-001") == key
-        receipt = client.get(root + "/direction", headers=auth).json()["items"][0]
+        history = client.get(root + "/direction", headers=auth).json()
+        receipt = history["items"][0]
         assert receipt["status"] == "succeeded", receipt
         assert receipt["costUsd"] == 0.0003 and receipt["reservedUsd"] == 0
         assert receipt["result"]["consulted"][0]["id"] == "voice"
+        assert history["projectCost"] == {"costUsd": 0.0003, "reservedUsd": 0}
         assert len(calls) == 2
         out = client.post(root + "/direction", json={**data, "phase": "motion"},
                           headers={**auth, "Idempotency-Key": "claude-motion-001"})
         assert out.status_code == 422
         assert len(calls) == 2
+        monkeypatch.setenv("CLICKO_DIRECTION_PHASE_CAPS", '{"voice":1000,"cuts":0,"sound":0,"motion":0}')
+        denied = client.post(root + "/direction", json=data, headers={**auth, "Idempotency-Key": "claude-voice-002"})
+        assert denied.status_code == 422
+        assert denied.json()["detail"]["code"] == "direction_budget_exhausted"
+        assert len(calls) == 2
+
+
+def test_repertoire_exposes_unavailable_tools_without_loading_their_scripts(monkeypatch, tmp_path):
+    monkeypatch.setenv("CLICKO_DIRECTION_SKILLS_DIR", str(tmp_path))
+    for name, source in [
+        ("bang-motion", "bangtutorial/bang-motion/tree/c1aa65e921c970d858705fcb4a53a8294d1a4131"),
+        ("anything2explainer", "Vincentwei1021/anything2explainer/tree/8a2bf43cf656ee26b6b5801325f568031524896c"),
+    ]:
+        folder = tmp_path / name
+        folder.mkdir()
+        (folder / "SKILL.md").write_text("Guia de teste.", encoding="utf-8")
+        (folder / "CLICKO-SOURCE.txt").write_text("https://github.com/" + source, encoding="utf-8")
+    cards = lookup_catalog()
+    assert read_card(cards, "motion/bang-motion", 0)["availability"] == "guide"
+    assert read_card(cards, "motion/anything2explainer", 0) == {"status": "missing"}
+    assert read_card(cards, "repertorio/anything2explainer", 0)["availability"] == "restricted"
+
+
+def test_unknown_provider_outcome_holds_reserve_and_requires_new_revision(monkeypatch, tmp_path):
+    auth = setup(monkeypatch, tmp_path)
+    monkeypatch.setattr(video_direction, "credential", lambda *_: "simulated")
+    calls = []
+
+    def upstream(request):
+        calls.append(request)
+        if len(calls) == 1:
+            raise httpx.ReadTimeout("Simulated missing response", request=request)
+        return httpx.Response(200, json={"content": [{"type": "text", "text": "Manter uma pausa."}],
+                                         "stop_reason": "end_turn", "usage": {"input_tokens": 100, "output_tokens": 10}})
+
+    original = httpx.Client
+    with TestClient(app) as client:
+        doc, root = project(client, auth)
+        monkeypatch.setattr(video_direction.httpx, "Client", lambda **_: original(transport=httpx.MockTransport(upstream)))
+        review = {"expectedRevision": doc["revision"], "operation": "claude", "direction": "Revise a pausa."}
+        failed = submit(client, auth, root, review, "uncertain-provider")
+        assert submit(client, auth, root, review, "uncertain-provider") == failed
+        stopped = client.get(root + "/direction", headers=auth).json()
+        assert stopped["items"][0]["result"]["error"] == "direction_provider_outcome_unconfirmed"
+        assert stopped["projectCost"]["reservedUsd"] == video_direction.RESERVE / 1_000_000
+        assert len(calls) == 1
+        again = submit(client, auth, root, {**review, "priorRevisionId": failed}, "explicit-new-review")
+        status = client.get(root + "/direction", headers=auth).json()
+        assert status["items"][0]["id"] == again and status["items"][0]["status"] == "succeeded"
+        assert status["projectCost"]["costUsd"] == 0.00015
+        assert status["projectCost"]["reservedUsd"] == stopped["projectCost"]["reservedUsd"]

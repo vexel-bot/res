@@ -1,6 +1,7 @@
 """Render generated program code in a dedicated Linux container."""
 
 import os
+import json
 import re
 import shutil
 import subprocess
@@ -15,6 +16,21 @@ from typing import Literal
 from ...domain.studios.contracts import StudioContract
 from .moneyprinterturbo import verify_video
 from .timeline_ffmpeg import probe
+
+
+def runtime_inventory():
+    image = image_id()
+    if not image:
+        return None
+    lockfile = Path(__file__).resolve().parents[4] / "workers" / "direction-render" / "package-lock.json"
+    packages = {"three": None, "gsap": None, "playwright-core": None}
+    if lockfile.is_file():
+        for name, entry in json.loads(lockfile.read_text(encoding="utf-8"))["packages"].items():
+            package = name.removeprefix("node_modules/")
+            if package in packages:
+                packages[package] = entry["version"]
+    return {"image": image, "packages": packages, "runtimes": ["node", "python"], "frameRate": 30,
+            "format": "MP4 H.264", "maxFrames": 300}
 
 
 class SceneProgram(StudioContract):

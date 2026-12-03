@@ -72,6 +72,22 @@ def revision_out(row, document_revision):
     }
 
 
+def project_cost(db, document_id):
+    charged, reserved = db.execute(select(
+        func.sum(VideoDirectionRevision.cost_microusd), func.sum(VideoDirectionRevision.reserved_microusd),
+    ).where(VideoDirectionRevision.document_id == document_id)).one()
+    return {"costUsd": (charged or 0) / 1_000_000, "reservedUsd": (reserved or 0) / 1_000_000}
+
+
+def budget_status(db):
+    used = dict(db.execute(select(VideoDirectionBudget.phase, VideoDirectionBudget.used_microusd)).all())
+    available = max(0, sum(CAPS.values()) - sum(used.values()))
+    return {
+        phase: min(available, max(0, cap - used.get(phase, 0))) / 1_000_000
+        for phase, cap in phase_caps().items()
+    }
+
+
 def credential(db, workspace_id):
     """The operator opts in to one workspace for the bounded evaluation."""
     if os.getenv("CLICKO_DIRECTION_WORKSPACE_ID") != workspace_id:
@@ -112,7 +128,7 @@ def prepare(db, document, data, key):
         VideoDirectionRevision.document_id == document.id, VideoDirectionRevision.request_key == key,
     ))
     if previous:
-        if previous.input_snapshot["request"] != snapshot:
+        if DirectionRequest.model_validate(previous.input_snapshot["request"]) != data:
             raise ValueError("direction_idempotency_conflict")
         db.commit()
         return previous, False
@@ -124,6 +140,8 @@ def prepare(db, document, data, key):
     parent = db.get(VideoDirectionRevision, data.prior_revision_id) if data.prior_revision_id else None
     if data.prior_revision_id and (not parent or parent.document_id != document.id):
         raise ValueError("direction_revision_not_found")
+    if data.operation == "decision":
+        validate_mix_choice(data, parent)
     assets = project_assets(db, document)
     used = (data.assembly.asset_ids if data.assembly else set()) | {layer.asset_id for layer in data.layers}
     if data.program:
@@ -145,26 +163,41 @@ def prepare(db, document, data, key):
             raise ValueError("direction_phase_has_no_paid_budget")
         if not credential(db, document.workspace_id):
             raise ValueError("direction_claude_unavailable")
+        if budget_status(db)[data.phase] < RESERVE / 1_000_000:
+            raise ValueError("direction_budget_exhausted")
     if data.operation == "scene" and not direction_scene.image_id():
         raise ValueError("direction_scene_runtime_unavailable")
-    if data.operation != "timing" and db.scalar(select(VideoDirectionRevision.id).join(CreativeDocument).where(
+    if data.operation not in {"timing", "decision"} and db.scalar(select(VideoDirectionRevision.id).join(CreativeDocument).where(
         CreativeDocument.workspace_id == document.workspace_id,
         VideoDirectionRevision.status.in_(["queued", "running", "cancel_requested"]),
-        VideoDirectionRevision.operation != "timing",
+        VideoDirectionRevision.operation.not_in(["timing", "decision"]),
     ).limit(1)):
         raise ValueError("direction_work_in_progress_conflict")
     row = VideoDirectionRevision(
         document_id=document.id, document_revision=document.revision, request_key=key,
-        operation=data.operation, status="queued",
+        operation=data.operation, status="succeeded" if data.operation == "decision" else "queued",
         input_snapshot={
             "request": snapshot, "briefing": contract.brief.model_dump(by_alias=True, mode="json"),
             "materials": [{"assetId": asset.id, "title": asset.title, "mediaType": asset.media_type,
                            "checksum": asset.checksum_sha256} for asset in assets.values()],
         },
     )
+    if data.operation == "decision":
+        row.result = {"selectedAssetId": data.selected_asset_id, "mixRevisionId": parent.id, "reason": data.direction.strip()}
     db.add(row)
     db.commit()
     return row, True
+
+
+def validate_mix_choice(data, parent):
+    if parent.operation != "mix" or parent.status != "succeeded" or not any(
+        media["assetId"] == data.selected_asset_id and media["kind"] == "audio"
+        for media in parent.result.get("media", [])
+    ):
+        raise ValueError("direction_mix_choice_invalid")
+    source = DirectionRequest.model_validate(parent.input_snapshot["request"]).assembly
+    if source.clips != data.assembly.clips or source.aspect != data.assembly.aspect:
+        raise ValueError("direction_mix_plan_changed_conflict")
 
 
 def expire_interrupted(db, workspace_id):
@@ -198,7 +231,7 @@ def budget_change(db, document, row, phase, delta, *, charged=0):
     db.commit()
 
 
-def store_media(db, document, row, path, name, kind):
+def store_media(db, document, row, path, name, kind, *, frames=None):
     suffix = Path(path).suffix
     mime = {".mp4": "video/mp4", ".wav": "audio/wav"}[suffix]
     storage = get_object_storage()
@@ -213,6 +246,8 @@ def store_media(db, document, row, path, name, kind):
         db.add(asset)
         db.flush()
         media = {"assetId": asset.id, "kind": kind, "title": name}
+        if frames is not None:
+            media["frames"] = frames
         row.result = {**row.result, "media": [*row.result.get("media", []), media]}
         db.commit()
     except Exception:
@@ -226,6 +261,12 @@ def materialize(stack, asset):
     return stack.enter_context(get_object_storage(asset.storage_backend).materialize(asset.storage_key))
 
 
+def revision_cancelled(revision_id):
+    with SessionLocal() as check:
+        row = check.get(VideoDirectionRevision, revision_id)
+        return not row or row.status != "running"
+
+
 def render_scene(program, assets, stack, directory, revision_id):
     if set(program.asset_ids) - assets.keys():
         raise ValueError("direction_scene_material_not_in_project")
@@ -233,13 +274,9 @@ def render_scene(program, assets, stack, directory, revision_id):
     if sum(asset.size_bytes or 0 for asset in selected) > 100 * 1024**2:
         raise ValueError("direction_scene_material_size_limit")
 
-    def cancelled():
-        with SessionLocal() as check:
-            row = check.get(VideoDirectionRevision, revision_id)
-            return not row or row.status != "running"
-
     return direction_scene.render_program(program, directory,
-                                          [materialize(stack, asset) for asset in selected], cancelled)
+                                          [materialize(stack, asset) for asset in selected],
+                                          lambda: revision_cancelled(revision_id))
 
 
 def image_part(path, frame, directory):
@@ -281,12 +318,21 @@ def claude_direction(db, document, row, request, assets):
     if not key:
         raise ValueError("direction_claude_unavailable")
     cards = lookup_catalog()
-    context = {**row.input_snapshot, "catalog": {key: value["title"] for key, value in cards.items()}}
+    context = {**row.input_snapshot, "catalog": [
+        {"id": key, "title": value["title"], "purpose": value.get("purpose"), "availability": value.get("availability", "reference")}
+        for key, value in cards.items()
+    ]}
     if request.assembly:
         context["timing"] = scene_timing(request.assembly, request.cues)
+    context["rendering"] = direction_scene.runtime_inventory()
     if request.prior_revision_id:
         parent = db.get(VideoDirectionRevision, request.prior_revision_id)
-        context["priorDirection"] = parent.result.get("direction", "") if parent else ""
+        if parent:
+            context["priorRevision"] = {
+                "id": parent.id, "status": parent.status, "documentRevision": parent.document_revision,
+                "direction": parent.result.get("direction"), "issues": parent.result.get("issues", []),
+                "selectedAssetId": parent.result.get("selectedAssetId"), "comparisonReason": parent.result.get("reason"),
+            }
     messages = [{"role": "user", "content": json.dumps(context, ensure_ascii=False)}]
     system = (
         "Você é o diretor audiovisual do projeto. Decida como resolver o pedido, consulte técnicas quando necessário "
@@ -350,7 +396,7 @@ def claude_direction(db, document, row, request, assets):
                             rendered = True
                             program = direction_scene.SceneProgram.model_validate(args)
                             output = render_scene(program, assets, stack, directory, row.id)
-                            media = store_media(db, document, row, output, "Cena do Claude", "video")
+                            media = store_media(db, document, row, output, "Cena do Claude", "video", frames=program.frames)
                             assets[media["assetId"]] = db.get(LibraryAsset, media["assetId"])
                             row.result = {**row.result, "programs": [*row.result.get("programs", []), {
                                 "program": program.model_dump(mode="json"), "image": direction_scene.image_id(), **media,
@@ -361,8 +407,15 @@ def claude_direction(db, document, row, request, assets):
                             content = "Recurso indisponível no projeto."
                 except InterruptedError:
                     raise
-                except (KeyError, OSError, TypeError, ValueError):
+                except (KeyError, OSError, TypeError, ValueError) as error:
                     content = "Não foi possível executar a ferramenta com esses parâmetros."
+                    if call["name"] == "renderizar_cena":
+                        code = str(error)
+                        safe_code = code if type(error) is ValueError and code.startswith("direction_scene_") else "scene_input_invalid"
+                        incident = {"tool": call["name"], "error": safe_code}
+                        row.result = {**row.result, "issues": [*row.result.get("issues", []), incident]}
+                        db.commit()
+                        content = json.dumps({**incident, "available": context["rendering"]})
                 results.append({"type": "tool_result", "tool_use_id": call["id"], "content": content})
             results.extend({"type": "tool_result", "tool_use_id": call["id"], "content": "Limite de ferramentas por chamada atingido."}
                            for call in calls[4:])
@@ -388,6 +441,7 @@ def execute(revision_id):
             if document.revision != row.document_revision:
                 raise ValueError("direction_document_revision_conflict")
             assets = project_assets(db, document)
+            assert_snapshot_materials(row, request, assets)
             if request.operation == "claude":
                 result = claude_direction(db, document, row, request, assets)
             elif request.operation == "timing":
@@ -396,7 +450,11 @@ def execute(revision_id):
                 with TemporaryDirectory(prefix="clicko-direction-") as directory, ExitStack() as stack:
                     if request.operation == "preview":
                         paths = {key: materialize(stack, assets[key]) for key in request.assembly.asset_ids}
-                        target, result = direction_media.preview(request.assembly, request.cut_index, request.radius_frames, paths, directory)
+                        target, result = direction_media.preview(
+                            request.assembly, request.cut_index, request.radius_frames, paths, directory,
+                            before=request.before_frames, after=request.after_frames,
+                            cancelled=lambda: revision_cancelled(revision_id),
+                        )
                         store_media(db, document, row, target, "Prévia de emenda", "video")
                     elif request.operation == "mix":
                         paths = {layer.asset_id: materialize(stack, assets[layer.asset_id]) for layer in request.layers}
@@ -404,7 +462,7 @@ def execute(revision_id):
                         store_media(db, document, row, target, "Mixagem de direção", "audio")
                     else:
                         target = render_scene(request.program, assets, stack, directory, row.id)
-                        store_media(db, document, row, target, "Cena programática", "video")
+                        store_media(db, document, row, target, "Cena programática", "video", frames=request.program.frames)
                         result = {"image": direction_scene.image_id(), "durationSeconds": request.program.frames / 30}
             status = "succeeded" if result.get("complete", True) else "incomplete"
         except InterruptedError:
@@ -422,3 +480,12 @@ def execute(revision_id):
             if row.status in {"running", "cancel_requested"}:
                 row.status = "cancelled" if row.status == "cancel_requested" else status
             db.commit()
+
+
+def assert_snapshot_materials(row, request, assets):
+    by_id = {asset["assetId"]: asset["checksum"] for asset in row.input_snapshot["materials"]}
+    used = (request.assembly.asset_ids if request.assembly else set()) | {layer.asset_id for layer in request.layers}
+    if request.program:
+        used.update(request.program.asset_ids)
+    if any(key not in assets or assets[key].checksum_sha256 != by_id.get(key) for key in used):
+        raise ValueError("direction_material_changed")

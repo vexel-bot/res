@@ -1,26 +1,37 @@
 import React from "react";
 import { apiFetch, apiFetchBlob } from "../../api";
 
-type Cue = { clipIndex: number; kind: "voice" | "reading"; label: string; startFrame: number; endFrame: number };
+type Cue = { clipIndex: number; kind: "voice" | "reading"; label: string; startFrame: number; endFrame: number; startMs?: number; endMs?: number };
 type Layer = { assetId: string; role: "voice" | "music" | "effects" | "ambience"; offsetFrames: number; gainDb: number };
 type Program = { runtime: "python" | "node"; width: number; height: number; frames: number; packages: string[]; code: string };
-type Media = { assetId: string; kind: "video" | "audio"; title: string };
+type Media = { assetId: string; kind: "video" | "audio"; title: string; frames?: number };
+type CueTiming = Cue & {
+  durationFrames: number; beforeFrames: number; afterFrames: number; holdFrames: number;
+  durationMs?: number; beforeMs?: number; afterMs?: number; holdMs?: number;
+};
 type Revision = {
   id: string; createdAt: string; status: string; operation: string; stale: boolean;
   costUsd: number; reservedUsd: number; documentRevision: number;
-  input: { request: { assembly?: unknown; cues: Cue[]; layers: Layer[] } };
+  input: { request: { assembly?: unknown; cues: Cue[]; layers: Layer[]; program?: Program; direction?: string } };
   result: {
     error?: string; direction?: string; media?: Media[]; proposedPlan?: unknown;
+    startFrame?: number; endFrame?: number; cutFrame?: number; selectedAssetId?: string; reason?: string;
     consulted?: { id: string; sha256: string; source: string }[];
     scenes?: { clipIndex: number; startFrame: number; endFrame: number;
-      cues: (Cue & { durationFrames: number; beforeFrames: number; afterFrames: number; holdFrames: number })[] }[];
+      cues: CueTiming[] }[];
   };
 };
-type History = { items: Revision[]; next?: string; claudeAvailable: boolean; sceneAvailable: boolean; motionClaudeAvailable: boolean };
+type History = {
+  items: Revision[]; next?: string; claudeAvailable: boolean; sceneAvailable: boolean; motionClaudeAvailable: boolean;
+  projectCost: { costUsd: number; reservedUsd: number }; remainingUsd?: Record<string, number>;
+};
 const pending = new Set(["queued", "running", "cancel_requested"]);
 const seconds = (frames: number) => (frames / 30).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " s";
+const measured = (frames: number, ms?: number) => ms == null
+  ? seconds(frames)
+  : (ms / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 3 }) + " s";
 const money = (amount: number) => amount.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 6 });
-const labelFor: Record<string, string> = { claude: "Direção do Claude", timing: "Voz e leitura", preview: "Prévia de emenda", mix: "Mixagem", scene: "Cena programática" };
+const labelFor: Record<string, string> = { claude: "Direção do Claude", timing: "Voz e leitura", preview: "Prévia de emenda", mix: "Mixagem", scene: "Cena programática", decision: "Escolha de mixagem" };
 const statusFor: Record<string, string> = { queued: "Na fila", running: "Em andamento", cancel_requested: "Cancelando", failed: "Falhou", succeeded: "Concluída", incomplete: "Incompleta", cancelled: "Cancelada" };
 
 function readPlan(value: string) {
@@ -32,6 +43,17 @@ function readPlan(value: string) {
     // Allow typing an unfinished plan.
   }
   return {};
+}
+
+function assemblyKey(value: unknown, includeAudio = true) {
+  const { assembly } = readPlan(JSON.stringify(value) || "");
+  if (!assembly) return "";
+  return JSON.stringify([
+    assembly.aspect ?? "9:16",
+    assembly.clips.map((clip: { assetId?: string; startFrame?: number; durationFrames?: number; fit?: string } | null) =>
+      [clip?.assetId, clip?.startFrame ?? 0, clip?.durationFrames, clip?.fit ?? "contain"]),
+    includeAudio ? assembly.audioAssetId ?? null : null,
+  ]);
 }
 
 export function VideoDirectionPanel({ documentId, revision, plan, materials, disabled, onPlan, onMaterial }: {
@@ -46,6 +68,11 @@ export function VideoDirectionPanel({ documentId, revision, plan, materials, dis
   const [cues, setCues] = React.useState<Cue[]>([]);
   const [layers, setLayers] = React.useState<Layer[]>([]);
   const [emenda, setEmenda] = React.useState(1);
+  const [beforeFrames, setBeforeFrames] = React.useState(45);
+  const [afterFrames, setAfterFrames] = React.useState(45);
+  const [replaceIndex, setReplaceIndex] = React.useState(0);
+  const [mixChoice, setMixChoice] = React.useState<{ revision: string; media: Media }>();
+  const [mixReason, setMixReason] = React.useState("");
   const [direction, setDirection] = React.useState("");
   const [phase, setPhase] = React.useState("voice");
   const [prior, setPrior] = React.useState<string>();
@@ -73,7 +100,9 @@ export function VideoDirectionPanel({ documentId, revision, plan, materials, dis
   }, [materialSignature, onMaterial]);
 
   function editCue(index: number, patch: Partial<Cue>) {
-    setCues(rows => rows.map((row, i) => i === index ? { ...row, ...patch } : row));
+    setCues(rows => rows.map((row, i) => i === index ? {
+      ...row, ...(patch.startFrame != null || patch.endFrame != null ? { startMs: undefined, endMs: undefined } : {}), ...patch,
+    } : row));
   }
   function editLayer(index: number, patch: Partial<Layer>) {
     setLayers(rows => rows.map((row, i) => i === index ? { ...row, ...patch } : row));
@@ -88,7 +117,11 @@ export function VideoDirectionPanel({ documentId, revision, plan, materials, dis
       await apiFetch(root, { method: "POST", body, headers: { "Idempotency-Key": lastRequest.current.key } });
       lastRequest.current = undefined;
       await refresh();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Falha na revisão."); }
+      return true;
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Falha na revisão.");
+      return false;
+    }
     finally { setBusy(false); }
   }
   const working = disabled || busy || active;
@@ -103,6 +136,10 @@ export function VideoDirectionPanel({ documentId, revision, plan, materials, dis
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Falha ao carregar o histórico."); }
   }
   const sourceOptions = [...new Map(materials.map(asset => [asset.assetId, asset.title])).entries()];
+  const cutWindow = { cutIndex: emenda, beforeFrames, afterFrames };
+  const validWindow = Number.isInteger(beforeFrames) && Number.isInteger(afterFrames)
+    && beforeFrames >= 1 && beforeFrames <= 90 && afterFrames >= 1 && afterFrames <= 90
+    && assembly && emenda < assembly.clips.length;
 
   return <section className="space-y-4 rounded-lg border border-current/20 p-4" aria-label="Direção audiovisual">
     <h3 className="text-lg font-semibold">Direção audiovisual</h3>
@@ -116,6 +153,7 @@ export function VideoDirectionPanel({ documentId, revision, plan, materials, dis
       {prior && <button type="button" onClick={() => setPrior(undefined)}>Retirar revisão de referência</button>}
       <button type="button" className="justify-self-start rounded-lg bg-blue-600 px-4 py-2 text-white" disabled={working || !history?.claudeAvailable || !direction.trim()} onClick={() => void run("claude")}>Pedir revisão ao Claude</button>
       {history && !history.claudeAvailable && <p>API do Claude indisponível para este espaço.</p>}
+      {history?.remainingUsd && <p>Saldo da etapa {money(history.remainingUsd[phase] ?? 0)}</p>}
     </div>
     <details>
       <summary>Voz e leitura</summary>
@@ -138,7 +176,9 @@ export function VideoDirectionPanel({ documentId, revision, plan, materials, dis
       <label>Entre cenas <select value={emenda} onChange={e => setEmenda(Number(e.target.value))}>
         {(assembly?.clips || []).slice(1).map((_: unknown, index: number) => <option key={index} value={index + 1}>{index + 1} e {index + 2}</option>)}
       </select></label>{" "}
-      <button type="button" disabled={working || !assembly || emenda >= assembly.clips.length} onClick={() => void run("preview", { cutIndex: emenda })}>Gerar prévia</button>
+      <label>Quadros antes <input type="number" min={1} max={90} value={beforeFrames} onChange={e => setBeforeFrames(Number(e.target.value))} /></label>{" "}
+      <label>Quadros depois <input type="number" min={1} max={90} value={afterFrames} onChange={e => setAfterFrames(Number(e.target.value))} /></label>{" "}
+      <button type="button" disabled={working || !validWindow} onClick={() => void run("preview", cutWindow)}>Gerar prévia</button>
     </details>
     <details>
       <summary>Voz, trilha, efeitos e ambiente</summary>
@@ -175,23 +215,46 @@ export function VideoDirectionPanel({ documentId, revision, plan, materials, dis
       <button type="button" disabled={working || !history?.sceneAvailable || !program.code.trim()} onClick={() => void run("scene", { program })}>Renderizar e salvar cena</button>
     </details>
     <h4 className="font-semibold">Histórico do projeto</h4>
+    {history?.projectCost && <p>Consumo do projeto {money(history.projectCost.costUsd)} · reservado {money(history.projectCost.reservedUsd)}</p>}
     {comparison.length > 0 && <CompareMedia root={root} selections={comparison} />}
+    {mixChoice && assembly && <form className="grid max-w-xl gap-2" onSubmit={event => {
+      event.preventDefault();
+      const selected = { ...assembly, audioAssetId: mixChoice.media.assetId };
+      void run("decision", { assembly: selected, priorRevisionId: mixChoice.revision,
+        selectedAssetId: mixChoice.media.assetId, direction: mixReason }).then(saved => {
+        if (!saved) return;
+        onPlan(JSON.stringify({ assembly: selected, cues }, null, 2));
+        setMixChoice(undefined);
+        setMixReason("");
+      });
+    }}>
+      <label className="grid gap-1">Justificativa da escolha da mixagem <textarea required maxLength={4000} value={mixReason} onChange={e => setMixReason(e.target.value)} /></label>
+      <div className="flex gap-3">
+        <button type="submit" disabled={working || !mixReason.trim()}>Salvar escolha e aplicar ao plano</button>
+        <button type="button" onClick={() => setMixChoice(undefined)}>Cancelar escolha</button>
+      </div>
+    </form>}
     {items.map(item => {
-      const stale = item.stale || (!!assembly && JSON.stringify(item.input.request.assembly) !== JSON.stringify(assembly));
+      const stale = item.stale || (!!assembly && !!item.input.request.assembly
+        && assemblyKey(item.input.request.assembly) !== assemblyKey(assembly));
+      const samePicture = !!assembly && assemblyKey(item.input.request.assembly, false) === assemblyKey(assembly, false);
       return <details key={item.id} className="border-b border-current/20 pb-2">
         <summary>{labelFor[item.operation]} · {statusFor[item.status] || item.status} · revisão {item.documentRevision} · {new Date(item.createdAt).toLocaleString("pt-BR")}{stale ? " · montagem diferente da atual" : ""}</summary>
         {item.result.error && <p role="alert">{item.result.error}</p>}
         {item.operation === "claude" && <p>Consumo {money(item.costUsd)}{item.reservedUsd > 0 ? ` · reservado ${money(item.reservedUsd)}` : ""}</p>}
         {item.result.direction && <p className="whitespace-pre-wrap">{item.result.direction}</p>}
+        {item.result.reason && <p>{item.result.reason}</p>}
+        {item.result.startFrame != null && item.result.endFrame != null &&
+          <p>Prévia de {seconds(item.result.startFrame)} a {seconds(item.result.endFrame)} na montagem.</p>}
         {item.result.consulted?.length ? <p>Guias consultados: {item.result.consulted.map(card => card.id).join(", ")}</p> : null}
         {item.result.scenes?.map(scene => <div key={scene.clipIndex}>
           <p>Cena {scene.clipIndex + 1} · {seconds(scene.startFrame)} a {seconds(scene.endFrame)}</p>
           {(["voice", "reading"] as const).map(kind => {
             const notes = scene.cues.filter(cue => cue.kind === kind);
             return notes.length ? <ul key={kind}>{notes.map((cue, index) => <li key={index}>
-              {cue.label} ({kind === "voice" ? "fala" : "leitura"}) · {seconds(cue.durationFrames)}
-              {cue.beforeFrames > 0 ? ` · começa ${seconds(cue.beforeFrames)} antes` : ""}
-              {cue.afterFrames > 0 ? ` · cruza a saída em ${seconds(cue.afterFrames)}` : ` · ${seconds(cue.holdFrames)} até a saída`}
+              {cue.label} ({kind === "voice" ? "fala" : "leitura"}) · {measured(cue.durationFrames, cue.durationMs)}
+              {(cue.beforeMs ?? cue.beforeFrames) > 0 ? ` · começa ${measured(cue.beforeFrames, cue.beforeMs)} antes` : ""}
+              {(cue.afterMs ?? cue.afterFrames) > 0 ? ` · cruza a saída em ${measured(cue.afterFrames, cue.afterMs)}` : ` · ${measured(cue.holdFrames, cue.holdMs)} até a saída`}
             </li>)}</ul> : <p key={kind}>{kind === "voice" ? "Tempo de fala" : "Tempo de leitura"} desconhecido.</p>;
           })}
         </div>)}
@@ -202,10 +265,12 @@ export function VideoDirectionPanel({ documentId, revision, plan, materials, dis
           onPlan(JSON.stringify(item.result.proposedPlan, null, 2));
           setCues(readPlan(JSON.stringify(item.result.proposedPlan)).cues || []);
         }}>Aplicar plano do Claude ao rascunho</button>}
-        {item.status === "succeeded" && <button type="button" aria-pressed={prior === item.id} onClick={() => {
+        {!pending.has(item.status) && <button type="button" aria-pressed={prior === item.id} onClick={() => {
           setPrior(item.id);
           setCues(item.input.request.cues);
           setLayers(item.input.request.layers);
+          if (item.operation === "claude") setDirection(item.input.request.direction || "");
+          if (item.input.request.program) setProgram(item.input.request.program);
         }}>Usar como ponto de partida</button>}
         {item.input.request.assembly != null && <button type="button" onClick={() => onPlan(JSON.stringify({
           assembly: item.input.request.assembly, cues: item.input.request.cues,
@@ -215,7 +280,22 @@ export function VideoDirectionPanel({ documentId, revision, plan, materials, dis
           <button type="button" onClick={() => setComparison(now => now.some(x => x.media.assetId === media.assetId)
             ? now.filter(x => x.media.assetId !== media.assetId)
             : [...now.filter(x => x.media.kind === media.kind).slice(-1), { revision: item.id, media }])}>Alternar na comparação</button>
-          {media.kind === "audio" && assembly && <button type="button" onClick={() => onPlan(JSON.stringify({ assembly: { ...assembly, audioAssetId: media.assetId }, cues }, null, 2))}>Usar áudio no plano</button>}
+          {media.kind === "audio" && samePicture && item.status === "succeeded" && <>
+            <button type="button" disabled={working || !validWindow} onClick={() => void run("preview", { ...cutWindow,
+              assembly: { ...assembly, audioAssetId: media.assetId }, priorRevisionId: item.id,
+            })}>Ouvir na emenda selecionada</button>
+            <button type="button" onClick={() => { setMixChoice({ revision: item.id, media }); setMixReason(""); }}>Escolher mixagem</button>
+          </>}
+          {media.kind === "video" && media.frames && assembly && <>
+            <label>Substituir cena <select value={replaceIndex} onChange={e => setReplaceIndex(Number(e.target.value))}>
+              {assembly.clips.map((_: unknown, i: number) => <option key={i} value={i}>{i + 1}</option>)}
+            </select></label>
+            <button type="button" disabled={working || !assembly.clips[replaceIndex] || assembly.clips[replaceIndex].durationFrames > media.frames}
+              onClick={() => onPlan(JSON.stringify({
+                assembly: { ...assembly, clips: assembly.clips.map((clip: object, i: number) => i === replaceIndex
+                  ? { ...clip, assetId: media.assetId, startFrame: 0 } : clip) }, cues,
+              }, null, 2))}>Aplicar cena mantendo a duração</button>
+          </>}
           {item.operation === "scene" || item.operation === "claude" ? <code>{media.assetId}</code> : null}
         </div>)}
       </details>;

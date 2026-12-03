@@ -33,10 +33,13 @@ def history(document_id: str, before: str | None = None, db: Session = Depends(g
             (VideoDirectionRevision.created_at == cursor.created_at) & (VideoDirectionRevision.id < cursor.id)
         ))
     rows = db.scalars(query.order_by(VideoDirectionRevision.created_at.desc(), VideoDirectionRevision.id.desc()).limit(41)).all()
+    available = bool(direction.credential(db, document.workspace_id))
     return {
         "items": [direction.revision_out(row, document.revision) for row in rows[:40]],
         "next": rows[39].id if len(rows) > 40 else None,
-        "claudeAvailable": bool(direction.credential(db, document.workspace_id)),
+        "claudeAvailable": available,
+        "projectCost": direction.project_cost(db, document.id),
+        "remainingUsd": direction.budget_status(db) if available else None,
         "motionClaudeAvailable": direction.phase_caps()["motion"] > 0,
         "sceneAvailable": bool(direction_scene.image_id()),
     }
@@ -54,7 +57,7 @@ def submit(
     except ValueError as error:
         db.rollback()
         raise HTTPException(409 if "conflict" in str(error) else 422, detail={"code": str(error)}) from error
-    if created:
+    if created and row.status == "queued":
         tasks.add_task(direction.execute, row.id)
     return direction.revision_out(row, document.revision)
 

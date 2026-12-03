@@ -19,8 +19,8 @@ def ffmpeg(*args):
         raise ValueError("direction_media_failed")
 
 
-def preview(assembly, index, radius, paths, directory):
-    plan, start, end, cut = cut_window(assembly, index, radius)
+def preview(assembly, index, radius, paths, directory, *, before=None, after=None, cancelled=lambda: False):
+    plan, start, end, cut = cut_window(assembly, index, radius, before=before, after=after)
     paths = dict(paths)
     if plan.audio_asset_id:
         source = paths[plan.audio_asset_id]
@@ -31,7 +31,7 @@ def preview(assembly, index, radius, paths, directory):
         trim = f"aresample=48000,apad,atrim=start_sample={start * 1600}:end_sample={end * 1600},asetpts=PTS-STARTPTS"
         ffmpeg("-protocol_whitelist", "file,pipe", "-i", source, "-vn", "-af", trim, "-ar", 48000, track)
         paths[plan.audio_asset_id] = track
-    output, metadata = render(plan, paths, directory, lambda _: None, lambda: False)
+    output, metadata = render(plan, paths, directory, lambda _: None, cancelled)
     return output, {**metadata, "startFrame": start, "endFrame": end, "cutFrame": cut}
 
 

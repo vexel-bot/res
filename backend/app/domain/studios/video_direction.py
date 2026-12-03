@@ -17,11 +17,18 @@ class SceneCue(StudioContract):
     label: str = Field(min_length=1, max_length=200)
     start_frame: int = Field(ge=0, le=18_000)
     end_frame: int = Field(ge=1, le=18_000)
+    start_ms: int | None = Field(default=None, ge=0, le=600_000)
+    end_ms: int | None = Field(default=None, ge=1, le=600_000)
 
     @model_validator(mode="after")
     def check_range(self):
         if self.end_frame <= self.start_frame:
             raise ValueError("O intervalo precisa terminar depois do início.")
+        if self.start_ms is not None or self.end_ms is not None:
+            if self.start_ms is None or self.end_ms is None or self.end_ms <= self.start_ms:
+                raise ValueError("Envie início e fim do tempo medido em milissegundos.")
+            if abs(self.start_ms * FPS - self.start_frame * 1000) > 500 or abs(self.end_ms * FPS - self.end_frame * 1000) > 500:
+                raise ValueError("O tempo medido precisa corresponder aos quadros mais próximos.")
         return self
 
 
@@ -34,16 +41,19 @@ class AudioLayer(StudioContract):
 
 class DirectionRequest(StudioContract):
     expected_revision: int = Field(ge=1)
-    operation: Literal["timing", "preview", "mix", "claude", "scene"]
+    operation: Literal["timing", "preview", "mix", "claude", "scene", "decision"]
     assembly: VideoAssembly | None = None
     cues: list[SceneCue] = Field(default_factory=list, max_length=300)
     layers: list[AudioLayer] = Field(default_factory=list, max_length=16)
     cut_index: int = Field(default=1, ge=1, lt=100)
     radius_frames: int = Field(default=45, ge=1, le=90)
+    before_frames: int | None = Field(default=None, ge=1, le=90)
+    after_frames: int | None = Field(default=None, ge=1, le=90)
     phase: Literal["voice", "cuts", "sound", "motion"] = "voice"
     direction: str = Field(default="", max_length=4000)
     prior_revision_id: str | None = Field(default=None, max_length=36)
     program: SceneProgram | None = None
+    selected_asset_id: str | None = Field(default=None, min_length=1, max_length=128)
 
     @model_validator(mode="after")
     def check_operation(self):
@@ -55,6 +65,11 @@ class DirectionRequest(StudioContract):
             raise ValueError("A emenda precisa ficar entre dois clipes.")
         if self.operation == "mix" and not self.layers:
             raise ValueError("Inclua pelo menos uma faixa de som.")
+        if self.operation == "decision":
+            if not self.prior_revision_id or not self.selected_asset_id or not self.direction.strip():
+                raise ValueError("Informe a mixagem escolhida e a justificativa.")
+            if self.assembly.audio_asset_id != self.selected_asset_id:
+                raise ValueError("A montagem precisa usar a mixagem escolhida.")
         return self
 
 
@@ -70,6 +85,7 @@ def scene_timing(assembly, cues):
                 "beforeFrames": max(0, start - cue.start_frame),
                 "afterFrames": max(0, cue.end_frame - end),
                 "holdFrames": max(0, end - cue.end_frame),
+                **measured_timing(cue, start, end),
             }
             for cue in cues if cue.clip_index == index
         ]
@@ -80,10 +96,23 @@ def scene_timing(assembly, cues):
     return {"frameRate": FPS, "totalFrames": start, "scenes": ranges}
 
 
-def cut_window(assembly, cut_index, radius):
+def measured_timing(cue, start, end):
+    if cue.start_ms is None:
+        return {}
+    start_ms = round(start * 1000 / FPS)
+    end_ms = round(end * 1000 / FPS)
+    return {
+        "durationMs": cue.end_ms - cue.start_ms,
+        "beforeMs": max(0, start_ms - cue.start_ms),
+        "afterMs": max(0, cue.end_ms - end_ms),
+        "holdMs": max(0, end_ms - cue.end_ms),
+    }
+
+
+def cut_window(assembly, cut_index, radius, *, before=None, after=None):
     cut = sum(clip.duration_frames for clip in assembly.clips[:cut_index])
-    start = max(0, cut - radius)
-    end = min(sum(clip.duration_frames for clip in assembly.clips), cut + radius)
+    start = max(0, cut - (before or radius))
+    end = min(sum(clip.duration_frames for clip in assembly.clips), cut + (after or radius))
     clips = []
     position = 0
     for clip in assembly.clips:
