@@ -5,7 +5,7 @@
 ### Estúdios de imagem, vídeo e publicidade com IA, governança comercial e execução local
 
 <!-- version-badge:start -->
-[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.1.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.2.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
 <!-- version-badge:end -->
 
 ![Node](https://img.shields.io/badge/Node-22-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
@@ -32,6 +32,34 @@
 Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link do commit e arquivos alterados. Clique para abrir. Os 15 mais recentes ficam aqui; o histórico completo por versão está no [CHANGELOG](CHANGELOG.md). Este bloco é regenerado pelo workflow, não edite à mão.
 
 <!-- devlog:start -->
+<details>
+<summary><b>v0.2.0</b> · 03/12/2026 · Funcionalidade(video): completa validação do plano audiovisual — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`de018bb26`](https://github.com/vexel-bot/res/commit/de018bb26066ec1c1d8c0c0cb22cde1b07e433bc)
+- **Versão:** `0.2.0` (antes `0.1.0`)
+- **Tipo:** Funcionalidade · escopo `video`
+
+**Arquivos (15)**
+
+- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
+- adicionado: `"Clicko - Desenvolvimento/02 Planejamento/Plano de evolu\303\247\303\243o audiovisual da Clicko.md"`
+- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- alterado: `backend/app/domain/studios/video_direction.py`
+- alterado: `backend/app/providers/studios/direction_media.py`
+- alterado: `backend/app/providers/studios/direction_scene.py`
+- alterado: `backend/app/routers/studio_direction.py`
+- adicionado: `backend/app/services/studios/motion_catalog.json`
+- alterado: `backend/app/services/studios/video_direction.py`
+- alterado: `backend/app/services/studios/video_repertoire.py`
+- alterado: `backend/tests/test_video_direction.py`
+- alterado: `src/studios/video/VideoDirectionPanel.tsx`
+- alterado: `workers/direction-render/Dockerfile`
+- adicionado: `workers/direction-render/verify-lock.mjs`
+
+</details>
+
 <details>
 <summary><b>v0.1.0</b> · 03/12/2026 · Funcionalidade(video): adiciona direção audiovisual ao estúdio — <i>Codex (@codex)</i></summary>
 

@@ -1,7 +1,83 @@
 {
-  "version": "0.1.0",
-  "lastSha": "340aefb571f94798cdefb57d6291381fc6639710",
+  "version": "0.2.0",
+  "lastSha": "de018bb26066ec1c1d8c0c0cb22cde1b07e433bc",
   "entries": [
+    {
+      "sha": "de018bb26066ec1c1d8c0c0cb22cde1b07e433bc",
+      "version": "0.2.0",
+      "previousVersion": "0.1.0",
+      "date": "2026-12-03T09:51:30-03:00",
+      "author": "Codex",
+      "login": "codex",
+      "type": "feat",
+      "scope": "video",
+      "breaking": false,
+      "subject": "completa validação do plano audiovisual",
+      "body": "",
+      "fileCount": 15,
+      "files": [
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/01 Produto/Est\\303\\272dio de V\\303\\255deo.md\""
+        },
+        {
+          "status": "A",
+          "path": "\"Clicko - Desenvolvimento/02 Planejamento/Plano de evolu\\303\\247\\303\\243o audiovisual da Clicko.md\""
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "backend/app/domain/studios/video_direction.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/providers/studios/direction_media.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/providers/studios/direction_scene.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/routers/studio_direction.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/services/studios/motion_catalog.json"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/video_direction.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/video_repertoire.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/tests/test_video_direction.py"
+        },
+        {
+          "status": "M",
+          "path": "src/studios/video/VideoDirectionPanel.tsx"
+        },
+        {
+          "status": "M",
+          "path": "workers/direction-render/Dockerfile"
+        },
+        {
+          "status": "A",
+          "path": "workers/direction-render/verify-lock.mjs"
+        }
+      ]
+    },
     {
       "sha": "340aefb571f94798cdefb57d6291381fc6639710",
       "version": "0.1.0",
