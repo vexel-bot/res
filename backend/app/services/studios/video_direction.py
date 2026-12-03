@@ -26,11 +26,23 @@ from .video_repertoire import lookup_catalog, read_card
 
 LOG = logging.getLogger(__name__)
 CAPS = {"voice": 500_000, "cuts": 750_000, "sound": 750_000, "motion": 0}
+MAX_APPROVED_EVALUATION_MICROUSD = 3_000_000
 # Direct standard messages, without cache or provider tools. Reserve the full
 # published context window, including the overhead of images and tool schemas.
 MODEL = "claude-haiku-4-5-20251001"
 OUTPUT_TOKENS = 3000
 RESERVE = 200_000 + OUTPUT_TOKENS * 5
+
+
+def evaluation_cap():
+    raw = os.getenv("CLICKO_DIRECTION_BUDGET_MICROUSD")
+    if raw is None:
+        return sum(CAPS.values())
+    try:
+        configured = int(raw)
+    except ValueError:
+        return 0
+    return configured if 0 <= configured <= MAX_APPROVED_EVALUATION_MICROUSD else 0
 
 
 def phase_caps():
@@ -40,7 +52,7 @@ def phase_caps():
     try:
         configured = json.loads(raw)
         if (configured.keys() == CAPS.keys() and all(type(value) is int and value >= 0 for value in configured.values())
-                and sum(configured.values()) <= sum(CAPS.values())):
+                and sum(configured.values()) <= evaluation_cap()):
             return configured
     except (AttributeError, ValueError):
         pass
@@ -81,7 +93,7 @@ def project_cost(db, document_id):
 
 def budget_status(db):
     used = dict(db.execute(select(VideoDirectionBudget.phase, VideoDirectionBudget.used_microusd)).all())
-    available = max(0, sum(CAPS.values()) - sum(used.values()))
+    available = max(0, evaluation_cap() - sum(used.values()))
     return {
         phase: min(available, max(0, cap - used.get(phase, 0))) / 1_000_000
         for phase, cap in phase_caps().items()
@@ -223,7 +235,7 @@ def budget_change(db, document, row, phase, delta, *, charged=0):
         meter = VideoDirectionBudget(phase=phase, used_microusd=0)
         db.add(meter)
     total = db.scalar(select(func.sum(VideoDirectionBudget.used_microusd))) or 0
-    if delta > 0 and (meter.used_microusd + delta > phase_caps()[phase] or total + delta > sum(CAPS.values())):
+    if delta > 0 and (meter.used_microusd + delta > phase_caps()[phase] or total + delta > evaluation_cap()):
         raise ValueError("direction_budget_exhausted")
     meter.used_microusd += delta
     row.reserved_microusd += RESERVE if delta > 0 else -RESERVE
@@ -348,12 +360,18 @@ def claude_direction(db, document, row, request, assets):
         for _ in range(5):
             if monotonic() > deadline:
                 return {"complete": False, "reason": "direction_time_limit", "consulted": consulted, "model": MODEL}
-            body = {"model": MODEL, "system": system, "max_tokens": OUTPUT_TOKENS,
+            body = {"model": MODEL, "system": system, "max_tokens": OUTPUT_TOKENS, "service_tier": "standard_only",
                     "messages": messages, "tools": effective_tools}
             budget_change(db, document, row, request.phase, RESERVE)
             try:
                 response = client.post("https://api.anthropic.com/v1/messages", json=body,
                                        headers={"x-api-key": key, "anthropic-version": "2023-06-01"})
+            except httpx.HTTPError as error:
+                raise ValueError("direction_provider_outcome_unconfirmed") from error
+            if response.status_code == 401:
+                budget_change(db, document, row, request.phase, -RESERVE)
+                raise ValueError("direction_provider_authentication_failed")
+            try:
                 response.raise_for_status()
                 payload = response.json()
                 usage = payload["usage"]

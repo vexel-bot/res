@@ -133,6 +133,7 @@ def test_claude_catalog_receipt_and_budget(monkeypatch, tmp_path):
 
     def upstream(request):
         call = json.loads(request.content)
+        assert call["service_tier"] == "standard_only"
         calls.append(call)
         if len(calls) == 1:
             index = {entry["id"]: entry for entry in json.loads(call["messages"][0]["content"])["catalog"]}
@@ -191,6 +192,20 @@ def test_repertoire_exposes_unavailable_tools_without_loading_their_scripts(monk
     assert read_card(cards, "repertorio/anything2explainer", 0)["availability"] == "restricted"
 
 
+def test_approved_evaluation_cap_allows_motion_without_increasing_the_default(monkeypatch):
+    monkeypatch.delenv("CLICKO_DIRECTION_BUDGET_MICROUSD", raising=False)
+    phases = '{"voice":500000,"cuts":750000,"sound":750000,"motion":1000000}'
+    monkeypatch.setenv("CLICKO_DIRECTION_PHASE_CAPS", phases)
+    assert video_direction.evaluation_cap() == 2_000_000
+    assert sum(video_direction.phase_caps().values()) == 0
+    monkeypatch.setenv("CLICKO_DIRECTION_BUDGET_MICROUSD", "3000000")
+    assert sum(video_direction.phase_caps().values()) == 3_000_000
+    assert video_direction.phase_caps()["motion"] == 1_000_000
+    monkeypatch.setenv("CLICKO_DIRECTION_BUDGET_MICROUSD", "3000001")
+    assert video_direction.evaluation_cap() == 0
+    assert sum(video_direction.phase_caps().values()) == 0
+
+
 def test_unknown_provider_outcome_holds_reserve_and_requires_new_revision(monkeypatch, tmp_path):
     auth = setup(monkeypatch, tmp_path)
     monkeypatch.setattr(video_direction, "credential", lambda *_: "simulated")
@@ -219,3 +234,18 @@ def test_unknown_provider_outcome_holds_reserve_and_requires_new_revision(monkey
         assert status["items"][0]["id"] == again and status["items"][0]["status"] == "succeeded"
         assert status["projectCost"]["costUsd"] == 0.00015
         assert status["projectCost"]["reservedUsd"] == stopped["projectCost"]["reservedUsd"]
+
+
+def test_explicit_anthropic_authentication_failure_releases_reservation(monkeypatch, tmp_path):
+    auth = setup(monkeypatch, tmp_path)
+    monkeypatch.setattr(video_direction, "credential", lambda *_: "simulated")
+    original = httpx.Client
+    rejected = httpx.MockTransport(lambda _: httpx.Response(401, json={"error": {"type": "authentication_error"}}))
+    with TestClient(app) as client:
+        doc, root = project(client, auth)
+        monkeypatch.setattr(video_direction.httpx, "Client", lambda **_: original(transport=rejected))
+        request = {"expectedRevision": doc["revision"], "operation": "claude", "direction": "Compare os planos."}
+        submit(client, auth, root, request, "auth-rejected")
+        history = client.get(root + "/direction", headers=auth).json()
+        assert history["items"][0]["result"]["error"] == "direction_provider_authentication_failed"
+        assert history["projectCost"] == {"costUsd": 0, "reservedUsd": 0}

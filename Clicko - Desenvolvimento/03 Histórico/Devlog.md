@@ -2,6 +2,10 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 03/12/2026 · Teto para a avaliação A/B com Claude
+
+A Clicko aceita um teto explícito de até US$ 3 nessa avaliação, mantendo o padrão anterior de US$ 2. As chamadas usam a tarifa padrão e o limite contabiliza o consumo e as reservas pendentes. Uma resposta HTTP 401 da Anthropic agora identifica o bloqueio de autenticação e libera a reserva da chamada recusada. O comportamento foi verificado em testes simulados. Veja [[Estúdio de Vídeo]].
+
 ## 03/12/2026 · Validação do plano audiovisual
 
 O estúdio agora preserva medições importadas em milissegundos, permite ajustar a janela da emenda e guarda a justificativa de escolha da mixagem. A integração registra saldo e reservas do projeto e consulta um inventário com origem, versão, licença declarada e disponibilidade por competência.

@@ -73,6 +73,8 @@ O Claude poderá escolher e combinar técnicas por cena. A Clicko fornecerá os 
 
 ## Testes com Claude
 
+Para a comparação A/B de Fases da Lua, foi autorizado um teto total de US$ 3. O perfil dessa avaliação reserva US$ 1 para motion e preserva as três parcelas anteriores. A alteração vale para o perfil configurado. Veja [[Estúdio de Vídeo]].
+
 **Teto aprovado de US$ 2 para as três primeiras entregas somadas**, incluindo repetições. A divisão proposta reserva US$ 0,50 para voz, US$ 0,75 para cortes e US$ 0,75 para som. Testar localmente primeiro. Antes de cada chamada, verificar se o custo máximo cabe no saldo restante. Se não for possível garantir o limite, continuar apenas com testes locais. Registrar gasto, saldo, decisão inicial e revisão do Claude. Confirmar a inteligibilidade por escuta humana. A quarta entrega começa com validação local. Uma avaliação paga de motion depende de redistribuição aprovada dentro do teto.
 
 ## Acompanhamento
