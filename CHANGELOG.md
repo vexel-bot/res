@@ -3,6 +3,10 @@
 Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workflows/devlog.yml), seguindo [SemVer](https://semver.org/lang/pt-BR/) e Conventional Commits. Não edite o bloco abaixo à mão.
 
 <!-- versions:start -->
+## [0.1.0] — 03/12/2026
+
+- Funcionalidade · **video:** adiciona direção audiovisual ao estúdio ([`340aefb`](https://github.com/vexel-bot/res/commit/340aefb571f94798cdefb57d6291381fc6639710)) — Codex (@codex)
+
 ## [0.0.0] — 02/12/2026
 
 - Documentação · **readme:** stack em tabela e remove emojis ([`931b006`](https://github.com/vexel-bot/res/commit/931b006d03a703d4d827bd9f1ad1fe81797e0430)) — Raphael Sparda (@raphasparda)

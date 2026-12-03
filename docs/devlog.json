@@ -1,7 +1,115 @@
 {
-  "version": "0.0.0",
-  "lastSha": "931b006d03a703d4d827bd9f1ad1fe81797e0430",
+  "version": "0.1.0",
+  "lastSha": "340aefb571f94798cdefb57d6291381fc6639710",
   "entries": [
+    {
+      "sha": "340aefb571f94798cdefb57d6291381fc6639710",
+      "version": "0.1.0",
+      "previousVersion": "0.0.0",
+      "date": "2026-12-03T09:30:40-03:00",
+      "author": "Codex",
+      "login": "codex",
+      "type": "feat",
+      "scope": "video",
+      "breaking": false,
+      "subject": "adiciona direção audiovisual ao estúdio",
+      "body": "",
+      "fileCount": 23,
+      "files": [
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/01 Produto/Est\\303\\272dio de V\\303\\255deo.md\""
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "A",
+          "path": "backend/alembic/versions/0028_video_direction_revisions.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/domain/studios/video_direction.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/models.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/providers/studios/direction_media.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/providers/studios/direction_scene.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/routers/studio_direction.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/routers/studio_video.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/services/studios/video_direction.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/services/studios/video_repertoire.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/studio_routes.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/tests/test_video_direction.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/tests/test_video_frontend_contract.py"
+        },
+        {
+          "status": "M",
+          "path": "server/studios/proxy.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/studios/video/VideoAssemblyStudio.tsx"
+        },
+        {
+          "status": "A",
+          "path": "src/studios/video/VideoDirectionPanel.tsx"
+        },
+        {
+          "status": "A",
+          "path": "workers/direction-render/.gitattributes"
+        },
+        {
+          "status": "A",
+          "path": "workers/direction-render/Dockerfile"
+        },
+        {
+          "status": "A",
+          "path": "workers/direction-render/package-lock.json"
+        },
+        {
+          "status": "A",
+          "path": "workers/direction-render/package.json"
+        },
+        {
+          "status": "A",
+          "path": "workers/direction-render/render.sh"
+        }
+      ]
+    },
     {
       "sha": "931b006d03a703d4d827bd9f1ad1fe81797e0430",
       "version": "0.0.0",

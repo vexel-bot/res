@@ -5,7 +5,7 @@
 ### Estúdios de imagem, vídeo e publicidade com IA, governança comercial e execução local
 
 <!-- version-badge:start -->
-[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.0.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.1.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
 <!-- version-badge:end -->
 
 ![Node](https://img.shields.io/badge/Node-22-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
@@ -32,6 +32,42 @@
 Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link do commit e arquivos alterados. Clique para abrir. Os 15 mais recentes ficam aqui; o histórico completo por versão está no [CHANGELOG](CHANGELOG.md). Este bloco é regenerado pelo workflow, não edite à mão.
 
 <!-- devlog:start -->
+<details>
+<summary><b>v0.1.0</b> · 03/12/2026 · Funcionalidade(video): adiciona direção audiovisual ao estúdio — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`340aefb57`](https://github.com/vexel-bot/res/commit/340aefb571f94798cdefb57d6291381fc6639710)
+- **Versão:** `0.1.0` (antes `0.0.0`)
+- **Tipo:** Funcionalidade · escopo `video`
+
+**Arquivos (23)**
+
+- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
+- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- adicionado: `backend/alembic/versions/0028_video_direction_revisions.py`
+- adicionado: `backend/app/domain/studios/video_direction.py`
+- alterado: `backend/app/models.py`
+- adicionado: `backend/app/providers/studios/direction_media.py`
+- adicionado: `backend/app/providers/studios/direction_scene.py`
+- adicionado: `backend/app/routers/studio_direction.py`
+- alterado: `backend/app/routers/studio_video.py`
+- adicionado: `backend/app/services/studios/video_direction.py`
+- adicionado: `backend/app/services/studios/video_repertoire.py`
+- alterado: `backend/app/studio_routes.py`
+- adicionado: `backend/tests/test_video_direction.py`
+- alterado: `backend/tests/test_video_frontend_contract.py`
+- alterado: `server/studios/proxy.ts`
+- alterado: `src/studios/video/VideoAssemblyStudio.tsx`
+- adicionado: `src/studios/video/VideoDirectionPanel.tsx`
+- adicionado: `workers/direction-render/.gitattributes`
+- adicionado: `workers/direction-render/Dockerfile`
+- adicionado: `workers/direction-render/package-lock.json`
+- adicionado: `workers/direction-render/package.json`
+- adicionado: `workers/direction-render/render.sh`
+
+</details>
+
 <details>
 <summary><b>v0.0.0</b> · 02/12/2026 · Documentação(readme): stack em tabela e remove emojis — <i>Raphael Sparda (@raphasparda)</i></summary>
 
