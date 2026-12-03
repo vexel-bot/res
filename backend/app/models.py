@@ -257,6 +257,29 @@ class CreativeDocument(Base, TimestampMixin):
     versions: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
 
 
+class VideoDirectionBudget(Base):
+    __tablename__ = "video_direction_budgets"
+
+    phase: Mapped[str] = mapped_column(String(16), primary_key=True)
+    used_microusd: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class VideoDirectionRevision(Base, TimestampMixin):
+    __tablename__ = "video_direction_revisions"
+    __table_args__ = (UniqueConstraint("document_id", "request_key", name="uq_video_direction_request"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    document_id: Mapped[str] = mapped_column(ForeignKey("creative_documents.id", ondelete="CASCADE"), index=True)
+    document_revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    request_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    operation: Mapped[str] = mapped_column(String(32), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False)
+    input_snapshot: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    result: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    cost_microusd: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    reserved_microusd: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+
 class LibraryAsset(Base, TimestampMixin):
     __tablename__ = "library_assets"
     __table_args__ = (Index("ix_library_assets_workspace_created", "workspace_id", "created_at"),)

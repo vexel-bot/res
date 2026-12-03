@@ -9,6 +9,7 @@ import { directionNotes, type DirectionTopic } from "./directionNotes";
 import { scriptFormats, scriptGuidance } from "./scriptDirection";
 import { initialVideoBrief, videoDocumentInput } from "./videoModel";
 import { VideoAdCopyPanel } from "./VideoAdCopyPanel";
+import { VideoDirectionPanel } from "./VideoDirectionPanel";
 
 const videoApi = "/api/v1/studios/v1/video";
 type Job = Awaited<ReturnType<typeof productApi.studioGenerationJob>>;
@@ -49,6 +50,7 @@ function AssemblyWorkspace({ workspaceId, brandRevision, initialBrief }: {
   const [busy, setBusy] = React.useState(false);
   const [available, setAvailable] = React.useState<boolean>();
   const [refresh, setRefresh] = React.useState(0);
+  const refreshMaterials = React.useCallback(() => setRefresh(value => value + 1), []);
   const scriptFormatId = React.useId();
   const attempt = React.useRef<{ key: string; body: string } | undefined>(undefined);
   const draft = React.useRef<StudioDocumentCreate | undefined>(undefined);
@@ -310,6 +312,10 @@ function AssemblyWorkspace({ workspaceId, brandRevision, initialBrief }: {
         <label className="grid max-w-2xl gap-1">Plano de montagem do Claude (JSON)
           <textarea className="font-mono" value={plan} rows={7} disabled={rendering} onChange={event => setPlan(event.target.value)} />
         </label>
+        <VideoDirectionPanel key={active.documentId} documentId={active.documentId} revision={active.revision}
+          plan={plan} materials={[...files.filter(file => file.available && file.role === "material"),
+            ...materials.map(asset => ({ assetId: asset.id, title: asset.title }))]}
+          disabled={busy || rendering} onPlan={setPlan} onMaterial={refreshMaterials} />
         <button type="button" className="rounded-lg bg-blue-600 px-4 py-2 text-white" disabled={!available || !plan.trim() || busy || rendering} onClick={() => void run(assemble)}>Montar vídeo</button>
         {job && <div role="status">
           {rendering ? `Montando · ${job.progress}%` : job.status === "succeeded" ? "Montagem concluída" : job.errorMessage || job.errorCode || job.status}

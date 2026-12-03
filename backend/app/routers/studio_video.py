@@ -8,7 +8,7 @@ from ..config import get_settings
 from ..database import get_db
 from ..domain.studios.timeline_editor import TimelineEditRequest, TimelineRenderRequest
 from ..domain.studios.video_assembly import AssemblyRenderRequest
-from ..models import LibraryAsset, StudioGenerationJob, User
+from ..models import LibraryAsset, StudioGenerationJob, User, VideoDirectionRevision
 from ..providers.studios import moneyprinterturbo
 from ..providers.studios.timeline_ffmpeg import capability, probe
 from ..security import get_current_user
@@ -242,6 +242,12 @@ def project_files(document_id: str, db: Session = Depends(get_db), user: User = 
     ))
     for job in jobs:
         materials.update(job.request_payload.get("assemblyChecksums", {}))
+    direction_rows = db.scalars(select(VideoDirectionRevision).where(
+        VideoDirectionRevision.document_id == record.id,
+        VideoDirectionRevision.operation.in_(["claude", "scene", "mix"]),
+    ))
+    for row in direction_rows:
+        materials.update(media["assetId"] for media in row.result.get("media", []))
     identifiers = sorted(outputs | materials)
     rows = {row.id: row for row in db.scalars(select(LibraryAsset).where(
         LibraryAsset.workspace_id == record.workspace_id, LibraryAsset.id.in_(identifiers),

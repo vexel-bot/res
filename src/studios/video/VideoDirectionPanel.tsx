@@ -1,0 +1,266 @@
+import React from "react";
+import { apiFetch, apiFetchBlob } from "../../api";
+
+type Cue = { clipIndex: number; kind: "voice" | "reading"; label: string; startFrame: number; endFrame: number };
+type Layer = { assetId: string; role: "voice" | "music" | "effects" | "ambience"; offsetFrames: number; gainDb: number };
+type Program = { runtime: "python" | "node"; width: number; height: number; frames: number; packages: string[]; code: string };
+type Media = { assetId: string; kind: "video" | "audio"; title: string };
+type Revision = {
+  id: string; createdAt: string; status: string; operation: string; stale: boolean;
+  costUsd: number; reservedUsd: number; documentRevision: number;
+  input: { request: { assembly?: unknown; cues: Cue[]; layers: Layer[] } };
+  result: {
+    error?: string; direction?: string; media?: Media[]; proposedPlan?: unknown;
+    consulted?: { id: string; sha256: string; source: string }[];
+    scenes?: { clipIndex: number; startFrame: number; endFrame: number;
+      cues: (Cue & { durationFrames: number; beforeFrames: number; afterFrames: number; holdFrames: number })[] }[];
+  };
+};
+type History = { items: Revision[]; next?: string; claudeAvailable: boolean; sceneAvailable: boolean; motionClaudeAvailable: boolean };
+const pending = new Set(["queued", "running", "cancel_requested"]);
+const seconds = (frames: number) => (frames / 30).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " s";
+const money = (amount: number) => amount.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 6 });
+const labelFor: Record<string, string> = { claude: "Direção do Claude", timing: "Voz e leitura", preview: "Prévia de emenda", mix: "Mixagem", scene: "Cena programática" };
+const statusFor: Record<string, string> = { queued: "Na fila", running: "Em andamento", cancel_requested: "Cancelando", failed: "Falhou", succeeded: "Concluída", incomplete: "Incompleta", cancelled: "Cancelada" };
+
+function readPlan(value: string) {
+  try {
+    const data = JSON.parse(value);
+    const assembly = data?.assembly ?? data;
+    if (Array.isArray(assembly?.clips)) return { assembly, cues: data.cues as Cue[] | undefined };
+  } catch {
+    // Allow typing an unfinished plan.
+  }
+  return {};
+}
+
+export function VideoDirectionPanel({ documentId, revision, plan, materials, disabled, onPlan, onMaterial }: {
+  documentId: string; revision: number; plan: string;
+  materials: { assetId: string; title: string }[]; disabled: boolean;
+  onPlan: (value: string) => void; onMaterial: () => void;
+}) {
+  const root = `/api/v1/studios/v1/video/documents/${encodeURIComponent(documentId)}/direction`;
+  const [history, setHistory] = React.useState<History>();
+  const [older, setOlder] = React.useState<Revision[]>([]);
+  const [cursor, setCursor] = React.useState<string>();
+  const [cues, setCues] = React.useState<Cue[]>([]);
+  const [layers, setLayers] = React.useState<Layer[]>([]);
+  const [emenda, setEmenda] = React.useState(1);
+  const [direction, setDirection] = React.useState("");
+  const [phase, setPhase] = React.useState("voice");
+  const [prior, setPrior] = React.useState<string>();
+  const [program, setProgram] = React.useState<Program>({ runtime: "python", width: 480, height: 854, frames: 60, packages: [], code: "" });
+  const [error, setError] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [comparison, setComparison] = React.useState<{ revision: string; media: Media }[]>([]);
+  const lastRequest = React.useRef<{ key: string; body: string } | undefined>(undefined);
+  const { assembly, cues: planCues } = readPlan(plan);
+  const refresh = React.useCallback(async () => setHistory(await apiFetch<History>(root)), [root]);
+  const active = history?.items.some(item => pending.has(item.status));
+  const jobIds = history?.items.flatMap(item => (item.result.media || []).map(media => media.assetId)) || [];
+  const materialSignature = jobIds.join(",");
+
+  React.useEffect(() => {
+    void refresh().catch(cause => setError(cause.message));
+  }, [refresh, revision]);
+  React.useEffect(() => {
+    if (!active) return;
+    const timer = window.setInterval(() => void refresh().catch(cause => setError(cause.message)), 1600);
+    return () => window.clearInterval(timer);
+  }, [active, refresh]);
+  React.useEffect(() => {
+    if (materialSignature) onMaterial();
+  }, [materialSignature, onMaterial]);
+
+  function editCue(index: number, patch: Partial<Cue>) {
+    setCues(rows => rows.map((row, i) => i === index ? { ...row, ...patch } : row));
+  }
+  function editLayer(index: number, patch: Partial<Layer>) {
+    setLayers(rows => rows.map((row, i) => i === index ? { ...row, ...patch } : row));
+  }
+  async function run(operation: string, extra: Record<string, unknown> = {}) {
+    setBusy(true);
+    setError("");
+    const body = JSON.stringify({ expectedRevision: revision, operation, assembly, cues, phase, direction,
+      priorRevisionId: prior, ...extra });
+    if (lastRequest.current?.body !== body) lastRequest.current = { key: crypto.randomUUID(), body };
+    try {
+      await apiFetch(root, { method: "POST", body, headers: { "Idempotency-Key": lastRequest.current.key } });
+      lastRequest.current = undefined;
+      await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Falha na revisão."); }
+    finally { setBusy(false); }
+  }
+  const working = disabled || busy || active;
+  const items = [...(history?.items || []), ...older.filter(item => !history?.items.some(recent => recent.id === item.id))];
+  async function loadOlder() {
+    const before = cursor === "" ? undefined : cursor || history?.next;
+    if (!before) return;
+    try {
+      const batch = await apiFetch<History>(root + "?before=" + encodeURIComponent(before));
+      setOlder(rows => [...rows, ...batch.items]);
+      setCursor(batch.next || "");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Falha ao carregar o histórico."); }
+  }
+  const sourceOptions = [...new Map(materials.map(asset => [asset.assetId, asset.title])).entries()];
+
+  return <section className="space-y-4 rounded-lg border border-current/20 p-4" aria-label="Direção audiovisual">
+    <h3 className="text-lg font-semibold">Direção audiovisual</h3>
+    {error && <p role="alert">{error}</p>}
+    <div className="grid max-w-2xl gap-2">
+      <label className="grid gap-1">Pedido para o Claude <textarea rows={3} maxLength={4000} value={direction} onChange={e => setDirection(e.target.value)} /></label>
+      <label>Etapa <select value={phase} onChange={e => setPhase(e.target.value)}>
+        <option value="voice">Voz e leitura</option><option value="cuts">Decupagem</option><option value="sound">Som</option>
+        {history?.motionClaudeAvailable && <option value="motion">Motion graphics</option>}
+      </select></label>
+      {prior && <button type="button" onClick={() => setPrior(undefined)}>Retirar revisão de referência</button>}
+      <button type="button" className="justify-self-start rounded-lg bg-blue-600 px-4 py-2 text-white" disabled={working || !history?.claudeAvailable || !direction.trim()} onClick={() => void run("claude")}>Pedir revisão ao Claude</button>
+      {history && !history.claudeAvailable && <p>API do Claude indisponível para este espaço.</p>}
+    </div>
+    <details>
+      <summary>Voz e leitura</summary>
+      <p>Informe o início e o fim na linha do tempo, em quadros a 30 fps.</p>
+      {Array.isArray(planCues) && <button type="button" onClick={() => setCues(planCues)}>Carregar marcações do plano</button>}
+      {cues.map((cue, index) => <fieldset className="my-2 flex flex-wrap gap-3" key={index}>
+        <legend>Marcação {index + 1}</legend>
+        <label>Cena <input type="number" min={1} max={100} value={cue.clipIndex + 1} onChange={e => editCue(index, { clipIndex: Number(e.target.value) - 1 })} /></label>
+        <label>Tipo <select value={cue.kind} onChange={e => editCue(index, { kind: e.target.value as Cue["kind"] })}><option value="voice">Fala</option><option value="reading">Texto legível</option></select></label>
+        <label>Descrição <input maxLength={200} value={cue.label} onChange={e => editCue(index, { label: e.target.value })} /></label>
+        <label>Início <input type="number" min={0} value={cue.startFrame} onChange={e => editCue(index, { startFrame: Number(e.target.value) })} /></label>
+        <label>Fim <input type="number" min={1} value={cue.endFrame} onChange={e => editCue(index, { endFrame: Number(e.target.value) })} /></label>
+        <button type="button" onClick={() => setCues(rows => rows.filter((_, i) => i !== index))}>Remover marcação</button>
+      </fieldset>)}
+      <button type="button" onClick={() => setCues(rows => [...rows, { clipIndex: 0, kind: "voice", label: "Narração", startFrame: 0, endFrame: 30 }])}>Adicionar intervalo</button>{" "}
+      <button type="button" disabled={!assembly || working} onClick={() => void run("timing")}>Verificar e salvar tempos</button>
+    </details>
+    <details>
+      <summary>Prévia de emenda</summary>
+      <label>Entre cenas <select value={emenda} onChange={e => setEmenda(Number(e.target.value))}>
+        {(assembly?.clips || []).slice(1).map((_: unknown, index: number) => <option key={index} value={index + 1}>{index + 1} e {index + 2}</option>)}
+      </select></label>{" "}
+      <button type="button" disabled={working || !assembly || emenda >= assembly.clips.length} onClick={() => void run("preview", { cutIndex: emenda })}>Gerar prévia</button>
+    </details>
+    <details>
+      <summary>Voz, trilha, efeitos e ambiente</summary>
+      {layers.map((layer, index) => <fieldset className="my-2 flex flex-wrap gap-3" key={index}>
+        <legend>Faixa {index + 1}</legend>
+        <label>Material <select value={layer.assetId} onChange={e => editLayer(index, { assetId: e.target.value })}>
+          <option value="">Selecione o áudio</option>
+          {sourceOptions.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+        </select></label>
+        <label>Tipo <select value={layer.role} onChange={e => editLayer(index, { role: e.target.value as Layer["role"] })}>
+          <option value="voice">Voz</option><option value="music">Trilha</option><option value="effects">Efeito</option><option value="ambience">Ambiente</option>
+        </select></label>
+        <label>Entrada em quadros <input type="number" min={0} value={layer.offsetFrames} onChange={e => editLayer(index, { offsetFrames: Number(e.target.value) })} /></label>
+        <label>Volume em dB <input type="number" min={-60} max={12} step={0.5} value={layer.gainDb} onChange={e => editLayer(index, { gainDb: Number(e.target.value) })} /></label>
+        <button type="button" disabled={working || !assembly || !layer.assetId} onClick={() => void run("mix", { layers: [layer] })}>Ouvir faixa isolada</button>
+        <button type="button" onClick={() => setLayers(rows => rows.filter((_, i) => i !== index))}>Remover faixa</button>
+      </fieldset>)}
+      <button type="button" disabled={layers.length >= 16} onClick={() => setLayers(rows => [...rows, { assetId: "", role: "voice", offsetFrames: 0, gainDb: 0 }])}>Adicionar faixa</button>{" "}
+      <button type="button" disabled={working || !assembly || !layers.length || layers.some(layer => !layer.assetId)} onClick={() => void run("mix", { layers })}>Preparar mixagem</button>
+    </details>
+    <details>
+      <summary>Renderizar cena programática</summary>
+      <p>Use Python com Pillow ou JavaScript com Chromium. Exporte PNGs numerados a partir de 000000.png em SCENE_OUTPUT.</p>
+      {history && !history.sceneAvailable && <p>Renderizador isolado indisponível neste ambiente.</p>}
+      <div className="flex flex-wrap gap-3">
+        <label>Runtime <select value={program.runtime} onChange={e => setProgram({ ...program, runtime: e.target.value as Program["runtime"] })}><option value="python">Python</option><option value="node">Node.js</option></select></label>
+        {(["width", "height"] as const).map(key => <label key={key}>{key === "width" ? "Largura" : "Altura"} <select value={program[key]} onChange={e => setProgram({ ...program, [key]: Number(e.target.value) })}>
+          {[480, 720, 854, 1080, 1920].map(value => <option key={value} value={value}>{value}</option>)}
+        </select></label>)}
+        <label>Quadros <input type="number" min={1} max={300} value={program.frames} onChange={e => setProgram({ ...program, frames: Number(e.target.value) })} /></label>
+        {program.runtime === "node" && ["three", "gsap"].map(name => <label key={name}><input type="checkbox" checked={program.packages.includes(name)} onChange={e => setProgram({ ...program, packages: e.target.checked ? [...program.packages, name] : program.packages.filter(item => item !== name) })} /> {name}</label>)}
+      </div>
+      <label className="grid gap-1">Código da cena <textarea className="font-mono" rows={6} maxLength={32000} value={program.code} onChange={e => setProgram({ ...program, code: e.target.value })} /></label>
+      <button type="button" disabled={working || !history?.sceneAvailable || !program.code.trim()} onClick={() => void run("scene", { program })}>Renderizar e salvar cena</button>
+    </details>
+    <h4 className="font-semibold">Histórico do projeto</h4>
+    {comparison.length > 0 && <CompareMedia root={root} selections={comparison} />}
+    {items.map(item => {
+      const stale = item.stale || (!!assembly && JSON.stringify(item.input.request.assembly) !== JSON.stringify(assembly));
+      return <details key={item.id} className="border-b border-current/20 pb-2">
+        <summary>{labelFor[item.operation]} · {statusFor[item.status] || item.status} · revisão {item.documentRevision} · {new Date(item.createdAt).toLocaleString("pt-BR")}{stale ? " · montagem diferente da atual" : ""}</summary>
+        {item.result.error && <p role="alert">{item.result.error}</p>}
+        {item.operation === "claude" && <p>Consumo {money(item.costUsd)}{item.reservedUsd > 0 ? ` · reservado ${money(item.reservedUsd)}` : ""}</p>}
+        {item.result.direction && <p className="whitespace-pre-wrap">{item.result.direction}</p>}
+        {item.result.consulted?.length ? <p>Guias consultados: {item.result.consulted.map(card => card.id).join(", ")}</p> : null}
+        {item.result.scenes?.map(scene => <div key={scene.clipIndex}>
+          <p>Cena {scene.clipIndex + 1} · {seconds(scene.startFrame)} a {seconds(scene.endFrame)}</p>
+          {(["voice", "reading"] as const).map(kind => {
+            const notes = scene.cues.filter(cue => cue.kind === kind);
+            return notes.length ? <ul key={kind}>{notes.map((cue, index) => <li key={index}>
+              {cue.label} ({kind === "voice" ? "fala" : "leitura"}) · {seconds(cue.durationFrames)}
+              {cue.beforeFrames > 0 ? ` · começa ${seconds(cue.beforeFrames)} antes` : ""}
+              {cue.afterFrames > 0 ? ` · cruza a saída em ${seconds(cue.afterFrames)}` : ` · ${seconds(cue.holdFrames)} até a saída`}
+            </li>)}</ul> : <p key={kind}>{kind === "voice" ? "Tempo de fala" : "Tempo de leitura"} desconhecido.</p>;
+          })}
+        </div>)}
+        {pending.has(item.status) && <button type="button" disabled={item.status === "cancel_requested"} onClick={() => {
+          void apiFetch(`${root}/${item.id}/cancel`, { method: "POST" }).then(refresh).catch(cause => setError(cause.message));
+        }}>Cancelar revisão</button>}
+        {item.result.proposedPlan != null && <button type="button" onClick={() => {
+          onPlan(JSON.stringify(item.result.proposedPlan, null, 2));
+          setCues(readPlan(JSON.stringify(item.result.proposedPlan)).cues || []);
+        }}>Aplicar plano do Claude ao rascunho</button>}
+        {item.status === "succeeded" && <button type="button" aria-pressed={prior === item.id} onClick={() => {
+          setPrior(item.id);
+          setCues(item.input.request.cues);
+          setLayers(item.input.request.layers);
+        }}>Usar como ponto de partida</button>}
+        {item.input.request.assembly != null && <button type="button" onClick={() => onPlan(JSON.stringify({
+          assembly: item.input.request.assembly, cues: item.input.request.cues,
+        }, null, 2))}>Recuperar montagem desta revisão</button>}
+        {item.result.media?.map(media => <div className="flex flex-wrap gap-2" key={media.assetId}>
+          <span>{media.title}</span>
+          <button type="button" onClick={() => setComparison(now => now.some(x => x.media.assetId === media.assetId)
+            ? now.filter(x => x.media.assetId !== media.assetId)
+            : [...now.filter(x => x.media.kind === media.kind).slice(-1), { revision: item.id, media }])}>Alternar na comparação</button>
+          {media.kind === "audio" && assembly && <button type="button" onClick={() => onPlan(JSON.stringify({ assembly: { ...assembly, audioAssetId: media.assetId }, cues }, null, 2))}>Usar áudio no plano</button>}
+          {item.operation === "scene" || item.operation === "claude" ? <code>{media.assetId}</code> : null}
+        </div>)}
+      </details>;
+    })}
+    {((cursor ?? history?.next) || "") && <button type="button" onClick={() => void loadOlder()}>Carregar revisões anteriores</button>}
+  </section>;
+}
+
+function CompareMedia({ root, selections }: { root: string; selections: { revision: string; media: Media }[] }) {
+  const [choice, setChoice] = React.useState(0);
+  const [source, setSource] = React.useState("");
+  const [error, setError] = React.useState("");
+  const player = React.useRef<HTMLMediaElement | null>(null);
+  const playhead = React.useRef(0);
+  const playing = React.useRef(false);
+  const selected = selections[choice] || selections[0];
+  const path = `${root}/${selected.revision}/${selected.media.assetId}/content`;
+  React.useEffect(() => {
+    let url = "";
+    const controller = new AbortController();
+    setSource("");
+    setError("");
+    void apiFetchBlob(path, controller.signal).then(blob => {
+      if (!controller.signal.aborted) { url = URL.createObjectURL(blob); setSource(url); }
+    }).catch(() => { if (!controller.signal.aborted) setError("Não foi possível abrir a mídia."); });
+    return () => { controller.abort(); if (url) URL.revokeObjectURL(url); };
+  }, [path]);
+  const props = {
+    controls: true,
+    src: source,
+    onLoadedMetadata: (event: React.SyntheticEvent<HTMLMediaElement>) => {
+      const media = event.currentTarget;
+      media.currentTime = Math.min(playhead.current, media.duration || 0);
+      if (playing.current) void media.play().catch(() => {});
+    },
+  };
+  return <div className="space-y-2">
+    {selections.map((item, index) => <button className="mr-3" type="button" key={item.media.assetId} aria-pressed={item === selected} onClick={() => {
+      playhead.current = player.current?.currentTime || 0;
+      playing.current = player.current?.paused === false;
+      setChoice(index);
+    }}>{index === 0 ? "A" : "B"} · {item.media.title}</button>)}
+    {error && <p role="alert">{error}</p>}
+    {source && (selected.media.kind === "audio"
+      ? <audio {...props} ref={node => { player.current = node; }} />
+      : <video className="max-h-72" {...props} ref={node => { player.current = node; }} />)}
+  </div>;
+}

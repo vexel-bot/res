@@ -2,6 +2,16 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 03/12/2026 · Direção audiovisual no estúdio
+
+A Clicko registra revisões por projeto. O estúdio mede tempos de fala e leitura, prepara prévias de emenda, compara arquivos e cria mixagens por faixa. O renderizador de cenas usa um contêiner Linux isolado. A integração Anthropic lê o repertório sob demanda e reserva o custo antes de cada chamada.
+
+Verificação em Windows com MoneyPrinterTurbo e Docker Linux. Testados histórico, escopo de projeto, limites com resposta Anthropic simulada, prévia com áudio, mixagem e cenas 2D e 3D. Gasto de API de US$ 0. A avaliação com Claude real depende da configuração da credencial para o espaço de teste. Veja [[Estúdio de Vídeo]].
+
+## 03/12/2026 · Guias de motion para Claude Code
+
+Instalados localmente no Windows 75 guias de 10 coleções. Conferidos nomes distintos, descrições, cabeçalhos YAML e registro de origem. Duas variantes de lower-thirds preservadas. Sem execução de serviços externos, chamadas pagas ou publicação dos pacotes. Uso pelo modelo e resultado audiovisual ainda pendentes. Veja [[Estúdio de Vídeo]].
+
 ## 02/12/2026 — README reorganizado e devlog por commit
 
 - **Mudança.** O README da raiz foi refeito: logo, shields, stack, arquitetura, estrutura de pastas, scripts, versionamento SemVer e um bloco de devlog com um dropdown por commit (autor, versão, link e arquivos). O conteúdo antigo foi preservado em `docs/historico/README-anterior.md`, com os links ajustados. O `CHANGELOG.md` ganhou o bloco de versões automático acima do histórico anterior.

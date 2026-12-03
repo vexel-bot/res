@@ -1,6 +1,10 @@
 # Estúdio de Vídeo
 
-**Fluxo principal.** O usuário preenche o briefing e envia os materiais. O Claude dirige a edição e pode criar cenas à parte. A Clicko recebe manualmente o plano do Claude, guarda os dados do trabalho e passa ao MoneyPrinterTurbo os clipes preparados para montagem. O resultado fica disponível no projeto para download.
+**Fluxo principal.** O usuário preenche o briefing e envia os materiais. Em **Direção audiovisual**, pode pedir uma revisão ao Claude pela API, conferir tempos, gerar prévias de emenda, comparar mixagens e renderizar cenas programáticas. O histórico guarda os dados de cada revisão. O MoneyPrinterTurbo monta os clipes preparados e entrega o MP4 no projeto. A importação de um plano continua disponível.
+
+## Motion local no Claude Code
+
+Em 03/12/2026, 75 guias foram instalados localmente em `.claude/skills`, com origem e revisão em CLICKO-SOURCE.txt. Abrir o Claude Code na raiz do repositório e consultar /skills. Exemplos de comandos incluem /bang-motion, /cinetic e /motionmaxxing. O briefing exportado e a API não carregam esses arquivos automaticamente. OpenChatCut requer aplicativo próprio. A instalação dos guias não instala motores, serviços ou dependências de renderização.
 
 | Etapa | Responsabilidade | Código |
 |---|---|---|
@@ -34,7 +38,23 @@ O tipo de oferta (produto, serviço ou evento) orienta a demonstração. O momen
 
 O registro usa o serviço de copy versionada existente. A geração ocorre sob demanda em `POST /api/ai/generate-video-ad-copy` e usa o provedor KLIC com as permissões e a admissão financeira da Clicko.
 
-## Verificação e continuidade
+## Direção audiovisual e histórico
+
+- **Voz e leitura.** Importe marcações junto ao campo `cues` do plano ou informe os intervalos no estúdio. Os quadros são absolutos na montagem. A análise mede a fala e a permanência do texto de forma independente. Um intervalo vazio significa que a medição está pendente. Confira a compreensão por escuta humana.
+- **Prévia da emenda.** Escolha um corte para ver até 1,5 s de cada lado, com a mesma preparação de clipes do MoneyPrinterTurbo e áudio recortado pela mesma base de tempo. Reabra uma versão pelo histórico para recuperar seu plano.
+- **Som.** Defina faixa, entrada em quadros e ganho. Compare até duas mídias no mesmo ponto de reprodução. A mixagem WAV dura exatamente o tempo da montagem. Escolher o áudio atualiza o rascunho.
+- **Motion.** O renderizador recebe código Python ou JavaScript e faz um MP4 com os PNGs da cena. As tentativas registram código, imagem utilizada e arquivos resultantes. A imagem Linux contém Pillow, FFmpeg, Chromium e um cache de pacotes npm com versões e integridade no lockfile. Node pode instalar Three.js e GSAP automaticamente no contêiner offline. Ampliações do catálogo de bibliotecas exigem atualizar a imagem verificada.
+- **Claude.** O servidor entrega um índice curto, permite leitura de guias sob demanda e extração de quadros dos materiais do projeto. A revisão registra os guias consultados, o plano proposto e o consumo. O modelo pode pedir a renderização de uma cena quando o ambiente estiver habilitado. A análise de voz e mixagem usa marcações e escuta humana para conferência.
+
+### Configuração da avaliação
+
+1. Aplique a migração `0028_video_direction_revisions` no banco. O perfil DEV cria as tabelas no início.
+2. Para cenas, construa `docker build -t clicko-direction-render:local workers/direction-render`. Configure `CLICKO_DIRECTION_RENDER_IMAGE` com o ID SHA-256 local da imagem em um host dedicado com Docker. O estúdio passa o código e somente os materiais permitidos ao contêiner sem rede. Configure o serviço antes de expor a execução a colaboradores.
+3. Para avaliação real, configure `CLICKO_DIRECTION_WORKSPACE_ID` e uma credencial server-side `ANTHROPIC_API_KEY` ou uma conexão Anthropic direta existente no mesmo espaço. O modelo do teste é o Haiku 4.5. O teto acumulado de US$ 2 cobre voz, cortes e som. Os valores por fase são, respectivamente, US$ 0,50, US$ 0,75 e US$ 0,75. Motion fica sem verba paga nesta divisão. Uma redistribuição aprovada pode ser informada em `CLICKO_DIRECTION_PHASE_CAPS`, em milionésimos de dólar, com as chaves `voice`, `cuts`, `sound` e `motion`.
+4. Para disponibilizar os guias instalados fora do repositório, configure `CLICKO_DIRECTION_SKILLS_DIR` com o diretório de competências autorizado. O índice lê a instalação local do projeto por padrão e requer `CLICKO-SOURCE.txt` para cada guia externo. Os cinco cartões do cofre audiovisual acompanham o backend. Os 75 pacotes locais precisam ser provisionados no ambiente que executa a API.
+5. O histórico mantém a reserva de uma chamada de resultado desconhecido. Em caso de interrupção, inicie outra revisão a partir da versão salva. Consulte o consumo na Anthropic para reconciliar a tentativa.
+
+### Verificação anterior do estúdio
 
 O fluxo local foi validado em navegador e API. Houve teste real do worker em Linux e download de materiais de projeto antigo com as rotas Craft desativadas. A instalação e a validação no ambiente publicado seguem como próximas etapas. Consulte o [[Roadmap]], o [[Devlog]] e o [guia operacional](https://github.com/vexel-bot/res/blob/main/docs/studios/MONEYPRINTERTURBO.md).
 

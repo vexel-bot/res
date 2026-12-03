@@ -13,6 +13,7 @@ from .routers import (
     studio_project_avatar,
     studio_project_narration,
     studio_video,
+    studio_direction,
     studios,
 )
 from .config import get_settings
@@ -25,6 +26,7 @@ def include_studio_routes(app):
         studio_ad_materials.router,
         studio_department.router,
         studio_video.router,
+        studio_direction.router,
         studio_video.archive_router,
         studio_openrouter_media.router,
         studio_agents.router,

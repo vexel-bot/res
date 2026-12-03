@@ -1,9 +1,13 @@
 # Roadmap
 
-Atualizado em 28/11/2026. Cada item precisa de uma evidência de conclusão. Quando a entrega se divide por ambiente, registre o estado de cada um.
+Atualizado em 03/12/2026. Cada item precisa de uma evidência de conclusão. Quando a entrega se divide por ambiente, registre o estado de cada um.
 
 | Entrega | Estado | Evidência ou critério de aceite |
 |---|---|---|
+| Guias de motion no Claude Code | Instalação local verificada | 75 guias. Pendente validar seleção pelo Claude e renderização. Veja [[Estúdio de Vídeo]] |
+| Histórico e integração Claude | Verificados com API simulada | Guarda revisões e guias consultados. Falta configurar credencial de avaliação e comparar decisões do Claude real |
+| Voz, emendas e direção sonora | Validados localmente | Marcações por quadro, prévia com clipes e áudio reais e mixagem com faixas independentes |
+| Motion programático | Validado localmente | Cenas 2D e 3D no contêiner. Falta habilitar o ambiente publicado e avaliar a revisão autônoma |
 | Montagem de vídeo com MoneyPrinterTurbo | Validada localmente | Criar projeto, enviar clipes, montar e baixar o MP4. Conferir o quadro do corte e a sincronia do áudio. Veja [[Estúdio de Vídeo]] |
 | Consulta e download de projetos antigos | Validada localmente | Um projeto antigo real abriu para consulta e entregou os arquivos com as rotas Craft desativadas |
 | Roteiro, decupagem e som no briefing do Claude | Exportação validada localmente | O JSON leva orientação de roteiro, exemplos por objetivo e as técnicas selecionadas. Ensaio de transferência ao Claude e primeira exibição de novas variantes seguem como validação editorial. Veja [[Estúdio de Vídeo]] |

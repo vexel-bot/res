@@ -65,7 +65,10 @@ def test_video_material_upload_reuses_workspace_library_and_document_asset_refer
     content = b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=")
     with TestClient(app) as client:
         workspace = client.get("/api/v1/studios/v1/bridge/session", headers=auth).json()["workspace"]["id"]
-        upload = client.post("/api/v1/studios/v1/craft/assets", params={"workspace_id": workspace, "title": "material.png", "filename": "material.png", "media_type": "image/png"}, headers={**auth, "Content-Type": "image/png"}, content=content)
+        upload = client.post(
+            "/api/v1/assets/upload", headers=auth, data={"workspace_id": workspace, "title": "material.png"},
+            files={"file": ("material.png", content, "image/png")},
+        )
         assert upload.status_code == 201, upload.text
         asset = upload.json()
         payload = draft(workspace)
