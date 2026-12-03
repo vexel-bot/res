@@ -1,0 +1,94 @@
+{
+  "version": "0.0.0",
+  "lastSha": "931b006d03a703d4d827bd9f1ad1fe81797e0430",
+  "entries": [
+    {
+      "sha": "931b006d03a703d4d827bd9f1ad1fe81797e0430",
+      "version": "0.0.0",
+      "previousVersion": "0.0.0",
+      "date": "2026-12-02T18:22:52-03:00",
+      "author": "Raphael Sparda",
+      "login": "raphasparda",
+      "type": "docs",
+      "scope": "readme",
+      "breaking": false,
+      "subject": "stack em tabela e remove emojis",
+      "body": "- Stack e ferramentas em tabela com camada, ícones e detalhes\n- Remove emojis dos títulos e do dropdown de quebra de compatibilidade\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>",
+      "fileCount": 2,
+      "files": [
+        {
+          "status": "M",
+          "path": "README.md"
+        },
+        {
+          "status": "M",
+          "path": "scripts/devlog.mjs"
+        }
+      ]
+    },
+    {
+      "sha": "d92ce3f08e62f7aad6d4f1b2131360c7a2e4ae4c",
+      "version": "0.0.0",
+      "previousVersion": "0.0.0",
+      "date": "2026-12-02T18:21:35-03:00",
+      "author": "Raphael Sparda",
+      "login": "raphasparda",
+      "type": "docs",
+      "scope": "readme",
+      "breaking": false,
+      "subject": "enxuga seções, adiciona ícones na stack e sobe o devlog",
+      "body": "- Remove Arquitetura, Estrutura, Começando, Scripts e Verificação\n- Stack com ícones por camada\n- Devlog em dropdown movido para o topo\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>",
+      "fileCount": 1,
+      "files": [
+        {
+          "status": "M",
+          "path": "README.md"
+        }
+      ]
+    },
+    {
+      "sha": "807a4e46c0f068eba0fe206392019e184adeb581",
+      "version": "0.0.0",
+      "previousVersion": "0.0.0",
+      "date": "2026-12-02T18:17:35-03:00",
+      "author": "Raphael Sparda",
+      "login": "raphasparda",
+      "type": "docs",
+      "scope": null,
+      "breaking": false,
+      "subject": "reorganiza o README e adiciona devlog e versionamento automáticos",
+      "body": "- README com logo, shields, stack, arquitetura, scripts e versionamento\n- Conteúdo anterior preservado em docs/historico/README-anterior.md\n- Workflow e script de devlog por commit com SemVer e tags\n- CHANGELOG com bloco de versões automático\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>",
+      "fileCount": 7,
+      "files": [
+        {
+          "status": "A",
+          "path": ".github/workflows/devlog.yml"
+        },
+        {
+          "status": "M",
+          "path": "CHANGELOG.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "README.md"
+        },
+        {
+          "status": "A",
+          "path": "docs/historico/README-anterior.md"
+        },
+        {
+          "status": "A",
+          "path": "scripts/devlog.mjs"
+        },
+        {
+          "status": "A",
+          "path": "scripts/devlog.test.mjs"
+        }
+      ]
+    }
+  ]
+}

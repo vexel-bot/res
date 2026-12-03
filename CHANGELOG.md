@@ -3,7 +3,11 @@
 Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workflows/devlog.yml), seguindo [SemVer](https://semver.org/lang/pt-BR/) e Conventional Commits. Não edite o bloco abaixo à mão.
 
 <!-- versions:start -->
-_Sem versões registradas ainda._
+## [0.0.0] — 02/12/2026
+
+- Documentação · **readme:** stack em tabela e remove emojis ([`931b006`](https://github.com/vexel-bot/res/commit/931b006d03a703d4d827bd9f1ad1fe81797e0430)) — Raphael Sparda (@raphasparda)
+- Documentação · **readme:** enxuga seções, adiciona ícones na stack e sobe o devlog ([`d92ce3f`](https://github.com/vexel-bot/res/commit/d92ce3f08e62f7aad6d4f1b2131360c7a2e4ae4c)) — Raphael Sparda (@raphasparda)
+- Documentação · reorganiza o README e adiciona devlog e versionamento automáticos ([`807a4e4`](https://github.com/vexel-bot/res/commit/807a4e46c0f068eba0fe206392019e184adeb581)) — Raphael Sparda (@raphasparda)
 <!-- versions:end -->
 
 ---

@@ -32,7 +32,78 @@
 Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link do commit e arquivos alterados. Clique para abrir. Os 15 mais recentes ficam aqui; o histórico completo por versão está no [CHANGELOG](CHANGELOG.md). Este bloco é regenerado pelo workflow, não edite à mão.
 
 <!-- devlog:start -->
-_O primeiro registro aparece aqui depois do próximo push na `main`._
+<details>
+<summary><b>v0.0.0</b> · 02/12/2026 · Documentação(readme): stack em tabela e remove emojis — <i>Raphael Sparda (@raphasparda)</i></summary>
+
+- **Autor:** Raphael Sparda (@raphasparda)
+- **Commit:** [`931b006d0`](https://github.com/vexel-bot/res/commit/931b006d03a703d4d827bd9f1ad1fe81797e0430)
+- **Versão:** `0.0.0` (sem mudança de versão)
+- **Tipo:** Documentação · escopo `readme`
+
+**Descrição**
+
+> - Stack e ferramentas em tabela com camada, ícones e detalhes
+> - Remove emojis dos títulos e do dropdown de quebra de compatibilidade
+> 
+> Co-Authored-By: Claude Sonnet 5.5 &lt;noreply@anthropic.com&gt;
+
+**Arquivos (2)**
+
+- alterado: `README.md`
+- alterado: `scripts/devlog.mjs`
+
+</details>
+
+<details>
+<summary><b>v0.0.0</b> · 02/12/2026 · Documentação(readme): enxuga seções, adiciona ícones na stack e sobe o devlog — <i>Raphael Sparda (@raphasparda)</i></summary>
+
+- **Autor:** Raphael Sparda (@raphasparda)
+- **Commit:** [`d92ce3f08`](https://github.com/vexel-bot/res/commit/d92ce3f08e62f7aad6d4f1b2131360c7a2e4ae4c)
+- **Versão:** `0.0.0` (sem mudança de versão)
+- **Tipo:** Documentação · escopo `readme`
+
+**Descrição**
+
+> - Remove Arquitetura, Estrutura, Começando, Scripts e Verificação
+> - Stack com ícones por camada
+> - Devlog em dropdown movido para o topo
+> 
+> Co-Authored-By: Claude Sonnet 5.5 &lt;noreply@anthropic.com&gt;
+
+**Arquivos (1)**
+
+- alterado: `README.md`
+
+</details>
+
+<details>
+<summary><b>v0.0.0</b> · 02/12/2026 · Documentação: reorganiza o README e adiciona devlog e versionamento automáticos — <i>Raphael Sparda (@raphasparda)</i></summary>
+
+- **Autor:** Raphael Sparda (@raphasparda)
+- **Commit:** [`807a4e46c`](https://github.com/vexel-bot/res/commit/807a4e46c0f068eba0fe206392019e184adeb581)
+- **Versão:** `0.0.0` (sem mudança de versão)
+- **Tipo:** Documentação
+
+**Descrição**
+
+> - README com logo, shields, stack, arquitetura, scripts e versionamento
+> - Conteúdo anterior preservado em docs/historico/README-anterior.md
+> - Workflow e script de devlog por commit com SemVer e tags
+> - CHANGELOG com bloco de versões automático
+> 
+> Co-Authored-By: Claude Sonnet 5.5 &lt;noreply@anthropic.com&gt;
+
+**Arquivos (7)**
+
+- adicionado: `.github/workflows/devlog.yml`
+- alterado: `CHANGELOG.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- alterado: `README.md`
+- adicionado: `docs/historico/README-anterior.md`
+- adicionado: `scripts/devlog.mjs`
+- adicionado: `scripts/devlog.test.mjs`
+
+</details>
 <!-- devlog:end -->
 
 > Contexto e evidências por entrega ficam no [devlog narrativo](Clicko%20-%20Desenvolvimento/03%20Hist%C3%B3rico/Devlog.md) do cofre.
