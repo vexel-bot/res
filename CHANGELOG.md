@@ -3,6 +3,10 @@
 Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workflows/devlog.yml), seguindo [SemVer](https://semver.org/lang/pt-BR/) e Conventional Commits. Não edite o bloco abaixo à mão.
 
 <!-- versions:start -->
+## [0.2.1] — 03/12/2026
+
+- Correção · **video:** aplica teto aprovado à avaliação com Claude ([`3277628`](https://github.com/vexel-bot/res/commit/3277628fcbf25665501820eb9ad172105052a334)) — Codex (@codex)
+
 ## [0.2.0] — 03/12/2026
 
 - Funcionalidade · **video:** completa validação do plano audiovisual ([`de018bb`](https://github.com/vexel-bot/res/commit/de018bb26066ec1c1d8c0c0cb22cde1b07e433bc)) — Codex (@codex)
