@@ -2,6 +2,16 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 04/12/2026 · Proteção do pacote público e motor de montagem
+
+O relatório interno foi retirado da distribuição e preservado em armazenamento local restrito. O build rejeita documentos de escritório, PDFs e links simbólicos no diretório de arquivos públicos. O worker de mídia deixou de provisionar o ZIP do MoneyPrinterTurbo e o Python associado, que incluía o pacote de legendas khatt.
+
+O Estúdio prepara as cenas e concatena seus fluxos de vídeo com FFmpeg, preservando o contrato de montagem e os IDs dos projetos. O resultado registra o motor e os tempos das etapas. O subprocesso de montagem verifica o cancelamento durante a execução. A recuperação local aceita trabalhar com registros sem um PID válido.
+
+Validação em Windows pelo navegador e pela API, além de montagem no worker Linux isolado. A Clicko exportou Fases da Lua com 450 quadros a 30 fps e manteve a faixa de áudio alinhada. A verificação do pacote publicado, a homologação da fila e o acompanhamento de uma liberação para clientes continuam em aberto. Veja [[Estúdio de Vídeo]] e [[Roadmap]].
+
+Em 20 execuções por motor para o vídeo de 15 segundos, a mediana de render caiu de 18,94 s para 6,97 s e o p95 caiu de 27,30 s para 10,94 s. Incluindo a checagem de quadros, a concatenação caiu de 10,31 s para 0,30 s na mediana. Os 80 MP4 produzidos nos dois cenários decodificaram até o fim. A amostra de Lua preservou o áudio decodificado. O worker Linux local ocupa 1,75 GB diante dos 2,62 GB da imagem anterior. Esses números descrevem o ambiente local.
+
 ## 03/12/2026 · Teto para a avaliação A/B com Claude
 
 A Clicko aceita um teto explícito de até US$ 3 nessa avaliação, mantendo o padrão anterior de US$ 2. As chamadas usam a tarifa padrão e o limite contabiliza o consumo e as reservas pendentes. Uma resposta HTTP 401 da Anthropic agora identifica o bloqueio de autenticação e libera a reserva da chamada recusada. O comportamento foi verificado em testes simulados. Veja [[Estúdio de Vídeo]].

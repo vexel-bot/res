@@ -1,4 +1,4 @@
-# Montagem de vídeo com MoneyPrinterTurbo
+# Montagem de vídeo da Clicko
 
 Na Clicko, abra **Studios → Vídeo → Criar Vídeo** e salve o briefing. Baixe o briefing para o Claude. Ele pode decidir o ritmo, escrever o roteiro, escolher materiais e criar cenas à parte. Envie os clipes prontos e a mixagem final à Clicko, passe os IDs ao Claude e cole o plano devolvido na tela do projeto. O pedido também pode ser enviado pela API autenticada do Studio.
 
@@ -8,8 +8,10 @@ Projetos antigos aparecem para consulta. O download usa o mesmo armazenamento e 
 
 ## Executar
 
-- **Local.** No ambiente Python 3.11 da Clicko, execute `python backend/scripts/provision_moneyprinterturbo.py`. A montagem também requer FFmpeg e ffprobe. Inicie a Clicko pelo perfil local existente.
-- **Produção.** Construa `workers/media-cpu/Dockerfile` no contexto do repositório. Substitua o processo que atende a fila `studio.media.cpu` pelo novo worker, valide a montagem e configure `STUDIO_MONEYPRINTERTURBO_WORKER_ENABLED=true` no serviço da API com filas isoladas. O worker já inclui a revisão do MoneyPrinterTurbo. O endpoint autenticado `/api/v1/studios/v1/video/assembly-capability` mostra se a API aceita novos trabalhos.
-- **Verificação.** Execute `python -m pytest backend/tests/test_moneyprinterturbo_assembly.py` com `PYTHONPATH=backend`. O teste verifica corte, áudio, reenvio, download e isolamento entre clientes.
+- **Local.** Inicie a Clicko pelo perfil local com FFmpeg e ffprobe disponíveis. O motor usa o codificador libx264.
+- **Publicação.** Construa `workers/media-cpu/Dockerfile`. Valide o novo worker e a API na fila `studio.media.cpu` em homologação antes de promover o par. A configuração existente `STUDIO_MONEYPRINTERTURBO_WORKER_ENABLED` continua controlando a admissão com filas isoladas. O endpoint autenticado `/api/v1/studios/v1/video/assembly-capability` informa a disponibilidade. Confirme `engine: ffmpeg.assembly-v1` no primeiro job concluído após cada troca de ambiente.
+- **Verificação.** Execute `python -m pytest backend/tests/test_video_assembly.py` com `PYTHONPATH=backend`. O teste cobre corte, áudio, reenvio, download, cancelamento de processo e isolamento entre clientes.
 
-O endpoint `POST /api/v1/studios/v1/video/documents/{documentId}/assemblies` recebe `expectedRevision`, `assembly` e o cabeçalho `Idempotency-Key`. A Clicko guarda o plano e os checksums dos materiais antes de encaminhar o trabalho. A montagem usa o concatenador do MoneyPrinterTurbo com os clipes já enquadrados e cortados. Isso preserva os tempos definidos pelo Claude.
+O endpoint `POST /api/v1/studios/v1/video/documents/{documentId}/assemblies` recebe `expectedRevision`, `assembly` e o cabeçalho `Idempotency-Key`. A Clicko guarda o plano e os checksums dos materiais. O worker prepara cada cena a 30 fps, concatena as cenas por cópia de fluxo e aplica a mixagem. O resultado registra o motor e os tempos de preparo, concatenação e aplicação da faixa. O identificador persistido `moneyprinterturbo` continua identificando o contrato de montagem nos projetos e jobs existentes.
+
+O worker deixou de provisionar o ZIP do MoneyPrinterTurbo, o pacote `khatt` e o ambiente Python associado. Para suspender novas montagens durante uma intervenção em produção, desabilite a admissão e preserve os arquivos do acervo. Um retorno à imagem antiga exige validar a cadeia de dependências dela.

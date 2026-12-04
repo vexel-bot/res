@@ -14,7 +14,7 @@ from pydantic import Field
 from typing import Literal
 
 from ...domain.studios.contracts import StudioContract
-from .moneyprinterturbo import verify_video
+from .assembly_ffmpeg import verify_video
 from .timeline_ffmpeg import probe
 
 

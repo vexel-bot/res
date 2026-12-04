@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 
 from .media_runtime import resolve_tool
-from .moneyprinterturbo import FPS, render
+from .assembly_ffmpeg import FPS, render
 from .timeline_ffmpeg import probe
 from ...domain.studios.video_direction import cut_window
 

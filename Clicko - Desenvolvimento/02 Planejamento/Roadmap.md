@@ -1,6 +1,6 @@
 # Roadmap
 
-Atualizado em 03/12/2026. Cada item precisa de uma evidência de conclusão. Quando a entrega se divide por ambiente, registre o estado de cada um.
+Atualizado em 04/12/2026. Cada item precisa de uma evidência de conclusão. Quando a entrega se divide por ambiente, registre o estado de cada um.
 
 | Entrega | Estado | Evidência ou critério de aceite |
 |---|---|---|
@@ -8,14 +8,14 @@ Atualizado em 03/12/2026. Cada item precisa de uma evidência de conclusão. Qua
 | Histórico e integração Claude | Verificados com API simulada | Guarda revisões e guias consultados. Falta configurar credencial de avaliação e comparar decisões do Claude real |
 | Voz, emendas e direção sonora | Validados localmente | Marcação em milissegundos, janela ajustável, áudio alinhado ao exportado e escolha de mixagem com justificativa. Falta avaliação por escuta humana |
 | Motion programático | Validado localmente | Cenas 2D e 3D no contêiner e montagem A/B de Lua com 15 s e áudio idêntico. Falta habilitar o ambiente publicado e avaliar a revisão autônoma |
-| Montagem de vídeo com MoneyPrinterTurbo | Validada localmente | Criar projeto, enviar clipes, montar e baixar o MP4. Conferir o quadro do corte e a sincronia do áudio. Veja [[Estúdio de Vídeo]] |
+| Correções urgentes da distribuição e das dependências | Validadas no build local | Relatório interno fora dos arquivos públicos e proteção de build. O worker FFmpeg dispensa ZIP do MoneyPrinterTurbo e pacote khatt. Falta verificar a versão em produção e o cache publicado |
+| Montagem de vídeo com o motor FFmpeg da Clicko | Validada em ambiente local | Exportação de Fases da Lua pelo navegador, teste do worker Linux, formatos de tela, corte, faixa de áudio, cancelamento e reenvio. Veja [[Estúdio de Vídeo]] |
 | Consulta e download de projetos antigos | Validada localmente | Um projeto antigo real abriu para consulta e entregou os arquivos com as rotas Craft desativadas |
 | Roteiro, decupagem e som no briefing do Claude | Exportação validada localmente | O JSON leva orientação de roteiro, exemplos por objetivo e as técnicas selecionadas. Ensaio de transferência ao Claude e primeira exibição de novas variantes seguem como validação editorial. Veja [[Estúdio de Vídeo]] |
 | Estratégia e copy para anúncios em vídeo | Implementada no estúdio | Contexto por oferta e momento do público, evidências, duas aberturas e entrega da versão salva ao Claude. A qualidade de uma redação pelo provedor e sua recepção em vídeo ficam para ensaio editorial. Veja [[Estúdio de Vídeo]] |
 | Retirada de Crafts e HeyGem no Docker local | Concluída | Remoção das imagens e do contêiner remanescente. A evidência e o contexto estão no [[Devlog]] |
 
-Veja [[Plano de evolução audiovisual da Clicko]] para o acompanhamento por tarefa.
-| Ativar o MoneyPrinterTurbo em produção | Pendente de validação | Worker de mídia atualizado. Montagem habilitada. Um projeto autorizado exporta o MP4 e mantém acesso ao histórico |
+| Liberar o motor FFmpeg para clientes | Pendente | Validar o worker e a fila em homologação, comprovar acervo e exportação, acompanhar a primeira liberação e verificar a versão publicada |
 | Completar o mapa técnico | Em evolução | Começar pelo vídeo. Acrescentar os pontos de entrada e testes relevantes das demais áreas conforme forem trabalhadas |
 
-A revisão de qualidade audiovisual segue no cofre **Clicko - Segundo Cérebro**. O roadmap técnico recebe uma entrada quando a melhoria também exige mudança na Clicko.
+Veja [[Plano de evolução audiovisual da Clicko]] para o acompanhamento por tarefa. A revisão de qualidade audiovisual segue no cofre **Clicko - Segundo Cérebro**.

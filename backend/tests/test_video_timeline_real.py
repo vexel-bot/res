@@ -71,7 +71,8 @@ def test_concurrent_studio_bootstrap_reuses_the_same_identity(monkeypatch, tmp_p
 
 
 @pytest.mark.skipif(not ff.capability()["available"], reason="Actual FFmpeg readiness is required")
-def test_cancel_and_interrupted_restart_keep_the_same_job_retryable(monkeypatch, tmp_path):
+@pytest.mark.parametrize("recorded_pid", [2_000_000_000, "metadado-inválido"])
+def test_cancel_and_interrupted_restart_keep_the_same_job_retryable(monkeypatch, tmp_path, recorded_pid):
     auth = setup(monkeypatch, tmp_path)
     with TestClient(app) as client:
         _, doc = create(client, auth)
@@ -90,7 +91,7 @@ def test_cancel_and_interrupted_restart_keep_the_same_job_retryable(monkeypatch,
             row.worker_execution_context = {
                 "mode": "embedded", "attested": False, "jobType": "timeline_render",
                 "capability": "media_cpu", "queueName": row.queue_name,
-                "verifiedAt": "2026-10-17T00:00:00Z", "processId": 2_000_000_000,
+                "verifiedAt": "2026-10-17T00:00:00Z", "processId": recorded_pid,
             }
             db.commit()
         monkeypatch.setattr(get_settings(), "celery_task_always_eager", True)

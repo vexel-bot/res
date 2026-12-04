@@ -100,7 +100,7 @@ function AssemblyWorkspace({ workspaceId, brandRevision, initialBrief }: {
         setJob(next);
         if (!pending.has(next.status)) setRefresh(value => value + 1);
       }).catch(cause => { if (current) report(cause); });
-    }, 1500);
+    }, job.status === "cancel_requested" ? 250 : 1500);
     return () => { current = false; clearTimeout(timer); };
   }, [job]);
 
@@ -204,7 +204,7 @@ function AssemblyWorkspace({ workspaceId, brandRevision, initialBrief }: {
   return <main className="space-y-5">
     <header>
       <h1 className="text-2xl font-semibold">Estúdio de vídeo</h1>
-      <p>O Claude dirige o corte. O MoneyPrinterTurbo monta os clipes e a mixagem.</p>
+      <p>O Claude dirige o corte. A Clicko monta os clipes e aplica a mixagem.</p>
     </header>
     {error && <p role="alert">{error}</p>}
     {available === false && <p role="status">O serviço de montagem está indisponível. Você ainda pode consultar os projetos.</p>}
@@ -318,7 +318,11 @@ function AssemblyWorkspace({ workspaceId, brandRevision, initialBrief }: {
           disabled={busy || rendering} onPlan={setPlan} onMaterial={refreshMaterials} />
         <button type="button" className="rounded-lg bg-blue-600 px-4 py-2 text-white" disabled={!available || !plan.trim() || busy || rendering} onClick={() => void run(assemble)}>Montar vídeo</button>
         {job && <div role="status">
-          {rendering ? `Montando · ${job.progress}%` : job.status === "succeeded" ? "Montagem concluída" : job.errorMessage || job.errorCode || job.status}
+          {job.status === "cancel_requested" ? "Cancelando montagem…"
+            : rendering ? `Montando · ${job.progress}%`
+            : job.status === "succeeded" ? "Montagem concluída"
+            : job.status === "cancelled" ? "Montagem cancelada"
+            : job.errorMessage || job.errorCode || job.status}
           {job.status === "failed" && <button className="ml-3" type="button" disabled={busy} onClick={() => void run(async () => setJob(await productApi.retryStudioGenerationJob(job.id)))}>Tentar novamente</button>}
           {(job.status === "queued" || job.status === "running" || job.status === "retrying") && <button className="ml-3" type="button" disabled={busy} onClick={() => void run(async () => setJob(await productApi.cancelStudioGenerationJob(job.id)))}>Cancelar montagem</button>}
           {rendering && <button className="ml-3" type="button" onClick={() => void run(async () => setJob(await productApi.studioGenerationJob(job.id)))}>Atualizar andamento</button>}

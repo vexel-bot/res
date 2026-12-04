@@ -1,6 +1,6 @@
 # Estúdio de Vídeo
 
-**Fluxo principal.** O usuário preenche o briefing e envia os materiais. Em **Direção audiovisual**, pode pedir uma revisão ao Claude pela API, conferir tempos, gerar prévias de emenda, comparar mixagens e renderizar cenas programáticas. O histórico guarda os dados de cada revisão. O MoneyPrinterTurbo monta os clipes preparados e entrega o MP4 no projeto. A importação de um plano continua disponível.
+**Fluxo principal.** O usuário preenche o briefing e envia os materiais. Em **Direção audiovisual**, pode pedir uma revisão ao Claude pela API, conferir tempos, gerar prévias de emenda, comparar mixagens e renderizar cenas programáticas. O histórico guarda os dados de cada revisão. O motor FFmpeg da Clicko monta os clipes preparados e entrega o MP4 no projeto. A importação de um plano permite enviar as escolhas do Claude ao motor.
 
 ## Motion local no Claude Code
 
@@ -11,7 +11,7 @@ Em 03/12/2026, 75 guias foram instalados localmente em `.claude/skills`, com ori
 | Briefing e materiais | Criar projeto, anexar clipes prontos e faixa de áudio, importar o plano e acompanhar o resultado | [VideoAssemblyStudio.tsx](https://github.com/vexel-bot/res/blob/main/src/studios/video/VideoAssemblyStudio.tsx) |
 | Autenticação | Encaminhar a chamada com o contexto autorizado de conta e cliente | [proxy.ts](https://github.com/vexel-bot/res/blob/main/server/studios/proxy.ts) |
 | Admissão | Receber `POST /studios/v1/video/documents/{id}/assemblies`, validar a revisão e os materiais, e enviar o trabalho à fila | [studio_video.py](https://github.com/vexel-bot/res/blob/main/backend/app/routers/studio_video.py) · [timeline_editor.py](https://github.com/vexel-bot/res/blob/main/backend/app/services/studios/timeline_editor.py) |
-| Montagem | Preparar os clipes na ordem e no enquadramento pedidos, concatenar com MoneyPrinterTurbo e aplicar a mixagem | [moneyprinterturbo.py](https://github.com/vexel-bot/res/blob/main/backend/app/providers/studios/moneyprinterturbo.py) · [Worker de mídia](https://github.com/vexel-bot/res/blob/main/workers/media-cpu/Dockerfile) |
+| Montagem | Preparar os clipes na ordem e no enquadramento pedidos, concatenar com FFmpeg e aplicar a mixagem | [Motor de montagem](https://github.com/vexel-bot/res/blob/main/backend/app/providers/studios/assembly_ffmpeg.py) · [Worker de mídia](https://github.com/vexel-bot/res/blob/main/workers/media-cpu/Dockerfile) |
 | Entrega e acervo | Registrar a exportação e listar os materiais do projeto. O download passa pelas permissões existentes | [studio_video.py](https://github.com/vexel-bot/res/blob/main/backend/app/routers/studio_video.py) · [assets.py](https://github.com/vexel-bot/res/blob/main/backend/app/routers/assets.py) |
 
 O Claude define a ordem, os intervalos de origem e a duração em quadros a 30 fps. Uma cena com motion chega como clipe pronto. A faixa opcional de áudio contém a mixagem final, com a duração do filme.
@@ -41,7 +41,7 @@ O registro usa o serviço de copy versionada existente. A geração ocorre sob d
 ## Direção audiovisual e histórico
 
 - **Voz e leitura.** Importe marcações junto ao campo `cues` do plano ou informe os intervalos no estúdio. Os quadros são absolutos na montagem. Envie `startMs` e `endMs` com os quadros mais próximos para preservar uma medição feita em milissegundos. A análise mede a fala e a permanência do texto de forma independente. Um intervalo vazio indica medição pendente. Confira a compreensão por escuta humana.
-- **Prévia da emenda.** Escolha um corte e ajuste quantos quadros ver de cada lado, entre 1 e 90. A prévia aplica o enquadramento do MoneyPrinterTurbo e recorta o áudio pela mesma base de tempo. Uma versão anterior permanece disponível no histórico com a montagem analisada.
+- **Prévia da emenda.** Escolha um corte e ajuste quantos quadros ver de cada lado, entre 1 e 90. A prévia usa o mesmo enquadramento e a mesma base de tempo da exportação. Uma versão anterior permanece disponível no histórico com a montagem analisada.
 - **Som.** Defina faixa, entrada em quadros e ganho. Use **Ouvir na emenda selecionada** para testar duas mixagens com a mesma imagem e janela. O WAV dura exatamente o tempo da montagem. **Escolher mixagem** salva a justificativa, vincula a decisão à revisão que gerou o arquivo e aplica o áudio escolhido ao rascunho.
 - **Motion.** O renderizador recebe código Python ou JavaScript e faz um MP4 com os PNGs da cena. As tentativas registram código, imagem utilizada e arquivos resultantes. A imagem Linux contém Pillow, FFmpeg, Chromium e um cache de pacotes npm com versões e integridade no lockfile. Node pode instalar Three.js e GSAP automaticamente no contêiner offline. Ampliações do catálogo de bibliotecas exigem atualizar a imagem verificada.
 - **Claude.** O servidor entrega um índice curto, permite leitura de guias sob demanda e extração de quadros dos materiais do projeto. O [inventário](https://github.com/vexel-bot/res/blob/main/backend/app/services/studios/motion_catalog.json) distingue guias consultáveis, ferramentas externas e recursos com condições adicionais. A revisão registra os guias consultados, o plano proposto e o consumo. Com o renderizador habilitado, o Claude pode consultar versões, pedir uma cena e receber uma imagem da prévia. A análise de voz e mixagem usa marcações e escuta humana para conferência.
@@ -54,8 +54,8 @@ O registro usa o serviço de copy versionada existente. A geração ocorre sob d
 4. Para disponibilizar os guias instalados fora do repositório, configure `CLICKO_DIRECTION_SKILLS_DIR` com o diretório de competências autorizado. O índice lê a instalação local do projeto por padrão e requer `CLICKO-SOURCE.txt` para cada guia externo. Os cinco cartões do cofre audiovisual acompanham o backend. Os 75 pacotes locais precisam ser provisionados no ambiente que executa a API.
 5. O histórico mantém a reserva de uma chamada de resultado desconhecido. Uma recusa explícita de autenticação da Anthropic libera a reserva e informa que a chave precisa ser verificada. Em caso de interrupção, inicie outra revisão a partir da versão salva. Consulte o consumo na Anthropic para reconciliar a tentativa.
 
-### Verificação anterior do estúdio
+### Verificação do estúdio
 
-O fluxo local foi validado em navegador e API. Houve teste real do worker em Linux e download de materiais de projeto antigo com as rotas Craft desativadas. A instalação e a validação no ambiente publicado seguem como próximas etapas. Consulte o [[Roadmap]], o [[Devlog]] e o [guia operacional](https://github.com/vexel-bot/res/blob/main/docs/studios/MONEYPRINTERTURBO.md).
+O fluxo local foi validado em navegador e API. A versão FFmpeg exportou Fases da Lua pelo Estúdio e concluiu uma montagem no contêiner Linux isolado. A instalação e a validação no ambiente publicado seguem no [[Roadmap]]. Veja o [[Devlog]] e o [guia operacional](https://github.com/vexel-bot/res/blob/main/docs/studios/MONEYPRINTERTURBO.md).
 
 Para voz, narração, decupagem, trilha, ambiência e efeitos, consulte o [cofre audiovisual](obsidian://open?vault=Clicko%20-%20Segundo%20C%C3%A9rebro&file=00%20In%C3%ADcio).

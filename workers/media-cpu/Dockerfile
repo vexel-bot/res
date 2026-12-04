@@ -14,11 +14,9 @@ COPY backend/requirements-rea-video.txt ./backend/requirements-rea-video.txt
 RUN python3 -m venv /opt/clicko/rea-video \
     && /opt/clicko/rea-video/bin/pip install --no-cache-dir --requirement backend/requirements-rea-video.txt
 COPY backend/app ./backend/app
-COPY backend/scripts/provision_moneyprinterturbo.py ./backend/scripts/
 COPY docs/studios/knowledge/reference-evidence ./docs/studios/knowledge/reference-evidence
 COPY workers/media-cpu/worker.manifest.json ./worker-manifest.json
-RUN CLICKO_MPT_ROOT=/opt/clicko/moneyprinterturbo /opt/clicko/venv/bin/python backend/scripts/provision_moneyprinterturbo.py \
-    && install -d -o clicko -g clicko /var/lib/clicko /tmp/clicko-media
+RUN install -d -o clicko -g clicko /var/lib/clicko /tmp/clicko-media
 
 ENV PATH="/opt/clicko/venv/bin:${PATH}" \
     PYTHONPATH="/opt/clicko/backend" \
@@ -26,7 +24,6 @@ ENV PATH="/opt/clicko/venv/bin:${PATH}" \
     STUDIO_ISOLATED_QUEUES_ENABLED="true" \
     STUDIO_WORKER_MANIFEST_PATH="/opt/clicko/worker-manifest.json" \
     STUDIO_WORKER_CAPABILITY="media_cpu" \
-    CLICKO_MPT_ROOT="/opt/clicko/moneyprinterturbo" \
     STUDIO_CRAFT_REA_VIDEO_BINARY="/opt/clicko/rea-video/bin/rea-video" \
     FFMPEG_PATH="/usr/bin/ffmpeg" \
     FFPROBE_PATH="/usr/bin/ffprobe" \

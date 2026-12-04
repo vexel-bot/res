@@ -7,7 +7,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app.providers.studios import moneyprinterturbo
+from app.providers.studios import assembly_ffmpeg
 from app.providers.studios.timeline_ffmpeg import probe
 from app.services.studios import video_direction
 from app.services.studios.video_repertoire import lookup_catalog, read_card
@@ -48,10 +48,6 @@ def submit(client, auth, root, request, key):
 
 
 def test_real_preview_mix_and_revision_history(monkeypatch, tmp_path):
-    try:
-        moneyprinterturbo.runtime()
-    except ValueError:
-        pytest.skip("Pinned MoneyPrinterTurbo runtime is required")
     auth = setup(monkeypatch, tmp_path)
     cut = tmp_path / "source.mp4"
     voice = tmp_path / "voice.wav"
@@ -98,7 +94,7 @@ def test_real_preview_mix_and_revision_history(monkeypatch, tmp_path):
         path = tmp_path / "preview.mp4"
         path.write_bytes(response.content)
         assert any(s["codec_type"] == "audio" for s in probe(path)["streams"])
-        moneyprinterturbo.verify_video(path, 35)
+        assembly_ffmpeg.verify_video(path, 35)
         foreign = headers(module="create-video", client="foreign")
         assert client.get(root + "/direction", headers=foreign).status_code == 404
         updated = client.put("/api/v1/studios/v1/documents/" + doc["documentId"], headers=auth,

@@ -21,7 +21,7 @@ from ...domain.studios.timeline_editor import JOB_TYPE, PROVIDER, MotionKey, Vis
 from ...domain.studios.video_assembly import VideoAssembly
 from ...models import CreativeDocument, LibraryAsset, StudioDomainEvent, StudioGenerationJob
 from ...providers.studios import timeline_ffmpeg as renderer
-from ...providers.studios import moneyprinterturbo
+from ...providers.studios import assembly_ffmpeg
 from ..object_storage import get_object_storage, sha256_file
 from .compatibility import composition_to_canvas, persist_contract, record_to_contract
 from .craft import scoped_asset, workspace_files, write_asset
@@ -236,19 +236,19 @@ def validate_admission(db, request):
     snapshot = CreativeDocumentV1.model_validate(request.request.get("documentSnapshot"))
     record = db.get(CreativeDocument, request.document_id)
     if (
-        request.provider not in {PROVIDER, moneyprinterturbo.PROVIDER}
+        request.provider not in {PROVIDER, assembly_ffmpeg.PROVIDER}
         or not record
         or request.workspace_id != record.workspace_id
         or snapshot != record_to_contract(record)
     ):
         raise ValueError("timeline_render_snapshot_conflict")
-    if request.provider == moneyprinterturbo.PROVIDER:
+    if request.provider == assembly_ffmpeg.PROVIDER:
         plan = VideoAssembly.model_validate(request.request.get("assembly"))
         if snapshot.content_type != "video" or snapshot.native_editor_state:
             raise ValueError("moneyprinterturbo_requires_new_video_project")
         if assembly_checksums(db, snapshot.workspace_id, plan) != request.request.get("assemblyChecksums"):
             raise ValueError("moneyprinterturbo_material_changed")
-        moneyprinterturbo.require_available()
+        assembly_ffmpeg.require_available()
         return
     validate(snapshot, require_content=True)
     known = {asset.id: asset.checksum for asset in snapshot.assets}
@@ -282,7 +282,7 @@ def create_render(db, record, request, user, key):
 
     assembly = getattr(request, "assembly", None)
     plan = assembly.model_dump(mode="json", by_alias=True) if assembly else None
-    provider = moneyprinterturbo.PROVIDER if assembly else PROVIDER
+    provider = assembly_ffmpeg.PROVIDER if assembly else PROVIDER
     # Replaying an admitted request remains safe after the project changes.
     previous = db.scalar(
         select(StudioGenerationJob).where(
@@ -346,7 +346,7 @@ def execute(db, job, progress, is_cancelled):
         raise ValueError("timeline_job_identity_mismatch")
     assembly = (
         VideoAssembly.model_validate(job.request_payload["assembly"])
-        if job.provider == moneyprinterturbo.PROVIDER
+        if job.provider == assembly_ffmpeg.PROVIDER
         else None
     )
     references = assembly.asset_ids if assembly else validate(contract, require_content=True)
@@ -368,7 +368,7 @@ def execute(db, job, progress, is_cancelled):
         with ExitStack() as stack:
             if assembly:
                 directory, paths = stack.enter_context(assembly_files(db, record, job, assembly))
-                output, metadata = moneyprinterturbo.render(assembly, paths, directory, progress, is_cancelled)
+                output, metadata = assembly_ffmpeg.render(assembly, paths, directory, progress, is_cancelled)
             else:
                 checksums = {a.id: a.checksum for a in contract.assets}
                 total = 0
@@ -442,7 +442,7 @@ def execute(db, job, progress, is_cancelled):
                 suffix=".mp4",
                 media_type="video/mp4",
                 asset_type="video",
-                source_name=moneyprinterturbo.PROVIDER if assembly else "clicko-craft",
+                source_name=assembly_ffmpeg.PROVIDER if assembly else "clicko-craft",
                 title=f"{contract.title} · revisão {contract.revision}",
                 metadata={"timelineJobId": job.id, "documentRevision": contract.revision},
             )

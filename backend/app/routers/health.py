@@ -62,7 +62,7 @@ def ready(db: Session = Depends(get_db)):
     except Exception:
         dependencies["queue"] = "unavailable"
     from ..providers.studios.timeline_ffmpeg import capability
-    from ..providers.studios.moneyprinterturbo import require_available
+    from ..providers.studios.assembly_ffmpeg import require_available
 
     dependencies["ffmpeg"] = "ok" if capability()["available"] else "unavailable"
     try:

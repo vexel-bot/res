@@ -9,7 +9,7 @@ from ..database import get_db
 from ..domain.studios.timeline_editor import TimelineEditRequest, TimelineRenderRequest
 from ..domain.studios.video_assembly import AssemblyRenderRequest
 from ..models import LibraryAsset, StudioGenerationJob, User, VideoDirectionRevision
-from ..providers.studios import moneyprinterturbo
+from ..providers.studios import assembly_ffmpeg
 from ..providers.studios.timeline_ffmpeg import capability, probe
 from ..security import get_current_user
 from ..services.object_storage import get_object_storage
@@ -47,7 +47,10 @@ def recover_interrupted_local_jobs():
         for job in rows:
             context = job.worker_execution_context or {}
             pid = context.get("processId")
-            identity = _identity(int(pid)) if pid else None
+            valid_pid = type(pid) is int and 0 < pid < 2**32
+            identity = _identity(pid) if valid_pid else None
+            if pid is not None and not valid_pid:
+                job.worker_execution_context = {**context, "processId": None}
             instance = context.get("workerInstanceId", "") or ""
             if identity is not None and (
                 not instance.startswith(("local-timeline:", "local-studios:")) or instance.endswith(":" + identity)
@@ -201,10 +204,10 @@ def assemble_video(
 @router.get("/assembly-capability")
 def assembly_capability(_user: User = Depends(get_current_user)):
     try:
-        moneyprinterturbo.require_available()
+        assembly_ffmpeg.require_available()
     except ValueError:
-        return {"available": False, "frameRate": moneyprinterturbo.FPS}
-    return {"available": True, "frameRate": moneyprinterturbo.FPS}
+        return {"available": False, "frameRate": assembly_ffmpeg.FPS}
+    return {"available": True, "frameRate": assembly_ffmpeg.FPS}
 
 
 @router.post("/documents/{document_id}/assembly-materials", status_code=201)
@@ -238,7 +241,7 @@ def project_files(document_id: str, db: Session = Depends(get_db), user: User = 
     jobs = db.scalars(select(StudioGenerationJob).where(
         StudioGenerationJob.workspace_id == record.workspace_id,
         StudioGenerationJob.document_id == record.id,
-        StudioGenerationJob.provider == moneyprinterturbo.PROVIDER,
+        StudioGenerationJob.provider == assembly_ffmpeg.PROVIDER,
     ))
     for job in jobs:
         materials.update(job.request_payload.get("assemblyChecksums", {}))

@@ -1,7 +1,7 @@
 {
   "schemaVersion": "studio.worker-runtime-manifest.v1",
   "runtimeName": "clicko-media-cpu",
-  "runtimeVersion": "1.1.0",
+  "runtimeVersion": "1.2.0",
   "capability": "media_cpu",
   "queues": [
     "studio.media.cpu"
@@ -40,8 +40,7 @@
   ],
   "requiredPaths": [
     "/usr/bin/ffmpeg",
-    "/usr/bin/ffprobe",
-    "/opt/clicko/moneyprinterturbo/venv/bin/python"
+    "/usr/bin/ffprobe"
   ],
   "tools": [
     {

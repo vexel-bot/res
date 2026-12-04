@@ -5,10 +5,29 @@ import shutil
 import subprocess
 from functools import lru_cache
 from pathlib import Path
+from time import monotonic
 
 from ...config import get_settings
 
 ROOT = Path(__file__).resolve().parents[4]
+
+
+def wait_for_media_process(process, cancelled, timeout):
+    deadline = monotonic() + timeout
+    try:
+        while not cancelled():
+            remaining = deadline - monotonic()
+            if remaining <= 0:
+                raise subprocess.TimeoutExpired(process.args, timeout)
+            try:
+                return process.communicate(timeout=min(0.2, remaining))
+            except subprocess.TimeoutExpired:
+                continue
+        raise InterruptedError("media_cancelled")
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.communicate()
 
 
 def resolve_tool(name, configured=None):

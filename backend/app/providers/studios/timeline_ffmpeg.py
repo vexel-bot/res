@@ -19,7 +19,7 @@ from PIL import Image, ImageDraw, ImageFont
 from ...config import get_settings
 from ...domain.studios.timeline_editor import MotionKey, VisualMotion
 from .ffmpeg_utility import FFmpegUtility
-from .media_runtime import resolve_tool
+from .media_runtime import resolve_tool, wait_for_media_process
 
 ROOT = Path(__file__).resolve().parents[4]
 FILTERS = {
@@ -104,8 +104,10 @@ def capability():
         return {"available": False, "provider": "ffmpeg.timeline-v1", "reason": "timeline_runtime_unavailable"}
 
 
-def probe(path):
-    result = subprocess.run(
+def probe(path, cancelled=None):
+    if cancelled is not None and cancelled():
+        raise InterruptedError("media_cancelled")
+    with subprocess.Popen(
         [
             tool("ffprobe"),
             "-v",
@@ -118,13 +120,15 @@ def probe(path):
             "json",
             str(path),
         ],
-        capture_output=True,
-        timeout=30,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-    )
-    if result.returncode or len(result.stdout) > 1024 * 1024:
+    ) as process:
+        stdout, _ = wait_for_media_process(process, cancelled or (lambda: False), 30)
+    if process.returncode or len(stdout) > 1024 * 1024:
         raise ValueError("timeline_media_probe_failed")
-    value = json.loads(result.stdout)
+    value = json.loads(stdout)
     duration = float(value.get("format", {}).get("duration", 0))
     if not math.isfinite(duration) or duration <= 0 or duration > 86400:
         raise ValueError("timeline_media_duration_invalid")
