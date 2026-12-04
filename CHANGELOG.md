@@ -3,6 +3,10 @@
 Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workflows/devlog.yml), seguindo [SemVer](https://semver.org/lang/pt-BR/) e Conventional Commits. Não edite o bloco abaixo à mão.
 
 <!-- versions:start -->
+## [0.6.1] — 04/12/2026
+
+- Refatoração · **studios:** organiza acervo e valida a montagem ([`ed01f93`](https://github.com/vexel-bot/res/commit/ed01f93500fb7663250b2c34d374f78f5307a6d1)) — Codex (@codex)
+
 ## [0.6.0] — 04/12/2026
 
 - Funcionalidade · **video:** acabamento e exportação editável ([`974cbd0`](https://github.com/vexel-bot/res/commit/974cbd0fbf4c57c6f9a626fe22fe57cd091b5683)) — Codex (@codex)

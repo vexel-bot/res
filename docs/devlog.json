@@ -1,7 +1,183 @@
 {
-  "version": "0.6.0",
-  "lastSha": "974cbd0fbf4c57c6f9a626fe22fe57cd091b5683",
+  "version": "0.6.1",
+  "lastSha": "ed01f93500fb7663250b2c34d374f78f5307a6d1",
   "entries": [
+    {
+      "sha": "ed01f93500fb7663250b2c34d374f78f5307a6d1",
+      "version": "0.6.1",
+      "previousVersion": "0.6.0",
+      "date": "2026-12-04T19:32:30-03:00",
+      "author": "Codex",
+      "login": "codex",
+      "type": "refactor",
+      "scope": "studios",
+      "breaking": false,
+      "subject": "organiza acervo e valida a montagem",
+      "body": "",
+      "fileCount": 4919,
+      "files": [
+        {
+          "status": "M",
+          "path": ".github/workflows/studios-video-assembly.yml"
+        },
+        {
+          "status": "M",
+          "path": ".gitignore"
+        },
+        {
+          "status": "D",
+          "path": "CLICKO_AUDITORIA_FUNCIONAL_AUDIOVISUAL_2026-10-23.md"
+        },
+        {
+          "status": "D",
+          "path": "CLICKO_ETAPA3_HOMOLOGACAO_STUDIOS_2026-10-22.md"
+        },
+        {
+          "status": "D",
+          "path": "CLICKO_RELATORIO_TECNICO_ATUALIZADO_2026-10-21.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/01 Produto/Est\\303\\272dio de V\\303\\255deo.md\""
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/01 Produto/Mapa do produto.md"
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "A",
+          "path": "Dockerfile.dockerignore"
+        },
+        {
+          "status": "M",
+          "path": "README.md"
+        },
+        {
+          "status": "D",
+          "path": "STITCH_IMPLEMENTATION_REPORT.md"
+        },
+        {
+          "status": "D",
+          "path": "ai-studios-novo/.env.example"
+        },
+        {
+          "status": "D",
+          "path": "ai-studios-novo/.gitignore"
+        },
+        {
+          "status": "D",
+          "path": "ai-studios-novo/README.md"
+        },
+        {
+          "status": "D",
+          "path": "ai-studios-novo/bun.lock"
+        },
+        {
+          "status": "D",
+          "path": "ai-studios-novo/index.html"
+        },
+        {
+          "status": "D",
+          "path": "ai-studios-novo/metadata.json"
+        },
+        {
+          "status": "D",
+          "path": "ai-studios-novo/package.json"
+        },
+        {
+          "status": "D",
+          "path": "ai-studios-novo/public/assets/aistudio/Imagem_do_ChatGPT_19_de_out._de_2026__20_15_36_9a81667d.png"
+        },
+        {
+          "status": "D",
+          "path": "ai-studios-novo/src/App.tsx"
+        },
+        {
+          "status": "D",
+          "path": "ai-studios-novo/src/components/ParticleSphereCanvas.tsx"
+        },
+        {
+          "status": "D",
+          "path": "ai-studios-novo/src/index.css"
+        },
+        {
+          "status": "D",
+          "path": "ai-studios-novo/src/main.tsx"
+        },
+        {
+          "status": "D",
+          "path": "ai-studios-novo/src/types.ts"
+        },
+        {
+          "status": "D",
+          "path": "ai-studios-novo/src/utils/sphereGenerator.ts"
+        },
+        {
+          "status": "D",
+          "path": "ai-studios-novo/src/utils/voiceAnalyzer.ts"
+        },
+        {
+          "status": "D",
+          "path": "ai-studios-novo/tsconfig.json"
+        },
+        {
+          "status": "D",
+          "path": "ai-studios-novo/vite.config.ts"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/main.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/routers/studio_archive.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/routers/studio_assembly_materials.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/routers/studio_video.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/ad_materials.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/agent_orchestrator.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/assembly_interchange.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/craft.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/craft_blender.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/craft_direction.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/craft_motion_reference.py"
+        }
+      ]
+    },
     {
       "sha": "974cbd0fbf4c57c6f9a626fe22fe57cd091b5683",
       "version": "0.6.0",
