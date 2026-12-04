@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { defineConfig } from "@playwright/test";
 
-const run = randomUUID();
-const data = process.env.CLICKO_STUDIO_VERIFICATION_DATA || `.codex-runtime/clicko-dev-video-verification-${run}`;
+const run = randomUUID().slice(0, 12);
+const data = process.env.CLICKO_STUDIO_VERIFICATION_DATA || `.codex-runtime/clicko-dev-video-qa-${run}`;
 const url = "http://127.0.0.1:3066";
 process.env.CLICKO_STUDIO_VERIFICATION_DATA = data;
 

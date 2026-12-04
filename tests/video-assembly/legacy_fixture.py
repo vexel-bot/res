@@ -42,6 +42,6 @@ def archive(project_file, source_id):
 if __name__ == "__main__":
     root = Path(sys.argv[1]).resolve()
     expected = (Path.cwd() / ".codex-runtime").resolve()
-    if root.parent != expected or not root.name.startswith("clicko-dev-video-verification-"):
+    if root.parent != expected or not root.name.startswith("clicko-dev-video-qa-"):
         raise SystemExit("The archive fixture requires the isolated Studio verification database.")
     archive(root / "studios/records.sqlite", sys.argv[2])
