@@ -1,6 +1,7 @@
 """Exercise the real Docker media worker through API and Redis in an isolated lab."""
 
 import argparse
+import base64
 from contextlib import ExitStack
 import json
 import math
@@ -9,6 +10,8 @@ import sys
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from shutil import copyfile
 from uuid import uuid4
 
 import jwt
@@ -23,17 +26,39 @@ def docker(*args):
     return subprocess.check_output(["docker", *args], text=True, stderr=subprocess.STDOUT, timeout=60).strip()
 
 
-def check_until(read, accepts, timeout=60):
+def check_until(read, accepts, timeout=60, interval=0.25):
     limit = time.monotonic() + timeout
     while time.monotonic() < limit:
         value = read()
         if accepts(value):
             return value
-        time.sleep(0.05)
+        time.sleep(interval)
     raise AssertionError(f"Wait expired: {value}")
 
 
-def run(image, source, directory, attempts):
+def production_services(prefix, network, secret, image, cleanup):
+    postgres, storage = prefix + "-postgres", prefix + "-objects"
+    pg_image = docker("image", "inspect", "pgvector/pgvector:pg16", "--format", "{{.Id}}")
+    s3_image = docker("image", "inspect", "chrislusf/seaweedfs:latest", "--format", "{{.Id}}")
+    docker("run", "-d", "--name", postgres, "--network", network, "-e", "POSTGRES_USER=clicko",
+           "-e", "POSTGRES_DB=clicko", "-e", f"POSTGRES_PASSWORD={secret}", pg_image)
+    cleanup.callback(docker, "rm", "-fv", postgres)
+    docker("run", "-d", "--name", storage, "--network", network, "-e", "AWS_ACCESS_KEY_ID=clicko",
+           "-e", f"AWS_SECRET_ACCESS_KEY={secret}", s3_image, "mini", "-dir=/data", "-bucket=clicko")
+    cleanup.callback(docker, "rm", "-fv", storage)
+    check_until(lambda: docker("logs", "--tail", "15", postgres), lambda lines: "ready to accept connections" in lines.split("init process complete")[-1])
+    url = f"postgresql+psycopg://clicko:{secret}@{postgres}:5432/clicko"
+    docker("run", "--rm", "--network", network, "-e", f"DATABASE_URL={url}",
+           "--mount", f"type=bind,source={ROOT / 'backend'},target=/migrations,readonly",
+           image, "alembic", "-c", "/migrations/alembic.ini", "upgrade", "head")
+    return {"ENVIRONMENT": "production", "DATABASE_URL": url, "SECRET_KEY": secret,
+            "OBJECT_STORAGE_BACKEND": "s3", "OBJECT_STORAGE_BUCKET": "clicko",
+            "OBJECT_STORAGE_ENDPOINT_URL": f"http://{storage}:8333", "OBJECT_STORAGE_ACCESS_KEY": "clicko",
+            "OBJECT_STORAGE_SECRET_KEY": secret, "OPENAI_OUTBOUND_ENABLED": "false",
+            "OPENAI_VIDEO_GENERATION_ENABLED": "false"}
+
+
+def run(image, source, directory, attempts, *, production=False, model=None):
     directory.mkdir(parents=True, exist_ok=True)
     prefix = "clicko-assembly-qa-" + uuid4().hex[:10]
     network, volume, redis, worker, api = (prefix + "-" + name for name in ("net", "data", "redis", "worker", "api"))
@@ -65,6 +90,15 @@ def run(image, source, directory, attempts):
         }
         common = ["--read-only", "--security-opt", "no-new-privileges", "--cap-drop", "ALL",
                   "--tmpfs", "/tmp/clicko-media:rw,mode=1777,size=4g", "-v", f"{volume}:/qa"]
+        if production:
+            env.update(production_services(prefix, network, secret, image, cleanup))
+        if model is not None:
+            model_root = Path(cleanup.enter_context(TemporaryDirectory(prefix="clicko-qa-model-"))) / model.name
+            model_root.mkdir()
+            for filename in ("config.json", "model.bin", "tokenizer.json", "vocabulary.txt"):
+                copyfile(model / filename, model_root / filename)
+            common.extend(["--mount", f"type=bind,source={model_root},target=/models/{model.name},readonly"])
+            env.update({"CLICKO_EDIT_ANALYSIS_MODEL": f"/models/{model.name}", "STUDIO_EDIT_ANALYSIS_WORKER_ENABLED": "true"})
         for key, value in env.items():
             common.extend(["-e", f"{key}={value}"])
         docker("run", "-d", "--name", api, "--network", "bridge", "-p", "127.0.0.1::8000", "--no-healthcheck", *common,
@@ -77,7 +111,7 @@ def run(image, source, directory, attempts):
         origin = "http://127.0.0.1:" + docker("port", api, "8000/tcp").rsplit(":", 1)[1]
 
         def headers(client):
-            now = datetime.now(UTC)
+            now = datetime.now(UTC) - timedelta(seconds=30)
             payload = {"iss": "clicko-governance", "aud": "clicko-studios", "type": "studio_bridge",
                        "sub": "qa-owner", "workspaceId": "qa-lab", "clientId": client, "module": "create-video",
                        "name": "QA Clicko", "workspaceName": "QA Clicko", "role": "Owner",
@@ -101,7 +135,9 @@ def run(image, source, directory, attempts):
 
         workspace = check_until(ready, lambda value: "workspace" in value)["workspace"]["id"]
         check_until(lambda: docker("logs", "--tail", "35", worker), lambda value: "ready." in value)
-        doc = call("POST", "/studios/v1/documents", 201, json=draft(workspace)).json()
+        payload = draft(workspace)
+        payload["composition"]["narrative"] = {"assemblyEngine": "moneyprinterturbo"}
+        doc = call("POST", "/studios/v1/documents", 201, json=payload).json()
         document = doc["documentId"]
         base = f"/studios/v1/video/documents/{document}"
         with source.open("rb") as handle:
@@ -125,15 +161,46 @@ def run(image, source, directory, attempts):
 
         archive = f"/studios/v1/documents/{document}/files"
         identifier = submit(150)
-        job = check_until(lambda: state(identifier), lambda row: row["status"] in {"succeeded", "failed"})
+        job = check_until(lambda: state(identifier), lambda row: row["status"] in {"succeeded", "failed"},
+                          timeout=120, interval=0.5)
         assert job["status"] == "succeeded", job
         result = job["result"]
         assert result["engine"] == "ffmpeg.assembly-v1" and result["durationSeconds"] == 15
         assert job["workerExecutionContext"]["attested"] and job["queueName"] == "studio.media.cpu", job
         download = directory / "fila-fases-da-lua.mp4"
-        download.write_bytes(call("GET", f"/assets/{result['assetId']}/content").content)
+        if production:
+            redirect = call("GET", f"/assets/{result['assetId']}/content", 307, allow_redirects=False)
+            try:
+                body = docker("exec", api, "python", "-c",
+                              "import base64,sys,urllib.request; print(base64.b64encode(urllib.request.urlopen(sys.argv[1]).read()).decode())",
+                              redirect.headers["Location"])
+            except subprocess.CalledProcessError as error:
+                # Keep the signed URL out of the traceback.
+                raise RuntimeError(error.output.strip()) from None
+            download.write_bytes(base64.b64decode(body))
+        else:
+            download.write_bytes(call("GET", f"/assets/{result['assetId']}/content").content)
         subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-i", str(download), "-f", "null", "-"], check=True)
         call("GET", archive, 404, headers=headers("other-client"))
+        if model is not None:
+            direction = f"/studios/v1/video/documents/{document}/direction"
+            revision = call("GET", f"/studios/v1/documents/{document}").json()["revision"]
+            started = call("POST", direction, 202, json={
+                "expectedRevision": revision, "operation": "analyze", "analysisAssetId": asset,
+            }).json()
+            analysis_id = started["id"]
+
+            def direction_state():
+                return next(x for x in call("GET", direction).json()["items"] if x["id"] == analysis_id)
+
+            analyzed = check_until(direction_state, lambda value: value["status"] in {"succeeded", "failed", "incomplete"},
+                                   timeout=240, interval=0.5)
+            assert analyzed["status"] == "succeeded", analyzed
+            analysis = call("GET", f"{direction}/{analysis_id}/analysis").json()
+            assert analysis["sceneStatus"] == "ready" and analysis["speechStatus"] == "ready", analysis
+            assert analysis["cuts"] and analysis["words"], analysis
+            call("GET", f"{direction}/{analysis_id}/analysis", 404, headers=headers("other-client"))
+            (directory / "analise-fila.json").write_text(json.dumps(analysis, indent=2, ensure_ascii=False), encoding="utf-8")
         measurements = []
         for trial in range(attempts):
             identifier = submit(120)
@@ -143,7 +210,8 @@ def run(image, source, directory, attempts):
             started = time.monotonic()
             response = call("POST", jobs + identifier + "/cancel", json={"reason": "Ensaio da fila"}).json()
             assert response["status"] == "cancel_requested", response
-            cancelled = check_until(lambda: state(identifier), lambda row: row["status"] in {"cancelled", "succeeded", "failed"})
+            cancelled = check_until(lambda: state(identifier), lambda row: row["status"] in {"cancelled", "succeeded", "failed"},
+                                    interval=0.1)
             elapsed = time.monotonic() - started
             assert cancelled["status"] == "cancelled", cancelled
             exports = [row["assetId"] for row in call("GET", archive).json() if row["role"] == "export"]
@@ -152,6 +220,7 @@ def run(image, source, directory, attempts):
             print(f"{trial + 1}/{attempts}: {elapsed:.3f} s", flush=True)
         sorted_times = sorted(measurements)
         report = {"workerImage": digest, "queue": job["queueName"], "engine": result["engine"],
+                  "services": "postgresql+redis+s3" if production else "sqlite+redis+local",
                   "cancelSeconds": measurements, "p95CancelSeconds": sorted_times[math.ceil(attempts * .95) - 1],
                   "exportsAfterCancellation": 1}
         (directory / "fila.json").write_text(json.dumps(report, indent=2))
@@ -164,7 +233,9 @@ if __name__ == "__main__":
     cli.add_argument("output", type=Path)
     cli.add_argument("--image", default="clicko-media-cpu:assembly-validation")
     cli.add_argument("--attempts", type=int, default=20)
+    cli.add_argument("--production-services", action="store_true")
+    cli.add_argument("--model", type=Path)
     args = cli.parse_args()
     if args.attempts < 1:
         cli.error("--attempts deve ser positivo")
-    run(args.image, args.source, args.output, args.attempts)
+    run(args.image, args.source, args.output, args.attempts, production=args.production_services, model=args.model)

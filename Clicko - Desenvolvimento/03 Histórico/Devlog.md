@@ -2,6 +2,14 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 04/12/2026 · Análise de materiais para a decupagem
+
+O Estúdio analisa o material de origem com PySceneDetect, faster-whisper local e FFmpeg. Registra mudanças de cena, palavras e pausas candidatas. A interface permite consultar e ouvir o intervalo e corrigir uma palavra em nova revisão. O Claude recebe o índice de análises por material e pode ler até 30 segundos por vez. O histórico registra a consulta e o plano continua sob decisão editorial.
+
+O navegador apresentou a análise e a prévia sonora. Em uma amostra limpa de 15 segundos e na variante ruidosa, foram encontrados dois cortes de referência e reconhecidas as 14 palavras. A amostra limpa gerou uma sugestão de pausa. O acesso do Claude à revisão corrigida passou com resposta simulada. Falta ampliar o corpus de avaliação e validar o uso pelo Claude real.
+
+No ensaio isolado com configuração de produção, a fila usou PostgreSQL, Redis, Celery e S3 compatível. A Clicko passou a gerar links de download com SigV4 e nomes compatíveis com caracteres acentuados. A verificação no ambiente publicado permanece no [[Roadmap]].
+
 ## 04/12/2026 · Fila de montagem e entrada de materiais
 
 Fases da Lua percorreu a API, Redis e Celery e foi exportado pelo worker Linux atestado em `studio.media.cpu`. A homologação isolada usou banco SQLite e armazenamento local em volume Docker. O p95 observado foi de 0,188 s na primeira rodada e 0,453 s após as mudanças de entrada. Em cada rodada, 20 montagens em andamento foram canceladas e o projeto manteve apenas a entrega anterior.

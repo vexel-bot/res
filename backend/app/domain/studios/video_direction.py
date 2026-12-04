@@ -41,7 +41,7 @@ class AudioLayer(StudioContract):
 
 class DirectionRequest(StudioContract):
     expected_revision: int = Field(ge=1)
-    operation: Literal["timing", "preview", "mix", "claude", "scene", "decision"]
+    operation: Literal["timing", "preview", "mix", "claude", "scene", "decision", "analyze", "correct_word"]
     assembly: VideoAssembly | None = None
     cues: list[SceneCue] = Field(default_factory=list, max_length=300)
     layers: list[AudioLayer] = Field(default_factory=list, max_length=16)
@@ -54,11 +54,21 @@ class DirectionRequest(StudioContract):
     prior_revision_id: str | None = Field(default=None, max_length=36)
     program: SceneProgram | None = None
     selected_asset_id: str | None = Field(default=None, min_length=1, max_length=128)
+    analysis_asset_id: str | None = Field(default=None, min_length=1, max_length=128)
+    word_index: int | None = Field(default=None, ge=0, lt=10_000)
+    word_text: str | None = Field(default=None, min_length=1, max_length=500)
 
     @model_validator(mode="after")
     def check_operation(self):
-        if self.operation not in {"claude", "scene"} and not self.assembly:
+        if self.operation not in {"claude", "scene", "analyze", "correct_word"} and not self.assembly:
             raise ValueError("Inclua um plano de montagem.")
+        if (self.operation == "analyze") != bool(self.analysis_asset_id):
+            raise ValueError("Selecione o material para a análise.")
+        if self.operation == "correct_word":
+            if not self.prior_revision_id or self.word_index is None or not (self.word_text or "").strip():
+                raise ValueError("Informe a revisão, o índice e o texto corrigido.")
+        elif self.word_index is not None or self.word_text is not None:
+            raise ValueError("Use os campos de palavra somente para corrigir a transcrição.")
         if (self.operation == "scene") != (self.program is not None):
             raise ValueError("Inclua o programa somente ao renderizar uma cena.")
         if self.operation == "preview" and self.cut_index >= len(self.assembly.clips):

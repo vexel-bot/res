@@ -13,6 +13,9 @@ RUN python3 -m venv /opt/clicko/venv \
 COPY backend/requirements-rea-video.txt ./backend/requirements-rea-video.txt
 RUN python3 -m venv /opt/clicko/rea-video \
     && /opt/clicko/rea-video/bin/pip install --no-cache-dir --requirement backend/requirements-rea-video.txt
+COPY backend/requirements-edit-analysis-linux-x86_64.lock ./backend/requirements-edit-analysis.lock
+RUN python3 -m venv /opt/clicko/edit-analysis \
+    && /opt/clicko/edit-analysis/bin/pip install --no-cache-dir --only-binary=:all: --require-hashes --requirement backend/requirements-edit-analysis.lock
 COPY backend/app ./backend/app
 COPY docs/studios/knowledge/reference-evidence ./docs/studios/knowledge/reference-evidence
 COPY workers/media-cpu/worker.manifest.json ./worker-manifest.json
@@ -25,6 +28,7 @@ ENV PATH="/opt/clicko/venv/bin:${PATH}" \
     STUDIO_WORKER_MANIFEST_PATH="/opt/clicko/worker-manifest.json" \
     STUDIO_WORKER_CAPABILITY="media_cpu" \
     STUDIO_CRAFT_REA_VIDEO_BINARY="/opt/clicko/rea-video/bin/rea-video" \
+    CLICKO_EDIT_ANALYSIS_PYTHON="/opt/clicko/edit-analysis/bin/python" \
     FFMPEG_PATH="/usr/bin/ffmpeg" \
     FFPROBE_PATH="/usr/bin/ffprobe" \
     TMPDIR="/tmp/clicko-media"

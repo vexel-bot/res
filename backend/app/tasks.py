@@ -276,6 +276,13 @@ def refresh_craft_compositions(self, document_id: str, actor_id: str) -> dict:
         return {"status": "updated", "documents": result}
 
 
+@celery_app.task(ignore_result=True, time_limit=1000)
+def execute_video_edit_analysis(revision_id: str) -> None:
+    from .services.studios.video_direction import execute
+
+    execute(revision_id)
+
+
 @celery_app.task(bind=True, max_retries=3)
 def execute_studio_generation(self, job_id: str) -> dict:
     from .services.studios.jobs import execute_job_once

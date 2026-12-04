@@ -1,5 +1,6 @@
 import React from "react";
 import { apiFetch, apiFetchBlob } from "../../api";
+import { saveDownload } from "../shared/ProjectFiles";
 
 type Cue = { clipIndex: number; kind: "voice" | "reading"; label: string; startFrame: number; endFrame: number; startMs?: number; endMs?: number };
 type Layer = { assetId: string; role: "voice" | "music" | "effects" | "ambience"; offsetFrames: number; gainDb: number };
@@ -15,6 +16,8 @@ type Revision = {
   input: { request: { assembly?: unknown; cues: Cue[]; layers: Layer[]; program?: Program; direction?: string } };
   result: {
     error?: string; message?: string; direction?: string; media?: Media[]; proposedPlan?: unknown;
+    analysisRevisionId?: string; wordCount?: number; cutCount?: number; pauseCount?: number; speechStatus?: string; sceneStatus?: string;
+    analysisRead?: { assetId: string; startMs: number; endMs: number }[];
     startFrame?: number; endFrame?: number; cutFrame?: number; selectedAssetId?: string; reason?: string;
     consulted?: { id: string; sha256: string; source: string }[];
     scenes?: { clipIndex: number; startFrame: number; endFrame: number;
@@ -24,6 +27,12 @@ type Revision = {
 type History = {
   items: Revision[]; next?: string; claudeAvailable: boolean; sceneAvailable: boolean; motionClaudeAvailable: boolean;
   projectCost: { costUsd: number; reservedUsd: number }; remainingUsd?: Record<string, number>;
+  analysisAvailable?: boolean;
+};
+type MaterialAnalysis = {
+  words: { text: string; startMs: number; endMs: number }[];
+  cuts: { timeMs: number }[];
+  pauses: { startMs: number; endMs: number }[];
 };
 const pending = new Set(["queued", "running", "cancel_requested"]);
 const seconds = (frames: number) => (frames / 30).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " s";
@@ -31,7 +40,8 @@ const measured = (frames: number, ms?: number) => ms == null
   ? seconds(frames)
   : (ms / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 3 }) + " s";
 const money = (amount: number) => amount.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 6 });
-const labelFor: Record<string, string> = { claude: "Direção do Claude", timing: "Voz e leitura", preview: "Prévia de emenda", mix: "Mixagem", scene: "Cena programática", decision: "Escolha de mixagem" };
+const labelFor: Record<string, string> = { claude: "Direção do Claude", timing: "Voz e leitura", preview: "Prévia de emenda", mix: "Mixagem", scene: "Cena programática", decision: "Escolha de mixagem", analyze: "Análise de material", correct_word: "Correção da transcrição" };
+const sourceSeconds = (ms: number) => (ms / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 3 }) + " s";
 const statusFor: Record<string, string> = { queued: "Na fila", running: "Em andamento", cancel_requested: "Cancelando", failed: "Falhou", succeeded: "Concluída", incomplete: "Incompleta", cancelled: "Cancelada" };
 
 function readPlan(value: string) {
@@ -76,6 +86,10 @@ export function VideoDirectionPanel({ documentId, revision, plan, materials, dis
   const [direction, setDirection] = React.useState("");
   const [phase, setPhase] = React.useState("voice");
   const [prior, setPrior] = React.useState<string>();
+  const [analysisAsset, setAnalysisAsset] = React.useState("");
+  const [analysis, setAnalysis] = React.useState<{ id: string; report: MaterialAnalysis }>();
+  const [wordIndex, setWordIndex] = React.useState(0);
+  const [wordText, setWordText] = React.useState("");
   const [program, setProgram] = React.useState<Program>({ runtime: "python", width: 480, height: 854, frames: 60, packages: [], code: "" });
   const [error, setError] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -144,6 +158,20 @@ export function VideoDirectionPanel({ documentId, revision, plan, materials, dis
   return <section className="space-y-4 rounded-lg border border-current/20 p-4" aria-label="Direção audiovisual">
     <h3 className="text-lg font-semibold">Direção audiovisual</h3>
     {error && <p role="alert">{error}</p>}
+    <div className="flex flex-wrap items-end gap-3">
+      <label className="grid gap-1">Material para analisar
+        <select value={analysisAsset} onChange={event => setAnalysisAsset(event.target.value)}>
+          <option value="">Escolha um vídeo ou áudio</option>
+          {Array.from(new Map(materials.map(material => [material.assetId, material.title])).entries()).map(([id, title]) =>
+            <option key={id} value={id}>{title}</option>)}
+        </select>
+      </label>
+      <button type="button" disabled={working || !analysisAsset || !history?.analysisAvailable}
+        onClick={() => void run("analyze", { analysisAssetId: analysisAsset, assembly: undefined, cues: [], priorRevisionId: undefined })}>
+        Analisar material
+      </button>
+      {history && !history.analysisAvailable && <p role="status">Análise de materiais indisponível neste ambiente.</p>}
+    </div>
     <div className="grid max-w-2xl gap-2">
       <label className="grid gap-1">Pedido para o Claude <textarea rows={3} maxLength={4000} value={direction} onChange={e => setDirection(e.target.value)} /></label>
       <label>Etapa <select value={phase} onChange={e => setPhase(e.target.value)}>
@@ -241,6 +269,39 @@ export function VideoDirectionPanel({ documentId, revision, plan, materials, dis
       return <details key={item.id} className="border-b border-current/20 pb-2">
         <summary>{labelFor[item.operation]} · {statusFor[item.status] || item.status} · revisão {item.documentRevision} · {new Date(item.createdAt).toLocaleString("pt-BR")}{stale ? " · montagem diferente da atual" : ""}</summary>
         {item.result.error && <p role="alert">{item.result.message || item.result.error}</p>}
+        {item.result.analysisRevisionId && <>
+          <p>{item.result.cutCount} mudanças de cena · {item.result.wordCount} palavras · {item.result.pauseCount} pausas candidatas</p>
+          {item.result.sceneStatus === "unavailable" && <p>Detecção de cenas indisponível nesta análise.</p>}
+          {["model_unavailable", "unavailable"].includes(item.result.speechStatus || "") && <p>Transcrição indisponível neste ambiente.</p>}
+          <button type="button" onClick={() => void apiFetch<MaterialAnalysis>(`${root}/${item.id}/analysis`)
+            .then(report => { setAnalysis({ id: item.id, report }); setWordIndex(0); setWordText(report.words[0]?.text || ""); })
+            .catch(cause => setError(cause.message))}>Abrir análise e transcrição</button>
+          {analysis?.id === item.id && <div className="space-y-3">
+            <button type="button" onClick={() => saveDownload(new Blob([JSON.stringify(analysis.report, null, 2)],
+              { type: "application/json" }), "analise-do-material.json")}>Baixar análise</button>
+            {!!analysis.report.words.length && <form className="grid max-w-lg gap-2" onSubmit={event => {
+              event.preventDefault();
+              void run("correct_word", { priorRevisionId: item.id, wordIndex, wordText, assembly: undefined, cues: [] })
+                .then(saved => { if (saved) setAnalysis(undefined); });
+            }}>
+              <label>Palavra no tempo de origem <select value={wordIndex} onChange={event => {
+                const index = Number(event.target.value);
+                setWordIndex(index); setWordText(analysis.report.words[index].text);
+              }}>{analysis.report.words.map((word, index) =>
+                <option key={index} value={index}>{sourceSeconds(word.startMs)} · {word.text}</option>)}</select></label>
+              <label>Texto corrigido <input value={wordText} maxLength={500} onChange={event => setWordText(event.target.value)} /></label>
+              <button type="submit" disabled={working || !wordText.trim()}>Salvar nova revisão</button>
+            </form>}
+            {analysis.report.cuts.length > 0 && <p>Mudanças de cena · {analysis.report.cuts.map(cut => sourceSeconds(cut.timeMs)).join(", ")}</p>}
+            {analysis.report.pauses.length > 0 && <ul>{analysis.report.pauses.map((pause, index) => <li key={pause.startMs}>
+              {sourceSeconds(pause.startMs)} a {sourceSeconds(pause.endMs)}
+              <PauseAudio path={`${root}/${item.id}/pauses/${index}/preview`} onError={setError} />
+            </li>)}</ul>}
+          </div>}
+        </>}
+        {item.result.analysisRead?.map((evidence, index) => <p key={index}>
+          Material {evidence.assetId} · trecho consultado de {sourceSeconds(evidence.startMs)} a {sourceSeconds(evidence.endMs)}
+        </p>)}
         {item.operation === "claude" && <p>Consumo {money(item.costUsd)}{item.reservedUsd > 0 ? ` · reservado ${money(item.reservedUsd)}` : ""}</p>}
         {item.result.direction && <p className="whitespace-pre-wrap">{item.result.direction}</p>}
         {item.result.reason && <p>{item.result.reason}</p>}
@@ -302,6 +363,16 @@ export function VideoDirectionPanel({ documentId, revision, plan, materials, dis
     })}
     {((cursor ?? history?.next) || "") && <button type="button" onClick={() => void loadOlder()}>Carregar revisões anteriores</button>}
   </section>;
+}
+
+function PauseAudio({ path, onError }: { path: string; onError: (message: string) => void }) {
+  const [url, setUrl] = React.useState("");
+  React.useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  if (url) return <audio src={url} controls preload="metadata" />;
+  return <button className="ml-2" type="button" onClick={() =>
+    void apiFetchBlob(path).then(blob => setUrl(URL.createObjectURL(blob))).catch(cause => onError(cause.message))}>
+    Ouvir pausa
+  </button>;
 }
 
 function CompareMedia({ root, selections }: { root: string; selections: { revision: string; media: Media }[] }) {

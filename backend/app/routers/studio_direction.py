@@ -1,15 +1,21 @@
 """Direction tools for the active video assembly studio."""
 
+import subprocess
+
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException
+from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..config import get_settings
 from ..database import get_db
 from ..domain.studios.video_direction import DirectionRequest
 from ..models import User, VideoDirectionRevision
 from ..providers.studios import direction_scene
+from ..providers.studios.media_runtime import resolve_tool
 from ..security import get_current_user
 from ..services.studios import video_direction as direction
+from ..services.object_storage import get_object_storage, sha256_file
 from .assets import download_asset
 from .studios import owned_document
 
@@ -42,6 +48,7 @@ def history(document_id: str, before: str | None = None, db: Session = Depends(g
         "remainingUsd": direction.budget_status(db) if available else None,
         "motionClaudeAvailable": direction.phase_caps()["motion"] > 0,
         "sceneAvailable": bool(direction_scene.image_id()),
+        "analysisAvailable": direction.analysis_available(),
     }
 
 
@@ -58,7 +65,18 @@ def submit(
         db.rollback()
         raise HTTPException(409 if "conflict" in str(error) else 422, detail={"code": str(error)}) from error
     if created and row.status == "queued":
-        tasks.add_task(direction.execute, row.id)
+        settings = get_settings()
+        if data.operation == "analyze" and settings.studio_isolated_queues_enabled and not settings.celery_task_always_eager:
+            from ..tasks import execute_video_edit_analysis
+
+            try:
+                execute_video_edit_analysis.apply_async(args=[row.id], queue="studio.media.cpu")
+            except Exception:
+                row.status = "failed"
+                row.result = {"error": "direction_analysis_queue_unavailable"}
+                db.commit()
+        else:
+            tasks.add_task(direction.execute, row.id)
     return direction.revision_out(row, document.revision)
 
 
@@ -88,3 +106,40 @@ def content(
     if response.status_code == 200 and "content-disposition" in response.headers:
         del response.headers["content-disposition"]
     return response
+
+
+@router.get("/{revision_id}/analysis")
+def read_analysis(document_id: str, revision_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    document = owned_document(db, user.id, document_id)
+    row = revision_for(db, document, revision_id)
+    if "analysis" not in row.result:
+        raise HTTPException(404, detail={"code": "direction_analysis_not_found"})
+    return row.result["analysis"]
+
+
+@router.get("/{revision_id}/pauses/{index}/preview")
+def pause_preview(document_id: str, revision_id: str, index: int,
+                  db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    document = owned_document(db, user.id, document_id)
+    row = revision_for(db, document, revision_id)
+    report = row.result.get("analysis")
+    if not report or not 0 <= index < len(report["pauses"]):
+        raise HTTPException(404, detail={"code": "direction_pause_not_found"})
+    asset = direction.project_assets(db, document).get(report["assetId"])
+    if not asset or asset.checksum_sha256 != report["checksum"]:
+        raise HTTPException(409, detail={"code": "direction_material_changed"})
+    pause = report["pauses"][index]
+    start = max(0, pause["startMs"] - 400)
+    end = min(start + 8000, report["durationMs"], pause["endMs"] + 400)
+    try:
+        with get_object_storage(asset.storage_backend).materialize(asset.storage_key) as source:
+            if sha256_file(source) != report["checksum"]:
+                raise HTTPException(409, detail={"code": "direction_material_changed"})
+            audio = subprocess.check_output([
+                resolve_tool("ffmpeg"), "-nostdin", "-v", "error", "-ss", str(start / 1000),
+                "-protocol_whitelist", "file,pipe", "-i", str(source), "-t", str((end - start) / 1000),
+                "-map", "0:a:0", "-ac", "1", "-ar", "16000", "-f", "wav", "pipe:1",
+            ], timeout=20, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        raise HTTPException(422, detail={"code": "direction_pause_preview_unavailable"}) from error
+    return Response(audio, media_type="audio/wav", headers={"Cache-Control": "private, no-store"})

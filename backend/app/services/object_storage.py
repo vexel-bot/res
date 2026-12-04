@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, Protocol
+from urllib.parse import quote
 from uuid import uuid4
 
 from ..config import Settings, get_settings
@@ -157,15 +158,18 @@ class S3ObjectStorage:
             raise RuntimeError("object_storage_bucket_not_configured")
         try:
             import boto3
+            from botocore.config import Config
             from botocore.exceptions import ClientError
         except ImportError as error:  # pragma: no cover - guarded by production dependencies
             raise RuntimeError("boto3_not_installed") from error
         kwargs: dict[str, Any] = {
             "service_name": "s3",
             "region_name": settings.object_storage_region,
+            "config": Config(signature_version="s3v4"),
         }
         if settings.object_storage_endpoint_url:
             kwargs["endpoint_url"] = settings.object_storage_endpoint_url
+            kwargs["config"] = Config(signature_version="s3v4", s3={"addressing_style": "path"})
         if settings.object_storage_access_key:
             kwargs["aws_access_key_id"] = settings.object_storage_access_key
             kwargs["aws_secret_access_key"] = settings.object_storage_secret_key
@@ -223,8 +227,10 @@ class S3ObjectStorage:
         normalize_key(key)
         params = {"Bucket": self.bucket, "Key": key}
         if filename:
-            escaped = filename.replace('"', "")
-            params["ResponseContentDisposition"] = f'attachment; filename="{escaped}"'
+            ascii_name = re.sub(r"[^A-Za-z0-9_. -]", "_", filename)
+            params["ResponseContentDisposition"] = (
+                f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(filename, safe='')}"
+            )
         return self.client.generate_presigned_url(
             "get_object",
             Params=params,

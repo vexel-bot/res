@@ -42,6 +42,8 @@ O registro usa o serviço de copy versionada existente. A geração ocorre sob d
 
 ## Direção audiovisual e histórico
 
+- **Análise para decupagem.** Selecione um material anexado para detectar mudanças de cena, transcrever palavras e sugerir pausas entre falas. A análise usa o tempo do arquivo de origem e guarda a identidade dos bytes. Abra o relatório para ouvir uma pausa ou corrigir uma palavra em uma nova revisão. O Claude pode consultar intervalos do relatório e escolher como editar. A Clicko registra quais trechos ele consultou.
+
 - **Voz e leitura.** Importe marcações junto ao campo `cues` do plano ou informe os intervalos no estúdio. Os quadros são absolutos na montagem. Envie `startMs` e `endMs` com os quadros mais próximos para preservar uma medição feita em milissegundos. A análise mede a fala e a permanência do texto de forma independente. Um intervalo vazio indica medição pendente. Confira a compreensão por escuta humana.
 - **Prévia da emenda.** Escolha um corte e ajuste quantos quadros ver de cada lado, entre 1 e 90. A prévia usa o mesmo enquadramento e a mesma base de tempo da exportação. Uma versão anterior permanece disponível no histórico com a montagem analisada.
 - **Som.** Defina faixa, entrada em quadros e ganho. Use **Ouvir na emenda selecionada** para testar duas mixagens com a mesma imagem e janela. O WAV dura exatamente o tempo da montagem. **Escolher mixagem** salva a justificativa, vincula a decisão à revisão que gerou o arquivo e aplica o áudio escolhido ao rascunho.
