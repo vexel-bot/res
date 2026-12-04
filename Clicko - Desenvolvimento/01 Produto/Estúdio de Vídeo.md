@@ -16,6 +16,8 @@ Em 03/12/2026, 75 guias foram instalados localmente em `.claude/skills`, com ori
 
 O Claude define a ordem, os intervalos de origem e a duração em quadros a 30 fps. Uma cena com motion chega como clipe pronto. A faixa opcional de áudio contém a mixagem final, com a duração do filme.
 
+Ao criar o projeto, escolha a proporção vertical, horizontal ou quadrada. O briefing usa essa proporção como sugestão de montagem. O plano importado mantém a escolha editorial final. Envie MP4, MOV, WebM, WAV, MP3, FLAC ou M4A. Cada arquivo aceito já volta vinculado ao projeto, e o lote continua caso algum arquivo falhe. A prévia e a exportação aceitam até 100 ms de diferença na faixa de áudio.
+
 ## Briefing com repertório audiovisual
 
 Selecione no projeto os conhecimentos de direção pertinentes e baixe `direcao-claude.json`. Os cartões escolhidos entram em `directionNotes`, com técnica, exemplo, verificação e fonte. A seleção vale para aquela exportação do projeto. O arquivo é autocontido para consulta dos cartões pelo Claude. As referências em vídeo ou fichas longas do cofre local podem acompanhar o briefing como anexos.
@@ -56,6 +58,6 @@ O registro usa o serviço de copy versionada existente. A geração ocorre sob d
 
 ### Verificação do estúdio
 
-O fluxo local foi validado em navegador e API. A versão FFmpeg exportou Fases da Lua pelo Estúdio e concluiu uma montagem no contêiner Linux isolado. A instalação e a validação no ambiente publicado seguem no [[Roadmap]]. Veja o [[Devlog]] e o [guia operacional](https://github.com/vexel-bot/res/blob/main/docs/studios/MONEYPRINTERTURBO.md).
+O fluxo local foi validado em navegador e API. Fases da Lua também passou pela fila Redis e Celery, com o worker Linux da Clicko e download pela API no laboratório isolado. A instalação no ambiente publicado segue no [[Roadmap]]. Veja o [[Devlog]] e o [guia operacional](https://github.com/vexel-bot/res/blob/main/docs/studios/MONEYPRINTERTURBO.md).
 
 Para voz, narração, decupagem, trilha, ambiência e efeitos, consulte o [cofre audiovisual](obsidian://open?vault=Clicko%20-%20Segundo%20C%C3%A9rebro&file=00%20In%C3%ADcio).

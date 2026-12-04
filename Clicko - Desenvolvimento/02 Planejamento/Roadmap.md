@@ -10,12 +10,14 @@ Atualizado em 04/12/2026. Cada item precisa de uma evidência de conclusão. Qua
 | Motion programático | Validado localmente | Cenas 2D e 3D no contêiner e montagem A/B de Lua com 15 s e áudio idêntico. Falta habilitar o ambiente publicado e avaliar a revisão autônoma |
 | Correções urgentes da distribuição e das dependências | Validadas no build local | Relatório interno fora dos arquivos públicos e proteção de build. O worker FFmpeg dispensa ZIP do MoneyPrinterTurbo e pacote khatt. Falta verificar a versão em produção e o cache publicado |
 | Montagem de vídeo com o motor FFmpeg da Clicko | Validada em ambiente local | Exportação de Fases da Lua pelo navegador, teste do worker Linux, formatos de tela, corte, faixa de áudio, cancelamento e reenvio. Veja [[Estúdio de Vídeo]] |
+| Fila do motor FFmpeg | Homologada em laboratório | Redis e Celery reais, exportação atestada na fila de mídia, validação do acervo, isolamento entre clientes e 20 cancelamentos por rodada |
+| Entrada e recuperação de materiais de vídeo | Validada em laboratório | Lote com falha parcial, reenvio sem duplicação, MOV/WebM/M4A, imagem sem duração, tolerância de 100 ms e três proporções no briefing e MP4. Migração 0029 para consulta de exportação |
 | Consulta e download de projetos antigos | Validada localmente | Um projeto antigo real abriu para consulta e entregou os arquivos com as rotas Craft desativadas |
 | Roteiro, decupagem e som no briefing do Claude | Exportação validada localmente | O JSON leva orientação de roteiro, exemplos por objetivo e as técnicas selecionadas. Ensaio de transferência ao Claude e primeira exibição de novas variantes seguem como validação editorial. Veja [[Estúdio de Vídeo]] |
 | Estratégia e copy para anúncios em vídeo | Implementada no estúdio | Contexto por oferta e momento do público, evidências, duas aberturas e entrega da versão salva ao Claude. A qualidade de uma redação pelo provedor e sua recepção em vídeo ficam para ensaio editorial. Veja [[Estúdio de Vídeo]] |
 | Retirada de Crafts e HeyGem no Docker local | Concluída | Remoção das imagens e do contêiner remanescente. A evidência e o contexto estão no [[Devlog]] |
 
-| Liberar o motor FFmpeg para clientes | Pendente | Validar o worker e a fila em homologação, comprovar acervo e exportação, acompanhar a primeira liberação e verificar a versão publicada |
+| Liberar o motor FFmpeg para clientes | Pendente | Validar com banco e armazenamento do ambiente publicado, acompanhar a primeira liberação e verificar a versão entregue |
 | Completar o mapa técnico | Em evolução | Começar pelo vídeo. Acrescentar os pontos de entrada e testes relevantes das demais áreas conforme forem trabalhadas |
 
 Veja [[Plano de evolução audiovisual da Clicko]] para o acompanhamento por tarefa. A revisão de qualidade audiovisual segue no cofre **Clicko - Segundo Cérebro**.

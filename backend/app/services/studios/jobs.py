@@ -632,6 +632,7 @@ def create_job(
     trusted_editing_envelope: bool = False,
     trusted_appearance_envelope: bool = False,
     commercial_admission: dict | None = None,
+    capture_assembly_checksums: bool = False,
 ) -> tuple[StudioGenerationJob, bool]:
     if request.job_type in {"editing_ai", "editing_gemini"} and not trusted_editing_envelope:
         # Pricing, financial identity and provider bindings are server-owned.
@@ -693,7 +694,7 @@ def create_job(
     if request.job_type == "timeline_render":
         from .timeline_editor import validate_admission
 
-        validate_admission(db, request)
+        validate_admission(db, request, capture_assembly_checksums=capture_assembly_checksums)
     if request.job_type == "material_effect":
         from .material_effects import validate_admission
         validate_admission(db, request)
@@ -1287,6 +1288,11 @@ def execute_job_once(db: Session, job: StudioGenerationJob) -> str:
             db.rollback()
         db.refresh(job)
         job.error_code = type(error).__name__
+        if job.job_type == "timeline_render":
+            from ...providers.studios.assembly_ffmpeg import AudioDurationMismatch
+
+            if isinstance(error, AudioDurationMismatch):
+                job.error_code = error.code
         job.error_message = str(error)[:2000]
         job.result_payload = {
             **(job.result_payload or {}),

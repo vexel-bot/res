@@ -12,6 +12,7 @@ from app.domain.studios.video_assembly import VideoAssembly
 from app.providers.studios import assembly_ffmpeg
 from app.providers.studios import timeline_ffmpeg as ff
 from app.services.studios.jobs import execute_job_once
+from app.services.studios import timeline_editor
 from app.studio_app import app
 from test_clicko_studio_bridge import headers
 from test_video_timeline_real import command, create, setup
@@ -19,6 +20,14 @@ from test_video_timeline_real import command, create, setup
 
 def test_directed_assembly_delivery_and_archive(monkeypatch, tmp_path):
     monkeypatch.setenv("CLICKO_MPT_ROOT", str(tmp_path / "unavailable"))
+    scans = []
+    gather = timeline_editor.assembly_checksums
+
+    def count_assembly_checksums(*args):
+        scans.append(None)
+        return gather(*args)
+
+    monkeypatch.setattr(timeline_editor, "assembly_checksums", count_assembly_checksums)
     auth = setup(monkeypatch, tmp_path)
     red, blue, audio = (tmp_path / name for name in ("red.mp4", "blue.mp4", "mix.wav"))
     for path, color in [(red, "red"), (blue, "blue")]:
@@ -53,6 +62,7 @@ def test_directed_assembly_delivery_and_archive(monkeypatch, tmp_path):
         assert client.post(base + "/assemblies", json=request, headers=keyed).json()["id"] == job_id
         request["assembly"]["clips"].reverse()
         assert client.post(base + "/assemblies", json=request, headers=keyed).status_code == 409
+        assert len(scans) == 1
         with SessionLocal() as db:
             row = db.get(StudioGenerationJob, job_id)
             assert execute_job_once(db, row) == "succeeded", (row.error_code, row.error_message)

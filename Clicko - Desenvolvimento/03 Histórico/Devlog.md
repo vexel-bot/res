@@ -2,6 +2,14 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 04/12/2026 · Fila de montagem e entrada de materiais
+
+Fases da Lua percorreu a API, Redis e Celery e foi exportado pelo worker Linux atestado em `studio.media.cpu`. A homologação isolada usou banco SQLite e armazenamento local em volume Docker. O p95 observado foi de 0,188 s na primeira rodada e 0,453 s após as mudanças de entrada. Em cada rodada, 20 montagens em andamento foram canceladas e o projeto manteve apenas a entrega anterior.
+
+O Estúdio passou a enviar e vincular cada arquivo em uma operação recuperável. O navegador confirmou MOV e M4A ao redor de um WebM inválido e também importou WebM válido em outro projeto. A prévia e a montagem compartilham a tolerância de 100 ms. O briefing reflete a proporção escolhida. A consulta de entrega usa índice por identificador do trabalho, com suporte a exportações gravadas pelo motor anterior.
+
+No ensaio SQLite com 10 mil ativos, a busca retornou um registro em vez de 10 mil. O p95 caiu de 46,98 ms para 0,016 ms no ensaio SQL local. A admissão consulta os dados dos materiais uma vez e a execução continua verificando seus bytes. A implantação com o banco e o armazenamento de produção segue em aberto.
+
 ## 04/12/2026 · Proteção do pacote público e motor de montagem
 
 O relatório interno foi retirado da distribuição e preservado em armazenamento local restrito. O build rejeita documentos de escritório, PDFs e links simbólicos no diretório de arquivos públicos. O worker de mídia deixou de provisionar o ZIP do MoneyPrinterTurbo e o Python associado, que incluía o pacote de legendas khatt.

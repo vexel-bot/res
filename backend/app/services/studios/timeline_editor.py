@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from hashlib import sha256
 from tempfile import TemporaryDirectory
 
-from sqlalchemy import select, update
+from sqlalchemy import literal_column, select, update
 
 from ...domain.studios.contracts import (
     AssetReferenceV1,
@@ -232,7 +232,7 @@ def save(db, record, request, user, key, *, operation=None, extra_asset_ids=()):
     return contract
 
 
-def validate_admission(db, request):
+def validate_admission(db, request, *, capture_assembly_checksums=False):
     snapshot = CreativeDocumentV1.model_validate(request.request.get("documentSnapshot"))
     record = db.get(CreativeDocument, request.document_id)
     if (
@@ -246,7 +246,10 @@ def validate_admission(db, request):
         plan = VideoAssembly.model_validate(request.request.get("assembly"))
         if snapshot.content_type != "video" or snapshot.native_editor_state:
             raise ValueError("moneyprinterturbo_requires_new_video_project")
-        if assembly_checksums(db, snapshot.workspace_id, plan) != request.request.get("assemblyChecksums"):
+        checksums = assembly_checksums(db, snapshot.workspace_id, plan)
+        if capture_assembly_checksums:
+            request.request["assemblyChecksums"] = checksums
+        elif checksums != request.request.get("assemblyChecksums"):
             raise ValueError("moneyprinterturbo_material_changed")
         assembly_ffmpeg.require_available()
         return
@@ -309,7 +312,6 @@ def create_render(db, record, request, user, key):
     }
     if assembly:
         payload["assembly"] = plan
-        payload["assemblyChecksums"] = assembly_checksums(db, contract.workspace_id, assembly)
     return create_job(
         db,
         CreateGenerationJobRequest(
@@ -322,6 +324,7 @@ def create_render(db, record, request, user, key):
         ),
         key,
         user,
+        capture_assembly_checksums=assembly is not None,
     )
 
 
@@ -340,6 +343,20 @@ def assembly_files(db, record, job, assembly):
         yield directory, paths
 
 
+def cached_render_asset(db, workspace_id, job_id):
+    # Literal paths match the database expression index and are never user input.
+    path = (
+        "library_assets.metadata ->> 'timelineJobId'"
+        if db.get_bind().dialect.name == "postgresql"
+        else "json_extract(library_assets.metadata, '$.timelineJobId')"
+    )
+    return db.scalar(select(LibraryAsset).where(
+        LibraryAsset.workspace_id == workspace_id,
+        LibraryAsset.asset_type == "video",
+        literal_column(path) == job_id,
+    ).limit(1))
+
+
 def execute(db, job, progress, is_cancelled):
     contract = CreativeDocumentV1.model_validate(job.request_payload["documentSnapshot"])
     if contract.workspace_id != job.workspace_id or contract.document_id != job.document_id:
@@ -354,15 +371,12 @@ def execute(db, job, progress, is_cancelled):
     if not record or record.workspace_id != job.workspace_id:
         raise ValueError("timeline_document_unavailable")
     # Recover delivery after a worker interruption between asset commit and job acknowledgement.
-    cached = db.scalars(
-        select(LibraryAsset).where(LibraryAsset.workspace_id == job.workspace_id, LibraryAsset.asset_type == "video")
-    ).all()
-    for asset in cached:
-        if (asset.object_metadata or {}).get("timelineJobId") == job.id:
-            with get_object_storage(asset.storage_backend).materialize(asset.storage_key) as path:
-                if sha256_file(path) != asset.checksum_sha256:
-                    raise ValueError("timeline_cached_output_checksum_mismatch")
-            return asset.object_metadata["result"]
+    cached = cached_render_asset(db, job.workspace_id, job.id)
+    if cached:
+        with get_object_storage(cached.storage_backend).materialize(cached.storage_key) as path:
+            if sha256_file(path) != cached.checksum_sha256:
+                raise ValueError("timeline_cached_output_checksum_mismatch")
+        return cached.object_metadata["result"]
     written = None
     try:
         with ExitStack() as stack:

@@ -14,7 +14,7 @@ type Revision = {
   costUsd: number; reservedUsd: number; documentRevision: number;
   input: { request: { assembly?: unknown; cues: Cue[]; layers: Layer[]; program?: Program; direction?: string } };
   result: {
-    error?: string; direction?: string; media?: Media[]; proposedPlan?: unknown;
+    error?: string; message?: string; direction?: string; media?: Media[]; proposedPlan?: unknown;
     startFrame?: number; endFrame?: number; cutFrame?: number; selectedAssetId?: string; reason?: string;
     consulted?: { id: string; sha256: string; source: string }[];
     scenes?: { clipIndex: number; startFrame: number; endFrame: number;
@@ -240,7 +240,7 @@ export function VideoDirectionPanel({ documentId, revision, plan, materials, dis
       const samePicture = !!assembly && assemblyKey(item.input.request.assembly, false) === assemblyKey(assembly, false);
       return <details key={item.id} className="border-b border-current/20 pb-2">
         <summary>{labelFor[item.operation]} · {statusFor[item.status] || item.status} · revisão {item.documentRevision} · {new Date(item.createdAt).toLocaleString("pt-BR")}{stale ? " · montagem diferente da atual" : ""}</summary>
-        {item.result.error && <p role="alert">{item.result.error}</p>}
+        {item.result.error && <p role="alert">{item.result.message || item.result.error}</p>}
         {item.operation === "claude" && <p>Consumo {money(item.costUsd)}{item.reservedUsd > 0 ? ` · reservado ${money(item.reservedUsd)}` : ""}</p>}
         {item.result.direction && <p className="whitespace-pre-wrap">{item.result.direction}</p>}
         {item.result.reason && <p>{item.result.reason}</p>}

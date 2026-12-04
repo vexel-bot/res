@@ -155,7 +155,7 @@ def create_document(
 
 
 def replace_document(
-    db: Session, record: CreativeDocument, request: ReplaceStudioDocumentRequest, user: User
+    db: Session, record: CreativeDocument, request: ReplaceStudioDocumentRequest, user: User, *, commit: bool = True
 ) -> CreativeDocument:
     db.refresh(record, with_for_update=True)
     if request.expected_revision != record.revision:
@@ -200,8 +200,11 @@ def replace_document(
         actor_id=user.id,
         payload={"revision": next_contract.revision},
     )
-    db.commit()
-    db.refresh(record)
+    if commit:
+        db.commit()
+        db.refresh(record)
+    else:
+        db.flush()
     return record
 
 

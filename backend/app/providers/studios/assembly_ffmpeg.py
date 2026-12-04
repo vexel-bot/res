@@ -14,6 +14,27 @@ PROVIDER = "moneyprinterturbo"
 ENGINE = "ffmpeg.assembly-v1"
 FPS = 30
 SIZES = {"9:16": (1080, 1920), "16:9": (1920, 1080), "1:1": (1080, 1080)}
+AUDIO_TOLERANCE_SECONDS = 0.10
+
+
+class AudioDurationMismatch(ValueError):
+    code = "moneyprinterturbo_audio_duration_mismatch"
+
+    def __init__(self, expected, received):
+        super().__init__(
+            f"A montagem tem {expected:.3f} s e o áudio tem {received:.3f} s. "
+            f"Diferença de {abs(received - expected):.3f} s. O limite é 0,10 s."
+        )
+
+
+def validate_audio_duration(path, expected, cancelled=None):
+    info = probe(path, cancelled)
+    if not any(stream["codec_type"] == "audio" for stream in info["streams"]):
+        raise ValueError("moneyprinterturbo_invalid_audio")
+    received = float(info["format"]["duration"])
+    # FFprobe reports duration in seconds with microsecond precision.
+    if round(abs(received - expected), 6) > AUDIO_TOLERANCE_SECONDS:
+        raise AudioDurationMismatch(expected, received)
 
 
 def require_available():
@@ -34,11 +55,7 @@ def render(plan, paths, directory, progress, cancelled):
     duration = expected_frames / FPS
     audio = paths[plan.audio_asset_id] if plan.audio_asset_id else None
     if audio:
-        audio_info = probe(audio, cancelled)
-        if not any(stream["codec_type"] == "audio" for stream in audio_info["streams"]):
-            raise ValueError("moneyprinterturbo_invalid_audio")
-        if abs(float(audio_info["format"]["duration"]) - duration) > 1 / FPS:
-            raise ValueError("moneyprinterturbo_audio_duration_mismatch")
+        validate_audio_duration(audio, duration, cancelled)
 
     timings = {}
 

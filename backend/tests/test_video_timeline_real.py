@@ -126,7 +126,9 @@ def test_real_upload_trim_title_audio_render_download_library_restart_and_replay
     with TestClient(app) as client:
         workspace, doc = create(client, auth)
         def upload(path, mime):
-            response = client.post("/api/v1/studios/v1/craft/assets", params={"workspace_id": workspace, "title": path.name, "filename": path.name, "media_type": mime}, headers={**auth, "Content-Type": mime}, content=path.read_bytes())
+            response = client.post("/api/v1/assets/upload", headers=auth,
+                                   data={"workspace_id": workspace, "title": path.name},
+                                   files={"file": (path.name, path.read_bytes(), mime)})
             assert response.status_code == 201, response.text
             return response.json()
         video = upload(source, "video/mp4")

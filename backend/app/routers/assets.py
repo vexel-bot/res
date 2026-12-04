@@ -1,5 +1,6 @@
 import mimetypes
 import tempfile
+from contextlib import asynccontextmanager
 from pathlib import Path, PurePosixPath
 from types import SimpleNamespace
 from urllib.parse import quote
@@ -29,10 +30,13 @@ ALLOWED_UPLOAD_TYPES = {
     "image/webp": ".webp",
     "text/plain": ".txt",
     "video/mp4": ".mp4",
+    "video/quicktime": ".mov",
+    "video/webm": ".webm",
     "audio/wav": ".wav",
     "audio/x-wav": ".wav",
     "audio/mpeg": ".mp3",
     "audio/flac": ".flac",
+    "audio/mp4": ".m4a",
     "font/woff2": ".woff2",
 }
 IMAGE_FORMATS = {
@@ -88,6 +92,18 @@ def validate_uploaded_content(path: Path, content_type: str) -> None:
             header = _file_header(path, 32)
             if len(header) < 12 or header[4:8] != b"ftyp":
                 raise ValueError("Invalid MP4 signature")
+            return
+        if content_type in {"video/quicktime", "video/webm", "audio/mp4"}:
+            from ..providers.studios.timeline_ffmpeg import probe
+
+            info = probe(path)
+            expected_container = "matroska,webm" if content_type == "video/webm" else "mov,mp4,m4a,3gp,3g2,mj2"
+            expected_stream = content_type.split("/")[0]
+            if info["format"]["format_name"] != expected_container or not any(
+                stream["codec_type"] == expected_stream and not stream.get("disposition", {}).get("attached_pic")
+                for stream in info["streams"]
+            ):
+                raise ValueError("Unexpected media format or stream")
             return
         if content_type in {"audio/wav", "audio/x-wav"}:
             header = _file_header(path, 12)
@@ -259,13 +275,11 @@ async def upload_asset(
     return await store_upload(db, workspace_id, title, tags, file, MAX_UPLOAD_BYTES)
 
 
-async def store_upload(db, workspace_id, title, tags, file, max_bytes):
-    extension = ALLOWED_UPLOAD_TYPES.get(file.content_type or "")
+@asynccontextmanager
+async def stage_upload(file, media_type, max_bytes):
+    extension = ALLOWED_UPLOAD_TYPES.get(media_type)
     if not extension:
         raise HTTPException(status_code=415, detail="Unsupported file type")
-    media_type = file.content_type or "application/octet-stream"
-    storage = get_object_storage(settings=settings)
-    storage_key = object_key(workspace_id, "raw", extension)
     with tempfile.TemporaryDirectory(prefix="clicko-upload-") as temporary_directory:
         staged = Path(temporary_directory) / f"upload{extension}"
         size = 0
@@ -279,30 +293,21 @@ async def store_upload(db, workspace_id, title, tags, file, max_bytes):
         finally:
             await file.close()
         validate_uploaded_content(staged, media_type)
+        yield staged
+
+
+async def store_upload(db, workspace_id, title, tags, file, max_bytes, *, media_type=None):
+    media_type = media_type or file.content_type or "application/octet-stream"
+    storage = get_object_storage(settings=settings)
+    async with stage_upload(file, media_type, max_bytes) as staged:
+        storage_key = object_key(workspace_id, "raw", staged.suffix)
         stored = storage.put_file(
             staged,
             key=storage_key,
             media_type=media_type,
             metadata={"workspace-id": workspace_id, "source": "user-upload"},
         )
-    item = LibraryAsset(
-        workspace_id=workspace_id,
-        title=title.strip(),
-        asset_type=(
-            "image"
-            if (file.content_type or "").startswith("image/")
-            else "audio"
-            if (file.content_type or "").startswith("audio/")
-            else "upload"
-        ),
-        tags=[value.strip() for value in tags.split(",") if value.strip()],
-        storage_key=storage_key,
-        storage_backend=stored.backend,
-        media_type=stored.media_type,
-        size_bytes=stored.size_bytes,
-        checksum_sha256=stored.checksum_sha256,
-        object_metadata=stored.metadata,
-    )
+    item = uploaded_asset(workspace_id, title, tags, stored)
     try:
         db.add(item)
         db.commit()
@@ -312,6 +317,27 @@ async def store_upload(db, workspace_id, title, tags, file, max_bytes):
         storage.delete(storage_key)
         raise
     return asset_out(item)
+
+
+def uploaded_asset(workspace_id, title, tags, stored):
+    return LibraryAsset(
+        workspace_id=workspace_id,
+        title=title.strip(),
+        asset_type=(
+            "image"
+            if stored.media_type.startswith("image/")
+            else "audio"
+            if stored.media_type.startswith("audio/")
+            else "upload"
+        ),
+        tags=[value.strip() for value in tags.split(",") if value.strip()],
+        storage_key=stored.key,
+        storage_backend=stored.backend,
+        media_type=stored.media_type,
+        size_bytes=stored.size_bytes,
+        checksum_sha256=stored.checksum_sha256,
+        object_metadata=stored.metadata,
+    )
 
 
 @router.get("/{asset_id}/content", response_model=None)

@@ -15,3 +15,10 @@ Projetos antigos aparecem para consulta. O download usa o mesmo armazenamento e 
 O endpoint `POST /api/v1/studios/v1/video/documents/{documentId}/assemblies` recebe `expectedRevision`, `assembly` e o cabeçalho `Idempotency-Key`. A Clicko guarda o plano e os checksums dos materiais. O worker prepara cada cena a 30 fps, concatena as cenas por cópia de fluxo e aplica a mixagem. O resultado registra o motor e os tempos de preparo, concatenação e aplicação da faixa. O identificador persistido `moneyprinterturbo` continua identificando o contrato de montagem nos projetos e jobs existentes.
 
 O worker deixou de provisionar o ZIP do MoneyPrinterTurbo, o pacote `khatt` e o ambiente Python associado. Para suspender novas montagens durante uma intervenção em produção, desabilite a admissão e preserve os arquivos do acervo. Um retorno à imagem antiga exige validar a cadeia de dependências dela.
+
+## Entrada e recuperação de materiais
+
+- **Envio pelo Estúdio.** Selecione MP4, MOV ou WebM para imagem em movimento, ou WAV, MP3, FLAC ou M4A para áudio. A Clicko verifica o conteúdo, informa falhas por arquivo e continua o lote. Arquivos HEVC e outros codecs dependem do suporte da instalação de FFmpeg.
+- **Envio pela API.** `POST /studios/v1/video/documents/{documentId}/assembly-materials/attach` recebe um arquivo, título e `Idempotency-Key`. O retorno contém o ativo e a revisão atual do documento. Repita a mesma chave e o mesmo arquivo após uma falha de rede. A chave também permite reconciliar um objeto gravado antes da interrupção do vínculo. O endpoint anterior permanece disponível para integrações que fazem o vínculo separadamente.
+- **Duração e tela.** A diferença de duração de áudio aceita na prévia e na montagem é de até 100 ms. O erro informa a diferença medida. A proporção do projeto preenche o briefing de direção. O plano importado determina a proporção final.
+- **Implantação.** Aplique a migração `0029_timeline_delivery_lookup` para criar o índice sobre o identificador gravado nas exportações atuais e antigas. A checagem dos bytes de cada fonte continua antes do processamento.

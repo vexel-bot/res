@@ -4,8 +4,7 @@ import subprocess
 from pathlib import Path
 
 from .media_runtime import resolve_tool
-from .assembly_ffmpeg import FPS, render
-from .timeline_ffmpeg import probe
+from .assembly_ffmpeg import FPS, render, validate_audio_duration
 from ...domain.studios.video_direction import cut_window
 
 
@@ -25,8 +24,7 @@ def preview(assembly, index, radius, paths, directory, *, before=None, after=Non
     if plan.audio_asset_id:
         source = paths[plan.audio_asset_id]
         expected = sum(clip.duration_frames for clip in assembly.clips) / FPS
-        if abs(float(probe(source)["format"]["duration"]) - expected) > 1 / FPS:
-            raise ValueError("moneyprinterturbo_audio_duration_mismatch")
+        validate_audio_duration(source, expected, cancelled)
         track = Path(directory) / "preview.wav"
         trim = f"aresample=48000,apad,atrim=start_sample={start * 1600}:end_sample={end * 1600},asetpts=PTS-STARTPTS"
         ffmpeg("-protocol_whitelist", "file,pipe", "-i", source, "-vn", "-af", trim, "-ar", 48000, track)

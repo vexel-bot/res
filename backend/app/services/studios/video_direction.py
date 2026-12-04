@@ -18,6 +18,7 @@ from ...database import SessionLocal
 from ...domain.studios.video_direction import DirectionRequest, scene_timing
 from ...models import CreativeDocument, LibraryAsset, StudioLLMConnection, VideoDirectionBudget, VideoDirectionRevision
 from ...providers.studios import direction_media, direction_scene
+from ...providers.studios.assembly_ffmpeg import AudioDurationMismatch
 from ..object_storage import get_object_storage, object_key
 from .compatibility import record_to_contract
 from .contextual_editing import lock_editing_budget
@@ -490,6 +491,8 @@ def execute(revision_id):
             status = "failed"
             result = {"error": str(error) if type(error) is ValueError and str(error).startswith(("direction_", "moneyprinterturbo_"))
                       else "direction_processing_failed"}
+            if isinstance(error, AudioDurationMismatch):
+                result = {"error": error.code, "message": str(error)}
             LOG.warning("Video direction failed (%s): %s", revision_id, type(error).__name__)
         row = db.get(VideoDirectionRevision, revision_id)
         if row:

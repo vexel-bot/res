@@ -1,5 +1,5 @@
 import React from "react";
-import { apiFetch } from "../../api";
+import { APIError, apiFetch } from "../../api";
 import { productApi, type AssetRecord, type StudioDocumentRecord, type StudioDocumentCreate } from "../../api/productApi";
 import { useProductData } from "../../context/ProductDataContext";
 import { ProjectFiles, saveDownload, useProjectFiles } from "../shared/ProjectFiles";
@@ -7,7 +7,7 @@ import { buildCopyHandoff, type CopyData, type SavedCopy } from "./adCopy";
 import { decoupageTopics, type DecoupageTopic } from "./decoupageTechniques";
 import { directionNotes, type DirectionTopic } from "./directionNotes";
 import { scriptFormats, scriptGuidance } from "./scriptDirection";
-import { initialVideoBrief, videoDocumentInput } from "./videoModel";
+import { documentBrief, initialVideoBrief, videoDocumentInput } from "./videoModel";
 import { VideoAdCopyPanel } from "./VideoAdCopyPanel";
 import { VideoDirectionPanel } from "./VideoDirectionPanel";
 
@@ -53,6 +53,7 @@ function AssemblyWorkspace({ workspaceId, brandRevision, initialBrief }: {
   const refreshMaterials = React.useCallback(() => setRefresh(value => value + 1), []);
   const scriptFormatId = React.useId();
   const attempt = React.useRef<{ key: string; body: string } | undefined>(undefined);
+  const uploadAttempts = React.useRef(new Map<string, string>());
   const draft = React.useRef<StudioDocumentCreate | undefined>(undefined);
   const docId = active?.documentId;
   const { files, error: archiveError } = useProjectFiles(docId, refresh);
@@ -145,6 +146,7 @@ function AssemblyWorkspace({ workspaceId, brandRevision, initialBrief }: {
     setPlan("");
     setJob(undefined);
     attempt.current = undefined;
+    uploadAttempts.current.clear();
   }
 
   async function assemble() {
@@ -160,6 +162,32 @@ function AssemblyWorkspace({ workspaceId, brandRevision, initialBrief }: {
     });
     setJob(next);
     setRefresh(value => value + 1);
+  }
+
+  async function attachMaterials(project: StudioDocumentRecord, selected: File[]) {
+    const errors: string[] = [];
+    for (const file of selected) {
+      const identity = JSON.stringify([file.name, file.size, file.lastModified]);
+      const key = uploadAttempts.current.get(identity) ?? crypto.randomUUID();
+      uploadAttempts.current.set(identity, key);
+      const body = new FormData();
+      body.set("title", file.name.slice(0, 240));
+      body.set("file", file);
+      try {
+        const uploaded = await apiFetch<{ asset: AssetRecord; document: StudioDocumentRecord }>(
+          `${videoApi}/documents/${encodeURIComponent(project.documentId)}/assembly-materials/attach`,
+          { method: "POST", body, headers: { "Idempotency-Key": key } },
+        );
+        setMaterials(rows => rows.some(row => row.id === uploaded.asset.id) ? rows : [...rows, uploaded.asset]);
+        setActive(uploaded.document);
+        uploadAttempts.current.delete(identity);
+      } catch (cause) {
+        if (cause instanceof APIError && cause.status < 500) uploadAttempts.current.delete(identity);
+        errors.push(`${file.name} · ${cause instanceof Error ? cause.message : "Falha no envio."}`);
+      }
+    }
+    setRefresh(value => value + 1);
+    if (errors.length) setError(errors.join("\n"));
   }
 
   function exportBrief() {
@@ -195,7 +223,7 @@ function AssemblyWorkspace({ workspaceId, brandRevision, initialBrief }: {
       } } : {}),
       ...(selectedNotes.length ? { directionNotes: selectedNotes } : {}),
       ...(decoupageNotes.length ? { decoupageNotes } : {}),
-      assembly: { aspect: "9:16", clips: [{ assetId: "id-do-clipe", startFrame: 0, durationFrames: 60, fit: "contain" }], audioAssetId: null },
+      assembly: { aspect: documentBrief(active).aspect, clips: [{ assetId: "id-do-clipe", startFrame: 0, durationFrames: 60, fit: "contain" }], audioAssetId: null },
     };
     saveDownload(new Blob([JSON.stringify(packet, null, 2)], { type: "application/json" }), "direcao-claude.json");
   }
@@ -206,7 +234,7 @@ function AssemblyWorkspace({ workspaceId, brandRevision, initialBrief }: {
       <h1 className="text-2xl font-semibold">Estúdio de vídeo</h1>
       <p>O Claude dirige o corte. A Clicko monta os clipes e aplica a mixagem.</p>
     </header>
-    {error && <p role="alert">{error}</p>}
+    {error && <p className="whitespace-pre-line" role="alert">{error}</p>}
     {available === false && <p role="status">O serviço de montagem está indisponível. Você ainda pode consultar os projetos.</p>}
     <div className="flex flex-wrap items-end gap-3">
       <label className="grid gap-1">Projeto
@@ -222,6 +250,13 @@ function AssemblyWorkspace({ workspaceId, brandRevision, initialBrief }: {
       <label className="grid gap-1">Público <input required maxLength={2000} value={brief.audience} onChange={event => setBrief({ ...brief, audience: event.target.value })} /></label>
       <label className="grid gap-1">Briefing <textarea required rows={5} maxLength={1000} value={brief.objective} onChange={event => setBrief({ ...brief, objective: event.target.value })} /></label>
       <label className="grid gap-1">Duração desejada (segundos) <input required type="number" min={1} max={600} value={brief.duration || ""} onChange={event => setBrief({ ...brief, duration: Number(event.target.value) })} /></label>
+      <label className="grid gap-1">Formato de tela
+        <select value={brief.aspect} onChange={event => setBrief({ ...brief, aspect: event.target.value as typeof brief.aspect })}>
+          <option value="9:16">Vertical (9:16)</option>
+          <option value="16:9">Horizontal (16:9)</option>
+          <option value="1:1">Quadrado (1:1)</option>
+        </select>
+      </label>
       <button className="justify-self-start rounded-lg bg-blue-600 px-4 py-2 text-white" disabled={busy || !brief.title.trim() || !brief.audience.trim() || !brief.objective.trim()}>Salvar projeto</button>
     </form>}
     {active && <section className="space-y-4" aria-label="Detalhes do projeto">
@@ -230,27 +265,10 @@ function AssemblyWorkspace({ workspaceId, brandRevision, initialBrief }: {
       {editable && <>
         <VideoAdCopyPanel key={active.documentId} project={active} durationSeconds={durationSeconds} onSaved={receiveCopy} disabled={busy || rendering} />
         <label className="grid gap-1">Enviar clipes prontos e áudio
-          <input type="file" multiple accept=".mp4,.wav,.mp3,.flac" disabled={busy || rendering} onChange={event => {
+          <input type="file" multiple accept=".mp4,.mov,.webm,.wav,.mp3,.flac,.m4a" disabled={busy || rendering} onChange={event => {
             const selected = Array.from(event.currentTarget.files || []);
             event.currentTarget.value = "";
-            void run(async () => {
-              let project = active;
-              for (const file of selected) {
-                const body = new FormData();
-                body.set("title", file.name);
-                body.set("file", file);
-                const uploaded = await apiFetch<AssetRecord>(`${videoApi}/documents/${encodeURIComponent(project.documentId)}/assembly-materials`, { method: "POST", body });
-                setMaterials(rows => [...rows, uploaded]);
-                const assets = [...project.assets, {
-                  id: uploaded.id, mediaType: uploaded.mediaType || file.type,
-                  checksum: uploaded.checksumSha256, origin: "workspace" as const,
-                  rightsStatus: "unknown" as const, provenance: {},
-                }];
-                project = await productApi.replaceStudioDocument(project.documentId, project.revision, { ...project, assets });
-                setActive(project);
-                setRefresh(value => value + 1);
-              }
-            });
+            void run(() => attachMaterials(active, selected));
           }} />
         </label>
         {materials.length > 0 && <ul>{materials.map(asset => <li key={asset.id}>{asset.title} · <code>{asset.id}</code></li>)}</ul>}
