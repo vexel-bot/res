@@ -1,7 +1,135 @@
 {
-  "version": "0.2.1",
-  "lastSha": "3277628fcbf25665501820eb9ad172105052a334",
+  "version": "0.3.0",
+  "lastSha": "893e9297fecc2e3cf2f507b3b710f9e0bcbcc9d6",
   "entries": [
+    {
+      "sha": "893e9297fecc2e3cf2f507b3b710f9e0bcbcc9d6",
+      "version": "0.3.0",
+      "previousVersion": "0.2.2",
+      "date": "2026-12-04T16:10:48-03:00",
+      "author": "Codex",
+      "login": "codex",
+      "type": "feat",
+      "scope": "video",
+      "breaking": false,
+      "subject": "monta cortes com o motor FFmpeg da Clicko",
+      "body": "",
+      "fileCount": 21,
+      "files": [
+        {
+          "status": "R",
+          "path": ".github/workflows/studios-video-assembly.yml"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/01 Produto/Est\\303\\272dio de V\\303\\255deo.md\""
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "README.md"
+        },
+        {
+          "status": "R",
+          "path": "backend/app/providers/studios/assembly_ffmpeg.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/providers/studios/direction_media.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/providers/studios/direction_scene.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/providers/studios/media_runtime.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/providers/studios/timeline_ffmpeg.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/routers/health.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/routers/studio_video.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/timeline_editor.py"
+        },
+        {
+          "status": "D",
+          "path": "backend/scripts/provision_moneyprinterturbo.py"
+        },
+        {
+          "status": "R",
+          "path": "backend/tests/test_video_assembly.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/tests/test_video_direction.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/tests/test_video_timeline_real.py"
+        },
+        {
+          "status": "M",
+          "path": "docs/studios/MONEYPRINTERTURBO.md"
+        },
+        {
+          "status": "M",
+          "path": "src/studios/video/VideoAssemblyStudio.tsx"
+        },
+        {
+          "status": "M",
+          "path": "workers/media-cpu/Dockerfile"
+        },
+        {
+          "status": "M",
+          "path": "workers/media-cpu/worker.manifest.json"
+        }
+      ]
+    },
+    {
+      "sha": "39657673ef6ea00cff8b028fa280f968c1a5e99c",
+      "version": "0.2.2",
+      "previousVersion": "0.2.1",
+      "date": "2026-12-04T16:08:21-03:00",
+      "author": "Codex",
+      "login": "codex",
+      "type": "fix",
+      "scope": "security",
+      "breaking": false,
+      "subject": "protege documentos internos no build público",
+      "body": "",
+      "fileCount": 3,
+      "files": [
+        {
+          "status": "D",
+          "path": "public/Auditoria_Completa_Clicko_Studio.docx"
+        },
+        {
+          "status": "M",
+          "path": "scripts/private-files.test.mjs"
+        },
+        {
+          "status": "M",
+          "path": "vite.config.ts"
+        }
+      ]
+    },
     {
       "sha": "3277628fcbf25665501820eb9ad172105052a334",
       "version": "0.2.1",

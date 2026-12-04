@@ -5,7 +5,7 @@
 ### Estúdios de imagem, vídeo e publicidade com IA, governança comercial e execução local
 
 <!-- version-badge:start -->
-[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.2.1-FF5C5C?style=for-the-badge)](CHANGELOG.md)
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.3.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
 <!-- version-badge:end -->
 
 ![Node](https://img.shields.io/badge/Node-22-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
@@ -32,6 +32,56 @@
 Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link do commit e arquivos alterados. Clique para abrir. Os 15 mais recentes ficam aqui; o histórico completo por versão está no [CHANGELOG](CHANGELOG.md). Este bloco é regenerado pelo workflow, não edite à mão.
 
 <!-- devlog:start -->
+<details>
+<summary><b>v0.3.0</b> · 04/12/2026 · Funcionalidade(video): monta cortes com o motor FFmpeg da Clicko — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`893e9297f`](https://github.com/vexel-bot/res/commit/893e9297fecc2e3cf2f507b3b710f9e0bcbcc9d6)
+- **Versão:** `0.3.0` (antes `0.2.2`)
+- **Tipo:** Funcionalidade · escopo `video`
+
+**Arquivos (21)**
+
+- renomeado: `.github/workflows/studios-video-assembly.yml`
+- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
+- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- alterado: `README.md`
+- renomeado: `backend/app/providers/studios/assembly_ffmpeg.py`
+- alterado: `backend/app/providers/studios/direction_media.py`
+- alterado: `backend/app/providers/studios/direction_scene.py`
+- alterado: `backend/app/providers/studios/media_runtime.py`
+- alterado: `backend/app/providers/studios/timeline_ffmpeg.py`
+- alterado: `backend/app/routers/health.py`
+- alterado: `backend/app/routers/studio_video.py`
+- alterado: `backend/app/services/studios/timeline_editor.py`
+- removido: `backend/scripts/provision_moneyprinterturbo.py`
+- renomeado: `backend/tests/test_video_assembly.py`
+- alterado: `backend/tests/test_video_direction.py`
+- alterado: `backend/tests/test_video_timeline_real.py`
+- alterado: `docs/studios/MONEYPRINTERTURBO.md`
+- alterado: `src/studios/video/VideoAssemblyStudio.tsx`
+- alterado: `workers/media-cpu/Dockerfile`
+- alterado: `workers/media-cpu/worker.manifest.json`
+
+</details>
+
+<details>
+<summary><b>v0.2.2</b> · 04/12/2026 · Correção(security): protege documentos internos no build público — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`39657673e`](https://github.com/vexel-bot/res/commit/39657673ef6ea00cff8b028fa280f968c1a5e99c)
+- **Versão:** `0.2.2` (antes `0.2.1`)
+- **Tipo:** Correção · escopo `security`
+
+**Arquivos (3)**
+
+- removido: `public/Auditoria_Completa_Clicko_Studio.docx`
+- alterado: `scripts/private-files.test.mjs`
+- alterado: `vite.config.ts`
+
+</details>
+
 <details>
 <summary><b>v0.2.1</b> · 03/12/2026 · Correção(video): aplica teto aprovado à avaliação com Claude — <i>Codex (@codex)</i></summary>
 
