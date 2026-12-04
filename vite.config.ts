@@ -1,12 +1,31 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import {defineConfig} from 'vite';
 
+function checkPublicDocuments(directory: string) {
+  for (const entry of readdirSync(directory, { recursive: true, withFileTypes: true })) {
+    if (entry.isSymbolicLink() || (!entry.isDirectory() && /\.(?:pdf|docx?|xlsx?|pptx?|odt|ods|odp)$/i.test(entry.name))) {
+      throw new Error(`Arquivo fora da distribuição pública: ${entry.name}`);
+    }
+  }
+}
+
 export default defineConfig(() => {
+  let root: string;
   return {
     plugins: [
+      {
+        name: 'clicko-public-files',
+        configResolved(config) {
+          root = config.root;
+          if (config.publicDir) checkPublicDocuments(config.publicDir);
+        },
+        writeBundle(output) {
+          if (output.dir) checkPublicDocuments(path.resolve(root, output.dir));
+        },
+      },
       {
         name: 'clicko-theme-before-paint',
         transformIndexHtml: {
@@ -31,6 +50,7 @@ export default defineConfig(() => {
         // Never serve local governance records, backups, or pending writes.
         deny: ['.env', '.env.*', '*.{crt,pem,key}', '**/.git/**', '**/.secrets/**', '**/.clicko-data/**', '**/.codex-runtime/**', '**/.venv/**', '**/backend/**', '**/*.sqlite*', '**/*.db',
           '**/*service-account*.json', '**/*service_account*.json', '**/*oauth-credentials*.json', '**/*oauth_credentials*.json', '**/google-credentials*.json',
+          '**/*.{pdf,doc,docx,xls,xlsx,ppt,pptx,odt,ods,odp}',
           ...(process.env.CLICKO_GOVERNANCE_DATA_FILE
             ? [`${path.resolve(process.env.CLICKO_GOVERNANCE_DATA_FILE).replace(/\\/g, '/')}*`]
             : []),

@@ -2,10 +2,25 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { isFileLoadingAllowed, normalizePath, resolveConfig } from 'vite';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const configuration = () => resolveConfig({ root, configFile: path.join(root, 'vite.config.ts'), envFile: false, logLevel: 'silent' }, 'serve', 'test');
+
+test('Vite rejects office documents in the public directory', async () => {
+  const publicDir = await mkdtemp(path.join(tmpdir(), 'clicko-public-test-'));
+  try {
+    await writeFile(path.join(publicDir, 'relatorio-ficticio.DOCX'), '');
+    await assert.rejects(
+      resolveConfig({ root, publicDir, configFile: path.join(root, 'vite.config.ts'), envFile: false }, 'build'),
+      /Arquivo fora da distribuição pública/,
+    );
+  } finally {
+    await rm(publicDir, { recursive: true, force: true });
+  }
+});
 
 test('Vite rejects private files using its real filesystem policy while keeping application assets accessible', async () => {
   const config = await configuration();
