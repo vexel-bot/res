@@ -81,7 +81,8 @@ test("estúdio monta com acabamento e mantém o acervo do Craft consultável", a
   await page.screenshot({ path: run.outputPath("acervo-legado.png") });
 
   await page.goto("/klic", { waitUntil: "commit" });
-  const face = page.locator('[data-face-source="ai-studios-novo"] canvas:visible').first();
+  await expect(page.locator('[data-face-source="ai-studios-novo"][data-surface="viewport"]')).toBeAttached();
+  const face = page.locator("canvas.klic-hologram__canvas--viewport");
   await expect(face).toBeVisible();
   await expect.poll(() => face.evaluate((canvas: HTMLCanvasElement) => canvas.width)).toBeGreaterThan(0);
 });
