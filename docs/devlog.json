@@ -1,7 +1,27 @@
 {
   "version": "0.6.1",
-  "lastSha": "ed01f93500fb7663250b2c34d374f78f5307a6d1",
+  "lastSha": "2f4515d8a2d3ca3805359fedbe8f7dcc7378683a",
   "entries": [
+    {
+      "sha": "2f4515d8a2d3ca3805359fedbe8f7dcc7378683a",
+      "version": "0.6.1",
+      "previousVersion": "0.6.1",
+      "date": "2026-12-04T19:35:19-03:00",
+      "author": "Codex",
+      "login": "codex",
+      "type": "test",
+      "scope": "studios",
+      "breaking": false,
+      "subject": "verifica a face da KLIC no portal",
+      "body": "",
+      "fileCount": 1,
+      "files": [
+        {
+          "status": "M",
+          "path": "tests/video-assembly/assembly.spec.ts"
+        }
+      ]
+    },
     {
       "sha": "ed01f93500fb7663250b2c34d374f78f5307a6d1",
       "version": "0.6.1",

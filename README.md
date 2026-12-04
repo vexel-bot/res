@@ -32,6 +32,20 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 
 <!-- devlog:start -->
 <details>
+<summary><b>v0.6.1</b> · 04/12/2026 · Testes(studios): verifica a face da KLIC no portal — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`2f4515d8a`](https://github.com/vexel-bot/res/commit/2f4515d8a2d3ca3805359fedbe8f7dcc7378683a)
+- **Versão:** `0.6.1` (sem mudança de versão)
+- **Tipo:** Testes · escopo `studios`
+
+**Arquivos (1)**
+
+- alterado: `tests/video-assembly/assembly.spec.ts`
+
+</details>
+
+<details>
 <summary><b>v0.6.1</b> · 04/12/2026 · Refatoração(studios): organiza acervo e valida a montagem — <i>Codex (@codex)</i></summary>
 
 - **Autor:** Codex (@codex)
