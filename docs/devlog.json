@@ -1,7 +1,99 @@
 {
-  "version": "0.5.0",
-  "lastSha": "f0e8bce4e4056fa50a6f70328314881ba338b47d",
+  "version": "0.6.0",
+  "lastSha": "974cbd0fbf4c57c6f9a626fe22fe57cd091b5683",
   "entries": [
+    {
+      "sha": "974cbd0fbf4c57c6f9a626fe22fe57cd091b5683",
+      "version": "0.6.0",
+      "previousVersion": "0.5.0",
+      "date": "2026-12-04T17:50:36-03:00",
+      "author": "Codex",
+      "login": "codex",
+      "type": "feat",
+      "scope": "video",
+      "breaking": false,
+      "subject": "acabamento e exportação editável",
+      "body": "",
+      "fileCount": 19,
+      "files": [
+        {
+          "status": "M",
+          "path": ".github/workflows/studios-video-assembly.yml"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/01 Produto/Est\\303\\272dio de V\\303\\255deo.md\""
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "backend/app/domain/studios/video_assembly.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/domain/studios/video_direction.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/providers/studios/assembly_ffmpeg.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/providers/studios/assembly_finishing.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/providers/studios/direction_media.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/routers/studio_video.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/services/studios/assembly_interchange.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/timeline_editor.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/video_direction.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/requirements.txt"
+        },
+        {
+          "status": "A",
+          "path": "backend/tests/test_assembly_finishing.py"
+        },
+        {
+          "status": "M",
+          "path": "docs/studios/MONEYPRINTERTURBO.md"
+        },
+        {
+          "status": "M",
+          "path": "src/studios/shared/ProjectFiles.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/studios/video/VideoAssemblyStudio.tsx"
+        },
+        {
+          "status": "M",
+          "path": "workers/media-cpu/Dockerfile"
+        }
+      ]
+    },
     {
       "sha": "f0e8bce4e4056fa50a6f70328314881ba338b47d",
       "version": "0.5.0",
