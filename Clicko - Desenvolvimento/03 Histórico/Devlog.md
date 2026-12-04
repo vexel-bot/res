@@ -2,6 +2,14 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 04/12/2026 · Organização do repositório e validação do Estúdio
+
+As rotas de entrada, acervo e recuperação local foram separadas da montagem. A consulta usa as permissões existentes. O [[Estúdio de Vídeo]] indica o fluxo ativo e o [acervo técnico](https://github.com/vexel-bot/res/blob/main/docs/studios/archive/README.md) registra como recuperar os Crafts, o demonstrador independente e os candidatos experimentais. Quatro relatórios internos foram preservados no acervo local por checksum e retirados da árvore atual.
+
+O Estúdio local exportou 60 quadros com fusão e legenda. No acervo, o ensaio abriu um registro de formato Craft e conferiu por SHA-256 os downloads de vídeo e material. O comando `npm run verify:studios` reúne Node, Python, navegador, proteção da distribuição e os cinco testes do Devlog. A execução no navegador usa um plano de teste sem chamadas ao Claude, conforme ajuste de escopo.
+
+A imagem de mídia construída localmente passou de 2.551.366.723 para 2.027.042.293 bytes na comparação com a etapa 4. A linha de base da etapa 2 tinha 1.753.837.761 bytes, antes da inclusão da análise de cenas e fala. A imagem padrão mantém FFmpeg e o ambiente de análise e dispensa REA Video. A imagem web local mediu 724.393.744 bytes e deixou o Vite e o tsx na cadeia de build e desenvolvimento. A verificação das imagens no ambiente publicado continua no [[Roadmap]].
+
 ## 04/12/2026 · Acabamento e sequência editável
 
 O plano do Claude aceita legendas na cor da marca, fonte WOFF2 do projeto, normalização por destino, fusão e passagem pelo preto. A checagem do MP4 relata preto, imagem estática, silêncio e nível de áudio. O Claude pode usar a transcrição revisada para preparar legendas, examinar quadros do último exportado e propor mudanças para aplicação no Estúdio.

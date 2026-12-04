@@ -50,6 +50,6 @@ janelas menores, mantendo o editor montado. A homologação corrigiu largura do
 chat móvel e carga do catálogo de vídeo indevidamente dependente do preflight IA.
 
 Fluxos locais, resoluções, capturas, testes e limites estão discriminados no
-[relatório desta revisão](../../CLICKO_REVISAO_EXPERIENCIA_STUDIOS_2026-10-24.md).
+[relatório desta revisão](../historico/studios-2026-10/CLICKO_REVISAO_EXPERIENCIA_STUDIOS_2026-10-24.md).
 Não se promoveu a dependência IA/Craft a funcionalidade pronta, nem se removeu
 recurso essencial para simplificar sua apresentação.

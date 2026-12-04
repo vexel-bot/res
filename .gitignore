@@ -93,3 +93,11 @@ output/studio-motion-test-20261001/
 output/visual-directed-native14-20261004/
 output/visual-distance-20261002/
 workers/motion-canvas-local/
+
+# Copies retained locally after archiving the standalone demo and native sources.
+/ai-studios-novo/
+/third_party/craft/
+/CLICKO_AUDITORIA_FUNCIONAL_AUDIOVISUAL_2026-10-23.md
+/CLICKO_RELATORIO_TECNICO_ATUALIZADO_2026-10-21.md
+/CLICKO_ETAPA3_HOMOLOGACAO_STUDIOS_2026-10-22.md
+/STITCH_IMPLEMENTATION_REPORT.md

@@ -55,6 +55,6 @@ O acesso ao navegador tornou-se disponível. Foram exercitados os fluxos reais
 de criação manual, importação, seleção, edição, atalhos, versões, exportação
 PNG/MP4, reprodução HTML5, KLIC global e painéis responsivos no DEV. Os recursos
 deste inventário foram redistribuídos, não substituídos por novos serviços.
-O [relatório final](../../CLICKO_REDESIGN_STUDIOS_2026-10-24.md) registra a matriz
+O [relatório final](../historico/studios-2026-10/CLICKO_REDESIGN_STUDIOS_2026-10-24.md) registra a matriz
 de evidências, limitações e capturas privadas. A
 [arquitetura visual](UX_ARCHITECTURE_2026-10-24.md) descreve a localização atual.

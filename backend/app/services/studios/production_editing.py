@@ -21,7 +21,7 @@ from ...domain.studios.local_composition import LocalLayerStyle
 from ...domain.studios.timeline_editor import VisualMotion
 from ...providers.studios import timeline_ffmpeg
 from . import ad_copy_workflow, llm_connections, motion_claude, motion_editorial, timeline_editor
-from .craft import scoped_asset, workspace_files
+from .media_storage import scoped_asset, workspace_files
 from .motion_editorial_review import _raw
 from .scene_direction import _request
 

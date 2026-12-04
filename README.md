@@ -14,14 +14,13 @@
 ![Vite](https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Express](https://img.shields.io/badge/Express-4-000000?style=flat-square&logo=express&logoColor=white)
-![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.129-009688?style=flat-square&logo=fastapi&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-pgvector-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis-Celery-DC382D?style=flat-square&logo=redis&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-pronto-2496ED?style=flat-square&logo=docker&logoColor=white)
 ![FFmpeg](https://img.shields.io/badge/FFmpeg-m%C3%ADdia-007808?style=flat-square&logo=ffmpeg&logoColor=white)
 ![Playwright](https://img.shields.io/badge/Playwright-E2E-2EAD33?style=flat-square&logo=playwright&logoColor=white)
-![Licença](https://img.shields.io/badge/reposit%C3%B3rio-privado-lightgrey?style=flat-square)
 
 </div>
 
@@ -360,9 +359,9 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 A **Clicko AI Studios** reúne estúdios de **imagem**, **vídeo** e **publicidade** em uma única aplicação. A KLIC, assistente global da Clicko, conversa com o usuário e aciona os fluxos de criação, edição e montagem.
 
 - **Identidade e permissões** pertencem à sessão Clicko. O navegador nunca recebe chaves de provedores.
-- **Execução local sem custo.** O perfil DEV roda tudo em loopback, com timeline FFmpeg e motion 2D reais, sem chamadas pagas.
-- **Governança financeira.** Chamadas externas pagas exigem reserva prévia, orçamento positivo e recibo comercial assinado. Sem isso, a operação falha fechada.
-- **Revisão humana.** Resultados de IA são candidatos; nada é aplicado ou renderizado automaticamente.
+- **Montagem de vídeo.** O motor FFmpeg recebe os cortes, transições, legendas e a mixagem do plano de edição. O projeto entrega MP4 e sequência editável. Projetos Craft anteriores ficam disponíveis para consulta e download.
+- **Execução local.** `npm run dev:local` usa um perfil isolado em loopback, com provedores pagos desabilitados no fluxo padrão. As avaliações pagas requerem configuração explícita. A direção Claude exige uma credencial no servidor, um espaço autorizado e um teto contabilizado antes da chamada. O teto padrão de avaliação é US$ 2 quando o operador habilita esse fluxo.
+- **Revisão humana.** O Claude dirige a edição. A Clicko registra a proposta e executa a montagem solicitada no Estúdio.
 
 ## Stack e ferramentas
 
@@ -398,7 +397,15 @@ feat(api)!: remove rota legada de edição de imagem
 
 ## Documentação
 
+- [Estúdio de Vídeo](docs/studios/MONEYPRINTERTURBO.md) · [Acervo técnico e recuperação](docs/studios/archive/README.md)
+- [Etapa 6](docs/plans/2026-12-04-etapa-6-limpeza-clicko.md)
 - [Documentação central do sistema](docs/evolution/2026-10-29-documentacao-sistema.md) — áreas, arquitetura, fluxos, operação e pendências
 - [Cofre Clicko — Desenvolvimento](Clicko%20-%20Desenvolvimento/00%20In%C3%ADcio.md) — mapa do produto, roadmap e devlog (abra como cofre no Obsidian)
 - [README histórico](docs/historico/README-anterior.md) — Motion Gemini experimental, revisão dos Studios, auditorias, Craft, governança financeira e relatórios de etapas anteriores
 - [Regras de marca](CLICKO-BRAND.md) · [Autenticação](docs/AUTHENTICATION.md) · [Governança e persistência](docs/GOVERNANCE-PERSISTENCE.md)
+
+## Verificação do Estúdio
+
+Com Node 22, Python 3.11, FFmpeg e ffprobe no caminho de execução, instale as dependências com `npm ci` e `python -m pip install -r backend/requirements-dev.txt`. Prepare também o ambiente local `.venv` com as dependências do backend usadas pela Clicko. Instale Chromium com `npx playwright install chromium`. Execute `npm run verify:studios`.
+
+O comando roda as suítes Node, a verificação da distribuição, os cinco testes do Devlog, os testes Python do fluxo de vídeo e a montagem com consulta ao acervo pelo navegador. O resumo fica em `test-results/studios-verification/resumo.json`. Falhas ou testes obrigatórios pulados encerram a verificação com erro. As suítes específicas de outros módulos continuam disponíveis em seus comandos e configurações.

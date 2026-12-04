@@ -13,7 +13,7 @@ from uuid import uuid4
 from ...domain.studios.editing_resources import ResourceMetadataV1
 from ...models import LibraryAsset
 from ..object_storage import get_object_storage, sha256_file
-from .craft import scoped_asset, write_asset
+from .media_storage import scoped_asset, write_asset
 from .craft_direction import stage_material
 from .editing_resources import analysis_only, store_resource
 

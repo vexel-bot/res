@@ -63,13 +63,11 @@ test('editor undo/redo require modifiers and apply outside text controls', () =>
   assert.equal(studioShortcut('Z',true,true,false),'redo');
   assert.equal(studioShortcut('x',true,false,false),undefined);
 });
-test('edit entries use the Craft engines without a secondary canvas', () => {
+test('video and prior image projects open through their active studio surfaces', () => {
   const source = readFileSync('src/studios/ClickoStudioView.tsx','utf8');
-  assert.match(source,/video-motion' \? 'effects'/);
-  assert.match(source,/video-edit' \? 'video'/);
-  assert.match(source,/image-composition' \? 'visual'/);
-  assert.doesNotMatch(source,/LocalProductionStudio|Canvas de camadas/);
-  assert.doesNotMatch(readFileSync('src/studios/video/VideoStudio.tsx','utf8'),/CanonicalVideoEditor/);
+  assert.match(source,/module === 'create-video'[\s\S]*<VideoAssemblyStudio/);
+  assert.match(source,/image-composition' \? <ImageProjectArchive/);
+  assert.doesNotMatch(source,/LocalProductionStudio|CanonicalVideoEditor|Canvas de camadas/);
 });
 
 test('image creation container is not mistaken for a global progress bar', () => {

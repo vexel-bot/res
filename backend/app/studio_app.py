@@ -15,9 +15,10 @@ from .config import get_settings
 from .database import Base, engine, get_db
 from .http_middleware import install_http_middleware
 from .models import BrandProfile, CreativeDocument, LibraryAsset, Membership, User, Workspace, WorkspaceResource
-from .routers import assets, health, internal_finance, studio_video
+from .routers import assets, health, internal_finance
 from .security import get_current_user
 from .services.rate_limit import RedisRateLimiter
+from .services.studios.local_job_recovery import recover_interrupted_local_jobs
 from .studio_bridge_key import bridge_secret
 from .studio_routes import include_studio_routes
 
@@ -176,7 +177,7 @@ async def lifespan(_app):
     bridge_secret()
     if get_settings().environment in {"development", "test"}:
         Base.metadata.create_all(bind=engine)
-    studio_video.recover_interrupted_local_jobs()
+    recover_interrupted_local_jobs()
     yield
 
 

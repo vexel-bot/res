@@ -11,7 +11,7 @@ from ...domain.studios.local_composition import LocalLayerStyle
 from ...providers.studios import timeline_ffmpeg
 from ...providers.studios.local_composition import text_layout
 from . import ad_materials, timeline_editor
-from .craft import scoped_asset, workspace_files
+from .media_storage import scoped_asset, workspace_files
 
 OPERATIONS = ("layer.upsert", "timeline.replace", "keyframes", "mask")
 KIT_PRECEDENCE = ("interface", "presenter", "demo", "product_cutout", "product", "state_after", "state_before")

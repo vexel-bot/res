@@ -12,7 +12,8 @@ Em 03/12/2026, 75 guias foram instalados localmente em `.claude/skills`, com ori
 | Autenticação | Encaminhar a chamada com o contexto autorizado de conta e cliente | [proxy.ts](https://github.com/vexel-bot/res/blob/main/server/studios/proxy.ts) |
 | Admissão | Receber `POST /studios/v1/video/documents/{id}/assemblies`, validar a revisão e os materiais, e enviar o trabalho à fila | [studio_video.py](https://github.com/vexel-bot/res/blob/main/backend/app/routers/studio_video.py) · [timeline_editor.py](https://github.com/vexel-bot/res/blob/main/backend/app/services/studios/timeline_editor.py) |
 | Montagem | Preparar os clipes na ordem e no enquadramento pedidos, concatenar com FFmpeg e aplicar a mixagem | [Motor de montagem](https://github.com/vexel-bot/res/blob/main/backend/app/providers/studios/assembly_ffmpeg.py) · [Worker de mídia](https://github.com/vexel-bot/res/blob/main/workers/media-cpu/Dockerfile) |
-| Entrega e acervo | Registrar a exportação e listar os materiais do projeto. O download passa pelas permissões existentes | [studio_video.py](https://github.com/vexel-bot/res/blob/main/backend/app/routers/studio_video.py) · [assets.py](https://github.com/vexel-bot/res/blob/main/backend/app/routers/assets.py) |
+| Entrada de materiais | Validar o conteúdo, vincular o arquivo e reconciliar reenvios | [studio_assembly_materials.py](https://github.com/vexel-bot/res/blob/main/backend/app/routers/studio_assembly_materials.py) |
+| Entrega e acervo | Listar materiais e exportações de projetos atuais e antigos com as permissões originais | [studio_archive.py](https://github.com/vexel-bot/res/blob/main/backend/app/routers/studio_archive.py) · [assets.py](https://github.com/vexel-bot/res/blob/main/backend/app/routers/assets.py) |
 
 O Claude define a ordem, os intervalos de origem e a duração em quadros a 30 fps. Uma cena com motion chega como clipe pronto. A faixa opcional de áudio contém a mixagem final, com a duração do filme.
 
@@ -67,6 +68,8 @@ O registro usa o serviço de copy versionada existente. A geração ocorre sob d
 5. O histórico mantém a reserva de uma chamada de resultado desconhecido. Uma recusa explícita de autenticação da Anthropic libera a reserva e informa que a chave precisa ser verificada. Em caso de interrupção, inicie outra revisão a partir da versão salva. Consulte o consumo na Anthropic para reconciliar a tentativa.
 
 ### Verificação do estúdio
+
+Use `npm run verify:studios` para rodar as suítes Node e Python e a montagem real no navegador em perfil isolado. O teste abre um registro de formato Craft e compara os downloads de vídeo e de material com os bytes originais. Os testes de contratos isolam o acesso de outro cliente.
 
 O fluxo local foi validado em navegador e API. Fases da Lua também passou pela fila Redis e Celery, com o worker Linux da Clicko e download pela API no laboratório isolado. A instalação no ambiente publicado segue no [[Roadmap]]. Veja o [[Devlog]] e o [guia operacional](https://github.com/vexel-bot/res/blob/main/docs/studios/MONEYPRINTERTURBO.md).
 

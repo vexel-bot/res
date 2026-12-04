@@ -5,7 +5,14 @@ import { readFileSync, readdirSync } from 'node:fs';
 import {defineConfig} from 'vite';
 
 function checkPublicDocuments(directory: string) {
-  for (const entry of readdirSync(directory, { recursive: true, withFileTypes: true })) {
+  let entries;
+  try {
+    entries = readdirSync(directory, { recursive: true, withFileTypes: true });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw error;
+  }
+  for (const entry of entries) {
     if (entry.isSymbolicLink() || (!entry.isDirectory() && /\.(?:pdf|docx?|xlsx?|pptx?|odt|ods|odp)$/i.test(entry.name))) {
       throw new Error(`Arquivo fora da distribuição pública: ${entry.name}`);
     }

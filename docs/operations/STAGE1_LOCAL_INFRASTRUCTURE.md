@@ -34,7 +34,7 @@ um processo iniciado de um serviço realmente pronto.
 Atualização de 23/10/2026: `dev:local` configura explicitamente o novo
 `CLICKO_DEV_MODE=true`, emite sessão local temporária e provisiona Cliente DEV
 na governança e na ponte. Não utiliza o bypass antigo. Consulte o README e
-`CLICKO_MODO_DESENVOLVEDOR_2026-10-23.md` para ativação, isolamento e limpeza
+[registro do Modo DEV](../historico/studios-2026-10/CLICKO_MODO_DESENVOLVEDOR_2026-10-23.md) para ativação, isolamento e limpeza
 recuperável confirmada. Não exponha por túnel ou proxy público. Para exigir login
 comercial, pare o DEV antes de definir `CLICKO_DEV_MODE=false` (ou o alias
 `CLICKO_LOCAL_REQUIRE_LOGIN=true`) e iniciar o perfil histórico.

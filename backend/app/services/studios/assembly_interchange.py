@@ -14,7 +14,7 @@ from ...domain.studios.video_assembly import FPS, VideoAssembly, finishing_optio
 from ...providers.studios.assembly_ffmpeg import SIZES
 from ...providers.studios.assembly_finishing import caption_documents
 from ..object_storage import get_object_storage, sha256_file
-from .craft import scoped_asset
+from .media_storage import scoped_asset
 
 
 def build_timeline(plan, media, source_timing, title, accent):

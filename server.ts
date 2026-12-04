@@ -1,7 +1,7 @@
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { createServer as createViteServer } from 'vite';
+import type { ViteDevServer } from 'vite';
 import { GoogleGenAI, Type } from '@google/genai';
 import dotenv from 'dotenv';
 import { assertGovernanceAccess, createGovernanceRouter, authenticate, readKlicGovernance, readStudioWorkspace } from './server/governance';
@@ -32,7 +32,7 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 let ownedStudiosProcess: Awaited<ReturnType<typeof startLocalStudios>>;
-let developmentVite: Awaited<ReturnType<typeof createViteServer>> | undefined;
+let developmentVite: ViteDevServer | undefined;
 
 async function startServer() {
   validateProductionEnvironment();
@@ -708,9 +708,9 @@ Monte automaticamente o planejamento completo com cronograma, lista de conteúdo
   // Missing JS/WASM is a missing runtime, never an HTML SPA document.
 
   // Vite middleware for development vs static serve for production
-  let vite: Awaited<ReturnType<typeof createViteServer>> | undefined;
   if (!isProduction) {
-    vite = await createViteServer({
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
     });
@@ -737,7 +737,7 @@ Monte automaticamente o planejamento completo com cronograma, lista de conteúdo
     const deadline = setTimeout(() => process.exit(1), 15_000).unref();
     server.close();
     server.closeIdleConnections();
-    await vite?.close();
+    await developmentVite?.close();
     await stopLocalStudios(studiosProcess);
     await closeSocialIntegrationRepository().catch(() => undefined);
     clearTimeout(deadline);

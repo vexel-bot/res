@@ -5,7 +5,7 @@ import zipfile
 
 from ...domain.studios.contracts import CreativeDocumentV1
 from ..object_storage import get_object_storage, sha256_file
-from .craft import scoped_asset
+from .media_storage import scoped_asset
 
 
 def render_review_page(db, review, page_id):

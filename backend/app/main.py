@@ -56,7 +56,7 @@ async def lifespan(_: FastAPI):
     settings.validate_for_startup()
     if settings.environment in {"development", "test"}:
         Base.metadata.create_all(bind=engine)
-    from .routers.studio_video import recover_interrupted_local_jobs
+    from .services.studios.local_job_recovery import recover_interrupted_local_jobs
 
     recover_interrupted_local_jobs()
     yield

@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 
 from ...domain.studios.contracts import StudioContract
 from ...models import WorkspaceResource
-from .craft import scoped_asset
+from .media_storage import scoped_asset
 from .kernel import emit_event
 from .ad_editing_recipes import cards
 from .ad_material_roles import ROLES

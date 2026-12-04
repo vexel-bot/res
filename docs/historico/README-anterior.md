@@ -29,7 +29,7 @@ Não há checkbox no navegador que conceda essa admissão. Nada deve ser faturad
 Os modos A (regras locais) e B (Gemini) usam o mesmo editor e renderer; nenhum
 plano se aplica/renderiza automaticamente. A comparação com inferência real foi
 adiada pelo usuário para validação assistida; não foi simulada nem homologada.
-Veja [relatório, limites e reversão](../../CLICKO_MOTION_GEMINI_EXPERIMENTAL_2026-10-24.md).
+Veja [relatório, limites e reversão](studios-2026-10/CLICKO_MOTION_GEMINI_EXPERIMENTAL_2026-10-24.md).
 Publicação do código no GitHub autorizada em 25/10/2026. Isso não ativa o
 experimento, não comprova inferência real e não realiza deploy.
 
@@ -55,16 +55,16 @@ PNG/MP4, reprodução e layouts claro/escuro foram exercitados com dados própri
 no DEV. Isso supera o bloqueio visual registrado na auditoria histórica abaixo,
 mas **não homologa geração por IA, Craft ou produção comercial**.
 
-Veja o [relatório desta revisão](../../CLICKO_REVISAO_EXPERIENCIA_STUDIOS_2026-10-24.md),
+Veja o [relatório desta revisão](studios-2026-10/CLICKO_REVISAO_EXPERIENCIA_STUDIOS_2026-10-24.md),
 o [inventário anterior à revisão](../../docs/studios/UX_REVISION_INVENTORY_2026-10-24.md),
-o [relatório do redesign anterior](../../CLICKO_REDESIGN_STUDIOS_2026-10-24.md), o
+o [relatório do redesign anterior](studios-2026-10/CLICKO_REDESIGN_STUDIOS_2026-10-24.md), o
 [inventário anterior às alterações](../../docs/studios/UX_INVENTORY_2026-10-23.md) e a
 [arquitetura visual](../../docs/studios/UX_ARCHITECTURE_2026-10-24.md).
 Nenhum push ou deploy foi realizado nesta etapa.
 
 ## Auditoria funcional e audiovisual · 23/10/2026
 
-O [relatório de 23/10](../../CLICKO_AUDITORIA_FUNCIONAL_AUDIOVISUAL_2026-10-23.md) separa
+O [registro do relatório interno](../studios/archive/README.md#documentação-e-acesso) separa
 renderização local de geração por IA e conformidade técnica de qualidade artística.
 Novas provas reais cobrem motion de 15 s, comandos KLIC, montagem de material
 próprio, áudio, PNG e recuperação pós-reinício no perfil DEV isolado.
@@ -143,7 +143,7 @@ bloqueados. Ferramentas acessíveis não equivalem a recursos homologados:
 composição PNG, timeline FFmpeg e motion 2D são locais; geração IA, voz externa e
 motores Craft continuam sujeitos à infraestrutura/configuração real.
 
-Veja [o relatório do Modo DEV](../../CLICKO_MODO_DESENVOLVEDOR_2026-10-23.md) e a
+Veja [o relatório do Modo DEV](studios-2026-10/CLICKO_MODO_DESENVOLVEDOR_2026-10-23.md) e a
 auditoria funcional acima. Os relatórios abaixo descrevem etapas históricas.
 
 ## Etapa 3 · homologação técnica de 22/10/2026

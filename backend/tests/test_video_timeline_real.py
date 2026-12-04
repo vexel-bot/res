@@ -12,6 +12,7 @@ from app.database import SessionLocal
 from app.models import StudioGenerationJob
 from app.providers.studios import timeline_ffmpeg as ff
 from app.routers import studio_video
+from app.services.studios.local_job_recovery import recover_interrupted_local_jobs
 from app.services.studios.jobs import execute_job_once
 from app.studio_app import app
 from test_clicko_studio_bridge import KEY, headers
@@ -95,7 +96,7 @@ def test_cancel_and_interrupted_restart_keep_the_same_job_retryable(monkeypatch,
             }
             db.commit()
         monkeypatch.setattr(get_settings(), "celery_task_always_eager", True)
-        studio_video.recover_interrupted_local_jobs()
+        recover_interrupted_local_jobs()
         recovered = client.get(f"/api/v1/studios/v1/jobs/{queued['id']}", headers=auth).json()
         assert recovered["status"] == "failed" and recovered["errorCode"] == "timeline_interrupted_restart"
         retried = client.post(f"/api/v1/studios/v1/jobs/{queued['id']}/retry", headers=auth)

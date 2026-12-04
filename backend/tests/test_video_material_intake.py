@@ -9,7 +9,7 @@ from PIL import Image
 from app.database import SessionLocal
 from app.models import LibraryAsset
 from app.providers.studios import assembly_ffmpeg
-from app.routers import studio_video
+from app.routers import studio_assembly_materials
 from app.services.object_storage import get_object_storage
 from app.services.studios import timeline_editor
 from app.studio_app import app
@@ -73,7 +73,7 @@ def test_failed_attachment_and_recovered_storage(monkeypatch, tmp_path):
     audio = tmp_path / "audio.wav"
     command(["-f", "lavfi", "-i", "sine=duration=1", str(audio)])
     body = audio.read_bytes()
-    replace = studio_video.replace_document
+    replace = studio_assembly_materials.replace_document
     with TestClient(app, raise_server_exceptions=False) as client:
         workspace, doc = create(client, auth)
         document = doc["documentId"]
@@ -93,11 +93,11 @@ def test_failed_attachment_and_recovered_storage(monkeypatch, tmp_path):
         def fail(*args, **kwargs):
             raise RuntimeError("Simulate a failure before linking the material")
 
-        monkeypatch.setattr(studio_video, "replace_document", fail)
+        monkeypatch.setattr(studio_assembly_materials, "replace_document", fail)
         assert upload().status_code == 500
         assert not storage.exists(storage_key)
         assert client.get(project + "/files", headers=auth).json() == []
-        monkeypatch.setattr(studio_video, "replace_document", replace)
+        monkeypatch.setattr(studio_assembly_materials, "replace_document", replace)
         storage.put_file(audio, key=storage_key, media_type="audio/wav")
         assert upload().json()["asset"]["id"] == str(identifier)
         assert upload().json()["document"]["revision"] == doc["revision"] + 1

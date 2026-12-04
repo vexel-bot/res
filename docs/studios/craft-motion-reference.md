@@ -20,6 +20,6 @@ python -m venv .codex-runtime/rea-video/venv
 .codex-runtime/rea-video/venv/Scripts/python.exe -m pip install -r backend/requirements-rea-video.txt
 ```
 
-A Clicko detecta esse ambiente automaticamente. Para uma instalação em outro caminho, defina `STUDIO_CRAFT_REA_VIDEO_BINARY` no processo que roda a API da Clicko. Em Linux, a mesma estrutura usa `venv/bin/rea-video`. A imagem media-cpu tem sua própria instalação. O REA roda sem inferência remota, OCR ou separação de áudio. O upstream pode baixar o pequeno modelo auxiliar de detecção de rostos na primeira execução.
+A bancada Craft detecta esse ambiente automaticamente. Para uma instalação em outro caminho, defina `STUDIO_CRAFT_REA_VIDEO_BINARY` na API da bancada. Em Linux, a mesma estrutura usa `venv/bin/rea-video`. Desde a etapa 6, a imagem padrão de montagem dispensa a instalação do REA Video. O REA roda sem inferência remota, OCR ou separação de áudio. O upstream pode baixar o pequeno modelo auxiliar de detecção de rostos na primeira execução. Veja o [acervo e a revisão de recuperação](archive/README.md).
 
 As receitas incluem o commit do OpenMotion usado como fonte. Seus parâmetros são pontos de partida. A confirmação de que funcionam com outro material depende de uma edição renderizada e revisada na Clicko.

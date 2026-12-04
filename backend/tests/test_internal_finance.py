@@ -128,7 +128,7 @@ def test_unknown_outcome_keeps_hold_and_service_restart_does_not_resubmit(gatewa
     route = "/internal/finance/" + first["id"]
     gateway.post(route + "/start", headers=auth())
     gateway.post(route + "/settle", headers=auth(), json={"outcome": "unknown"})
-    from app.routers.studio_video import recover_interrupted_local_jobs
+    from app.services.studios.local_job_recovery import recover_interrupted_local_jobs
 
     recover_interrupted_local_jobs()
     assert reserve(gateway)["status"] == "failed"

@@ -97,4 +97,4 @@ DEV reais; não substitui QA do navegador. Requer o fixture privado criado por
 `scripts/audits/audiovisual-evidence.py fixtures` na auditoria anterior.
 
 Resultados, comandos, arquivos e limitações:
-[relatório da revisão atual](../../CLICKO_REVISAO_EXPERIENCIA_STUDIOS_2026-10-24.md).
+[relatório da revisão atual](../historico/studios-2026-10/CLICKO_REVISAO_EXPERIENCIA_STUDIOS_2026-10-24.md).

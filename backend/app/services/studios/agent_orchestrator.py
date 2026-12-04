@@ -29,7 +29,7 @@ from ...providers.studios.universal_llm import validate_endpoint
 from . import local_agents, motion_editorial, timeline_editor
 from .compatibility import composition_to_canvas, record_to_contract
 from .contextual_editing import lock_editing_budget
-from .craft import scoped_asset
+from .media_storage import scoped_asset
 from .kernel import emit_event
 from .llm_connections import access, planner
 from .review_binding import invalidate_linked_post_review

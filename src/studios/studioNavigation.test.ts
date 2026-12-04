@@ -8,7 +8,8 @@ test('Studios tools have unique URLs and resolve to the original API module', ()
   assert.equal(new Set(studioTools.map(tool => tool.id)).size, studioTools.length);
   assert.equal(new Set(studioTools.map(tool => tool.path)).size, studioTools.length);
   for (const tool of studioTools) {
-    assert.deepEqual(studioToolForPath(tool.path + '/'), tool);
+    const retiredVideoEntry = tool.id === 'video-edit' || tool.id === 'video-motion';
+    assert.deepEqual(studioToolForPath(tool.path + '/'), retiredVideoEntry ? defaultStudioTool('create-video') : tool);
     assert.ok(isStudioModule(tool.module));
     assert.ok(studioCategories.some(category => category.id === tool.category));
   }
@@ -31,8 +32,9 @@ test('image-only and video-only members never gain the other media permission th
   }
   assert.equal(permittedStudioTools(() => false).length, 0);
 });
-test('existing motion, ads and editorial tools remain mapped to actual implementations', () => {
-  assert.equal(studioTools.find(tool => tool.id === 'video-motion')?.entry, 'motion');
+test('the former motion URL and active advertising and editorial tools resolve correctly', () => {
+  assert.equal(studioToolForPath('/studios/video/motion')?.id, 'video-create');
+  assert.ok(!permittedStudioTools(() => true).some(tool => tool.id === 'video-motion' || tool.id === 'video-edit'));
   assert.equal(studioTools.find(tool => tool.id === 'ad-create')?.entry, 'ad');
   assert.equal(studioTools.find(tool => tool.id === 'ad-creatives')?.entry, 'advertising');
   assert.equal(studioTools.find(tool => tool.id === 'image-editorial')?.entry, 'editorial');

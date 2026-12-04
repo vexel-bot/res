@@ -25,7 +25,7 @@ from ...providers.studios import timeline_ffmpeg as renderer
 from ...providers.studios import assembly_ffmpeg
 from ..object_storage import get_object_storage, sha256_file
 from .compatibility import composition_to_canvas, persist_contract, record_to_contract
-from .craft import scoped_asset, workspace_files, write_asset
+from .media_storage import scoped_asset, workspace_files, write_asset
 from .kernel import emit_event
 from .review_binding import invalidate_linked_post_review
 

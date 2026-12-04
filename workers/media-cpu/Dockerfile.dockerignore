@@ -1,7 +1,6 @@
 **
 !backend/
 !backend/requirements.txt
-!backend/requirements-rea-video.txt
 !backend/requirements-edit-analysis-linux-x86_64.lock
 !backend/app/
 !backend/app/**

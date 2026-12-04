@@ -34,7 +34,7 @@ def _source(draft, args, workspace_id, db):
         return
     identifier = args["assetId"]
     if db is not None:
-        from .craft import scoped_asset
+        from .media_storage import scoped_asset
 
         record = scoped_asset(db, workspace_id, identifier)
         if not (record.media_type or "").startswith("video/"):

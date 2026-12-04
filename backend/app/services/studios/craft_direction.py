@@ -222,7 +222,7 @@ def acquire_material(db, job, user, draft, manifests, source_id, maximum_side=No
     if acquisition_key in acquired:
         return acquired[acquisition_key]
     if source_id.startswith("asset:"):
-        from .craft import scoped_asset
+        from .media_storage import scoped_asset
 
         asset = scoped_asset(db, job.workspace_id, source_id.removeprefix("asset:"))
         if (not (asset.object_metadata or {}).get("editingResource", {}).get("usageEvidence")

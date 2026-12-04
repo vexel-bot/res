@@ -14,7 +14,7 @@ from ..brand import brand_readiness
 from ..object_storage import get_object_storage, sha256_file
 from . import ad_materials, timeline_editor
 from .compatibility import record_to_contract
-from .craft import scoped_asset, write_asset
+from .media_storage import scoped_asset, write_asset
 from .kernel import create_document, emit_event
 
 

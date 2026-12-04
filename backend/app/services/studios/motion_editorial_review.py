@@ -11,7 +11,7 @@ from ...providers.studios import timeline_ffmpeg as renderer
 from ...providers.studios.ffmpeg_utility import FFmpegUtility
 from ..object_storage import sha256_file
 from . import motion_editorial, timeline_editor
-from .craft import scoped_asset, workspace_files, write_asset
+from .media_storage import scoped_asset, workspace_files, write_asset
 
 MAX_PREVIEW_SECONDS = 30
 MAX_PREVIEW_PIXELS = 1280 * 1280

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from ...providers.studios.timeline_ffmpeg import probe, tool
 from ...services.object_storage import get_object_storage
-from .craft import scoped_asset
+from .media_storage import scoped_asset
 
 
 @contextmanager
