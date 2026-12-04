@@ -3,6 +3,10 @@
 Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workflows/devlog.yml), seguindo [SemVer](https://semver.org/lang/pt-BR/) e Conventional Commits. Não edite o bloco abaixo à mão.
 
 <!-- versions:start -->
+## [0.5.0] — 04/12/2026
+
+- Funcionalidade · **video:** analisa cenas, palavras e pausas para decupagem ([`f0e8bce`](https://github.com/vexel-bot/res/commit/f0e8bce4e4056fa50a6f70328314881ba338b47d)) — Codex (@codex)
+
 ## [0.4.0] — 04/12/2026
 
 - Funcionalidade · **video:** melhora entrada e recuperação de materiais ([`5d5abcb`](https://github.com/vexel-bot/res/commit/5d5abcbdca7f5491bd81852ecc7e1e68491e76bc)) — Codex (@codex)

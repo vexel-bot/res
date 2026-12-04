@@ -5,7 +5,7 @@
 ### Estúdios de imagem, vídeo e publicidade com IA, governança comercial e execução local
 
 <!-- version-badge:start -->
-[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.4.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.5.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
 <!-- version-badge:end -->
 
 ![Node](https://img.shields.io/badge/Node-22-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
@@ -32,6 +32,40 @@
 Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link do commit e arquivos alterados. Clique para abrir. Os 15 mais recentes ficam aqui; o histórico completo por versão está no [CHANGELOG](CHANGELOG.md). Este bloco é regenerado pelo workflow, não edite à mão.
 
 <!-- devlog:start -->
+<details>
+<summary><b>v0.5.0</b> · 04/12/2026 · Funcionalidade(video): analisa cenas, palavras e pausas para decupagem — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`f0e8bce4e`](https://github.com/vexel-bot/res/commit/f0e8bce4e4056fa50a6f70328314881ba338b47d)
+- **Versão:** `0.5.0` (antes `0.4.0`)
+- **Tipo:** Funcionalidade · escopo `video`
+
+**Arquivos (21)**
+
+- alterado: `.github/workflows/studios-video-assembly.yml`
+- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
+- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- alterado: `backend/app/config.py`
+- alterado: `backend/app/domain/studios/video_direction.py`
+- adicionado: `backend/app/providers/studios/edit_analysis.py`
+- adicionado: `backend/app/providers/studios/edit_analysis_runtime.py`
+- alterado: `backend/app/routers/studio_direction.py`
+- alterado: `backend/app/services/object_storage.py`
+- alterado: `backend/app/services/studios/video_direction.py`
+- alterado: `backend/app/tasks.py`
+- adicionado: `backend/requirements-edit-analysis-linux-x86_64.lock`
+- adicionado: `backend/requirements-edit-analysis.txt`
+- adicionado: `backend/tests/test_edit_analysis.py`
+- alterado: `docs/studios/MONEYPRINTERTURBO.md`
+- alterado: `scripts/validation/assembly_queue.py`
+- alterado: `src/studios/video/VideoDirectionPanel.tsx`
+- alterado: `workers/media-cpu/Dockerfile`
+- alterado: `workers/media-cpu/Dockerfile.dockerignore`
+- alterado: `workers/media-cpu/worker.manifest.json`
+
+</details>
+
 <details>
 <summary><b>v0.4.0</b> · 04/12/2026 · Funcionalidade(video): melhora entrada e recuperação de materiais — <i>Codex (@codex)</i></summary>
 
