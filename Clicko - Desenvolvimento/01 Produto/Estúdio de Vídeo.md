@@ -50,6 +50,14 @@ O registro usa o serviço de copy versionada existente. A geração ocorre sob d
 - **Motion.** O renderizador recebe código Python ou JavaScript e faz um MP4 com os PNGs da cena. As tentativas registram código, imagem utilizada e arquivos resultantes. A imagem Linux contém Pillow, FFmpeg, Chromium e um cache de pacotes npm com versões e integridade no lockfile. Node pode instalar Three.js e GSAP automaticamente no contêiner offline. Ampliações do catálogo de bibliotecas exigem atualizar a imagem verificada.
 - **Claude.** O servidor entrega um índice curto, permite leitura de guias sob demanda e extração de quadros dos materiais do projeto. O [inventário](https://github.com/vexel-bot/res/blob/main/backend/app/services/studios/motion_catalog.json) distingue guias consultáveis, ferramentas externas e recursos com condições adicionais. A revisão registra os guias consultados, o plano proposto e o consumo. Com o renderizador habilitado, o Claude pode consultar versões, pedir uma cena e receber uma imagem da prévia. A análise de voz e mixagem usa marcações e escuta humana para conferência.
 
+## Acabamento e exportação editável
+
+- O Claude escolhe se a emenda usa corte seco, fusão ou passagem pelo preto. A duração da transição fica no clipe que entra e é descontada do tempo final. Ajuste a mixagem a esse tempo.
+- As legendas usam tempos do corte final, cor de fundo derivada da marca e fonte WOFF2 opcional do projeto. O Claude pode consultar as palavras corrigidas e receber sugestões de legendas para um clipe. Pode aceitar, reescrever ou reposicionar o texto.
+- Com mixagem, o plano pode pedir alvo social de −16 LUFS, YouTube de −14 LUFS ou broadcast de −23 LUFS. O motor mede o MP4 entregue com tolerância de ±1 LU e teto de −1 dBTP. Os perfis são predefinições da Clicko.
+- O Estúdio sinaliza preto, imagem estática e silêncio com horários. O Claude recebe a última checagem e pode inspecionar quadros antes de propor outra montagem. As marcações podem ser intencionais. Confira os intervalos antes de publicar.
+- **Baixar sequência editável** entrega os originais, OTIO, XML FCP 7, plano e legendas quando presentes. SRT preserva texto e tempo. ASS guarda o estilo do MP4. Veja como religar os materiais no arquivo de instruções do pacote.
+
 ### Configuração da avaliação
 
 1. Aplique a migração `0028_video_direction_revisions` no banco. O perfil DEV cria as tabelas no início.

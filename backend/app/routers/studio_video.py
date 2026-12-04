@@ -1,13 +1,16 @@
 """Video-only canonical timeline boundary, reusing Clicko's session and jobs."""
 
-from pathlib import PurePath
+from pathlib import Path, PurePath
+from tempfile import TemporaryDirectory
 from uuid import NAMESPACE_URL, uuid5
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse
 from PIL import Image, UnidentifiedImageError
 from pydantic import ValidationError
 from sqlalchemy import update
 from sqlalchemy.orm import Session
+from starlette.background import BackgroundTask
 
 from ..config import get_settings
 from ..database import get_db
@@ -24,7 +27,7 @@ from ..services.studios.compatibility import record_to_contract
 from ..services.studios.craft import scoped_asset
 from ..services.studios.jobs import enqueue_job_task, job_out
 from ..services.studios.kernel import replace_document
-from .assets import ALLOWED_UPLOAD_TYPES, asset_out, stage_upload, store_upload, uploaded_asset
+from .assets import ALLOWED_UPLOAD_TYPES, MAX_UPLOAD_BYTES, asset_out, stage_upload, store_upload, uploaded_asset
 from .studios import owned_document
 
 router = APIRouter(prefix="/studios/v1/video", tags=["video-timeline"])
@@ -275,11 +278,12 @@ async def attach_assembly_material(
     if current.content_type != "video" or current.native_editor_state:
         raise failure(ValueError("moneyprinterturbo_requires_new_video_project"))
     media_type = assembly_media_type(file)
-    if media_type not in ASSEMBLY_MEDIA_TYPES:
-        raise HTTPException(415, "Formato de vídeo ou áudio não aceito.")
+    if media_type not in ASSEMBLY_MEDIA_TYPES | {"font/woff2"}:
+        raise HTTPException(415, "Formato de vídeo, áudio ou fonte não aceito.")
     workspace = record.workspace_id
     identifier = str(uuid5(NAMESPACE_URL, f"clicko:{document_id}:assembly-material:{key}"))
-    async with stage_upload(file, media_type, 1024**3) as staged:
+    max_bytes = MAX_UPLOAD_BYTES if media_type == "font/woff2" else 1024**3
+    async with stage_upload(file, media_type, max_bytes) as staged:
         digest = sha256_file(staged)
         storage = get_object_storage()
         storage_key = f"{workspace}/raw/{identifier}{staged.suffix}"
@@ -343,8 +347,11 @@ def project_files(document_id: str, db: Session = Depends(get_db), user: User = 
         StudioGenerationJob.document_id == record.id,
         StudioGenerationJob.provider == assembly_ffmpeg.PROVIDER,
     ))
+    deliveries = {}
     for job in jobs:
         materials.update(job.request_payload.get("assemblyChecksums", {}))
+        if job.status == "succeeded" and (job.result_payload or {}).get("assetId"):
+            deliveries[job.result_payload["assetId"]] = job
     direction_rows = db.scalars(select(VideoDirectionRevision).where(
         VideoDirectionRevision.document_id == record.id,
         VideoDirectionRevision.operation.in_(["claude", "scene", "mix"]),
@@ -367,8 +374,34 @@ def project_files(document_id: str, db: Session = Depends(get_db), user: User = 
             "title": row.title if row else "Arquivo sem registro",
             "role": "export" if identifier in outputs else "material",
             "available": available,
+            **({"interchangeJobId": deliveries[identifier].id,
+                "qualityStatus": deliveries[identifier].result_payload.get("quality", {}).get("status")}
+               if available and identifier in deliveries else {}),
         })
     return files
+
+
+@router.get("/documents/{document_id}/assemblies/{job_id}/interchange", response_model=None)
+def assembly_interchange(document_id: str, job_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    from ..services.studios.assembly_interchange import write_bundle
+
+    record = owned_document(db, user.id, document_id)
+    job = db.get(StudioGenerationJob, job_id)
+    if (not job or job.document_id != record.id or job.workspace_id != record.workspace_id
+            or job.provider != assembly_ffmpeg.PROVIDER or job.status != "succeeded"):
+        raise HTTPException(404, detail={"code": "assembly_interchange_not_found"})
+    temporary = TemporaryDirectory(prefix="clicko-interchange-")
+    target = Path(temporary.name) / "sequencia-clicko.zip"
+    try:
+        write_bundle(db, job, target)
+    except (ValueError, FileNotFoundError) as error:
+        temporary.cleanup()
+        raise HTTPException(409, detail={"code": "assembly_interchange_source_unavailable"}) from error
+    except Exception:
+        temporary.cleanup()
+        raise
+    return FileResponse(target, filename=target.name, media_type="application/zip",
+                        headers={"Cache-Control": "private, no-store"}, background=BackgroundTask(temporary.cleanup))
 
 
 def submit_render(db, user, document_id, request, key):

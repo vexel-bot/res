@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 
 from .media_runtime import resolve_tool
-from .assembly_ffmpeg import FPS, render, validate_audio_duration
+from .assembly_ffmpeg import FPS, render, validate_audio_duration, verify_video
 from ...domain.studios.video_direction import cut_window
 
 
@@ -18,12 +18,24 @@ def ffmpeg(*args):
         raise ValueError("direction_media_failed")
 
 
-def preview(assembly, index, radius, paths, directory, *, before=None, after=None, cancelled=lambda: False):
+def preview(assembly, index, radius, paths, directory, *, before=None, after=None, cancelled=lambda: False, brand_accent=None):
+    if assembly.captions or assembly.loudness_profile or any(clip.transition for clip in assembly.clips):
+        cut = list(assembly.clip_ranges())[index][0]
+        start = max(0, cut - (before or radius))
+        end = min(assembly.duration_frames, cut + (after or radius))
+        rendered, metadata = render(assembly, paths, directory, lambda _: None, cancelled, brand_accent=brand_accent)
+        target = Path(directory) / "preview.mp4"
+        ffmpeg("-ss", f"{start / FPS:.9f}", "-i", rendered, "-t", f"{(end - start) / FPS:.9f}",
+               "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "libx264", "-threads", "2", "-c:a", "aac",
+               "-pix_fmt", "yuv420p", target)
+        verify_video(target, end - start, cancelled)
+        return target, {**metadata, "durationSeconds": (end - start) / FPS,
+                        "startFrame": start, "endFrame": end, "cutFrame": cut}
     plan, start, end, cut = cut_window(assembly, index, radius, before=before, after=after)
     paths = dict(paths)
     if plan.audio_asset_id:
         source = paths[plan.audio_asset_id]
-        expected = sum(clip.duration_frames for clip in assembly.clips) / FPS
+        expected = assembly.duration_frames / FPS
         validate_audio_duration(source, expected, cancelled)
         track = Path(directory) / "preview.wav"
         trim = f"aresample=48000,apad,atrim=start_sample={start * 1600}:end_sample={end * 1600},asetpts=PTS-STARTPTS"
@@ -34,7 +46,7 @@ def preview(assembly, index, radius, paths, directory, *, before=None, after=Non
 
 
 def mix(assembly, layers, paths, directory):
-    samples = sum(clip.duration_frames for clip in assembly.clips) * 1600
+    samples = assembly.duration_frames * 1600
     inputs, filters = [], []
     for index, layer in enumerate(layers):
         inputs.extend(["-protocol_whitelist", "file,pipe", "-i", str(paths[layer.asset_id])])

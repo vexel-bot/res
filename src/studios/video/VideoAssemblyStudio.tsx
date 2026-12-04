@@ -14,6 +14,13 @@ import { VideoDirectionPanel } from "./VideoDirectionPanel";
 const videoApi = "/api/v1/studios/v1/video";
 type Job = Awaited<ReturnType<typeof productApi.studioGenerationJob>>;
 const pending = new Set(["queued", "running", "retrying", "cancel_requested"]);
+type Quality = {
+  status: "passed" | "review";
+  intervals: { kind: "black" | "freeze" | "silence"; startMs: number; endMs: number }[];
+  integratedLufs?: number | null; truePeakDbtp?: number | null;
+  loudness?: { profile: string; targetLufs: number; maxTruePeakDbtp: number; passed: boolean };
+};
+const issueNames = { black: "Tela preta", freeze: "Imagem estática", silence: "Silêncio" };
 
 type InitialBrief = { title: string; objective: string; angle?: string; hook?: string; copyCampaign?: CopyData };
 
@@ -209,6 +216,9 @@ function AssemblyWorkspace({ workspaceId, brandRevision, initialBrief }: {
         "Entregue as decisões de roteiro, decupagem e revisão em texto separado do JSON de montagem. Crie cenas especiais à parte e devolva os clipes prontos.",
         "Use os IDs dos arquivos enviados à Clicko. Envie novos clipes à Clicko para obter seus IDs.",
         "Devolva o plano no formato abaixo. Cada corte usa quadros a 30 fps. A ordem da lista é a ordem final.",
+        "Escolha transition no clipe que entra, com kind dissolve ou dip_to_black e durationFrames. As transições sobrepõem os clipes e reduzem a duração final.",
+        "Escolha captions com startFrame, endFrame e text no tempo final. A Clicko usa a cor de marca. captionPosition aceita lower ou upper. captionFontAssetId recebe o ID da fonte WOFF2 anexada.",
+        "Com mixagem você pode escolher loudnessProfile entre social, youtube e broadcast.",
         "Use uma mixagem final na mesma duração do vídeo. Sem audioAssetId, a montagem sai muda.",
       ],
       scriptDirection: {
@@ -229,6 +239,7 @@ function AssemblyWorkspace({ workspaceId, brandRevision, initialBrief }: {
   }
 
   const rendering = !!job && pending.has(job.status);
+  const quality = job?.result?.quality as Quality | undefined;
   return <main className="space-y-5">
     <header>
       <h1 className="text-2xl font-semibold">Estúdio de vídeo</h1>
@@ -264,8 +275,8 @@ function AssemblyWorkspace({ workspaceId, brandRevision, initialBrief }: {
       <p>{active.brief.objective}</p>
       {editable && <>
         <VideoAdCopyPanel key={active.documentId} project={active} durationSeconds={durationSeconds} onSaved={receiveCopy} disabled={busy || rendering} />
-        <label className="grid gap-1">Enviar clipes prontos e áudio
-          <input type="file" multiple accept=".mp4,.mov,.webm,.wav,.mp3,.flac,.m4a" disabled={busy || rendering} onChange={event => {
+        <label className="grid gap-1">Enviar clipes prontos, áudio e fonte da marca
+          <input type="file" multiple accept=".mp4,.mov,.webm,.wav,.mp3,.flac,.m4a,.woff2" disabled={busy || rendering} onChange={event => {
             const selected = Array.from(event.currentTarget.files || []);
             event.currentTarget.value = "";
             void run(() => attachMaterials(active, selected));
@@ -346,8 +357,17 @@ function AssemblyWorkspace({ workspaceId, brandRevision, initialBrief }: {
           {rendering && <button className="ml-3" type="button" onClick={() => void run(async () => setJob(await productApi.studioGenerationJob(job.id)))}>Atualizar andamento</button>}
         </div>}
       </>}
+      {quality && <section aria-label="Análise de qualidade" className="space-y-2">
+        <h3 className="font-semibold">Análise de qualidade</h3>
+        <p>{quality.status === "review" ? "Confira os intervalos antes de publicar." : "Checagem técnica concluída."}</p>
+        {quality.integratedLufs != null && <p>{quality.integratedLufs} LUFS · pico real, {quality.truePeakDbtp} dBTP</p>}
+        {quality.loudness && <p>Alvo {quality.loudness.targetLufs} LUFS · {quality.loudness.passed ? "dentro da tolerância" : "fora da tolerância"}</p>}
+        {quality.intervals.length > 0 && <ul>{quality.intervals.map(issue =>
+          <li key={`${issue.kind}-${issue.startMs}`}>{issueNames[issue.kind]} · {issue.startMs / 1000} a {issue.endMs / 1000} s</li>
+        )}</ul>}
+      </section>}
       <h3 className="font-semibold">Vídeos e materiais</h3>
-      {archiveError ? <p role="alert">{archiveError}</p> : <ProjectFiles key={docId} files={files} />}
+      {archiveError ? <p role="alert">{archiveError}</p> : <ProjectFiles key={docId} files={files} assemblyDocumentId={docId} />}
     </section>}
   </main>;
 }

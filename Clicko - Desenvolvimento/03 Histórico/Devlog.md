@@ -2,6 +2,14 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 04/12/2026 · Acabamento e sequência editável
+
+O plano do Claude aceita legendas na cor da marca, fonte WOFF2 do projeto, normalização por destino, fusão e passagem pelo preto. A checagem do MP4 relata preto, imagem estática, silêncio e nível de áudio. O Claude pode usar a transcrição revisada para preparar legendas, examinar quadros do último exportado e propor mudanças para aplicação no Estúdio.
+
+No Estúdio local, uma montagem sintética de 4,5 s com dois efeitos de transição preservou 135 quadros a 30 fps, renderizou duas legendas com a fonte anexada e detectou os intervalos de preto, imagem estática e silêncio. O MP4 mediu −14,05 LUFS para alvo de −14 LUFS. No ensaio do motor com os três perfis, a maior diferença para o alvo foi de 0,05 LU. O teste de direção usou resposta simulada e confirmou que a decisão volta como proposta. Gasto externo de US$ 0.
+
+A entrega editável inclui OTIO, XML FCP 7, originais e legendas separadas. Os dois formatos foram lidos por software e preservaram a duração, os cortes, as entradas de transição e as referências dos cinco arquivos de imagem e áudio. A importação no Premiere e no DaVinci Resolve e a direção com o Claude real continuam abertas no [[Roadmap]].
+
 ## 04/12/2026 · Análise de materiais para a decupagem
 
 O Estúdio analisa o material de origem com PySceneDetect, faster-whisper local e FFmpeg. Registra mudanças de cena, palavras e pausas candidatas. A interface permite consultar e ouvir o intervalo e corrigir uma palavra em nova revisão. O Claude recebe o índice de análises por material e pode ler até 30 segundos por vez. O histórico registra a consulta e o plano continua sob decisão editorial.

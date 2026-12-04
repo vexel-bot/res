@@ -2,7 +2,7 @@ FROM debian:bookworm-slim
 
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates dumb-init ffmpeg python3 python3-pip python3-venv \
+    ca-certificates dumb-init ffmpeg fonts-dejavu-core python3 python3-pip python3-venv \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --uid 10001 --create-home clicko
 

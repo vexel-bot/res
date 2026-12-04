@@ -85,9 +85,7 @@ class DirectionRequest(StudioContract):
 
 def scene_timing(assembly, cues):
     ranges = []
-    start = 0
-    for index, clip in enumerate(assembly.clips):
-        end = start + clip.duration_frames
+    for index, (start, end) in enumerate(assembly.clip_ranges()):
         notes = [
             {
                 **cue.model_dump(by_alias=True, mode="json"),
@@ -100,10 +98,9 @@ def scene_timing(assembly, cues):
             for cue in cues if cue.clip_index == index
         ]
         ranges.append({"clipIndex": index, "startFrame": start, "endFrame": end, "cues": notes})
-        start = end
     if any(cue.clip_index >= len(ranges) for cue in cues):
         raise ValueError("direction_cue_scene_missing")
-    return {"frameRate": FPS, "totalFrames": start, "scenes": ranges}
+    return {"frameRate": FPS, "totalFrames": assembly.duration_frames, "scenes": ranges}
 
 
 def measured_timing(cue, start, end):

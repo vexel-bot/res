@@ -6,13 +6,14 @@ from pathlib import Path
 from time import monotonic
 
 from ...config import get_settings
+from ...domain.studios.video_assembly import FPS, TRANSITIONS
+from .assembly_finishing import audio_filter, caption_documents, caption_font_family, quality_report
 from .media_runtime import resolve_tool, wait_for_media_process
 from .timeline_ffmpeg import probe
 
 # Persisted jobs and clients use this identifier for the assembly contract.
 PROVIDER = "moneyprinterturbo"
 ENGINE = "ffmpeg.assembly-v1"
-FPS = 30
 SIZES = {"9:16": (1080, 1920), "16:9": (1920, 1080), "1:1": (1080, 1080)}
 AUDIO_TOLERANCE_SECONDS = 0.10
 
@@ -35,6 +36,7 @@ def validate_audio_duration(path, expected, cancelled=None):
     # FFprobe reports duration in seconds with microsecond precision.
     if round(abs(received - expected), 6) > AUDIO_TOLERANCE_SECONDS:
         raise AudioDurationMismatch(expected, received)
+    return received
 
 
 def require_available():
@@ -47,15 +49,14 @@ def require_available():
         resolve_tool("ffprobe")
 
 
-def render(plan, paths, directory, progress, cancelled):
+def render(plan, paths, directory, progress, cancelled, *, brand_accent=None, check_quality=False):
     ffmpeg = resolve_tool("ffmpeg")
     directory = Path(directory).resolve()
     width, height = SIZES[plan.aspect]
-    expected_frames = sum(clip.duration_frames for clip in plan.clips)
+    expected_frames = plan.duration_frames
     duration = expected_frames / FPS
     audio = paths[plan.audio_asset_id] if plan.audio_asset_id else None
-    if audio:
-        validate_audio_duration(audio, duration, cancelled)
+    sources = {plan.audio_asset_id: {"seconds": validate_audio_duration(audio, duration, cancelled)}} if audio else {}
 
     timings = {}
 
@@ -63,9 +64,11 @@ def render(plan, paths, directory, progress, cancelled):
         if cancelled():
             raise InterruptedError
         started = monotonic()
-        with (directory / f"{name}.log").open("wb") as log:
+        log_path = directory / f"{name}.log"
+        with log_path.open("wb") as log:
             with subprocess.Popen(
                 command, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                cwd=directory,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             ) as process:
                 try:
@@ -77,8 +80,10 @@ def render(plan, paths, directory, progress, cancelled):
         if cancelled():
             raise InterruptedError
         timings[name] = timings.get(name, 0) + monotonic() - started
+        return log_path
 
     manifest = ["ffconcat version 1.0"]
+    prepared = []
     elapsed_frames = 0
     for index, clip in enumerate(plan.clips):
         path = paths[clip.asset_id]
@@ -89,6 +94,10 @@ def render(plan, paths, directory, progress, cancelled):
         end = (clip.start_frame + clip.duration_frames) / FPS
         if end > float(video.get("duration", info["format"]["duration"])) + 0.001:
             raise ValueError("moneyprinterturbo_source_range_exceeded")
+        sources[clip.asset_id] = {
+            "seconds": float(video.get("duration", info["format"]["duration"])),
+            "rate": video["avg_frame_rate"], "width": video["width"], "height": video["height"],
+        }
         target = directory / f"scene-{index:03}.mp4"
         fit = (
             f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}"
@@ -105,6 +114,7 @@ def render(plan, paths, directory, progress, cancelled):
             "prepare_clip",
         )
         verify_video(target, clip.duration_frames, cancelled)
+        prepared.append(target)
         # FFmpeg's concat parser uses microseconds. Round each absolute
         # boundary once so adjacent clips do not accumulate rounding error.
         start_us = round(elapsed_frames * 1_000_000 / FPS)
@@ -114,23 +124,59 @@ def render(plan, paths, directory, progress, cancelled):
         progress(10 + (index + 1) * 55 // len(plan.clips))
 
     picture = directory / "picture.mp4"
-    concat = directory / "scenes.ffconcat"
-    concat.write_text("\n".join(manifest) + "\n", encoding="ascii")
-    run([ffmpeg, "-nostdin", "-y", "-v", "error", "-f", "concat", "-safe", "1",
-         "-protocol_whitelist", "file", "-i", str(concat), "-map", "0:v:0",
-         "-c:v", "copy", "-movflags", "+faststart", str(picture)], "assemble")
+    command = [ffmpeg, "-nostdin", "-y", "-v", "error"]
+    if any(clip.transition for clip in plan.clips):
+        graph = [f"[{i}:v]settb=1/{FPS},setpts=PTS-STARTPTS,format=yuv444p[s{i}]" for i in range(len(prepared))]
+        previous = "s0"
+        for index, (start, _) in enumerate(plan.clip_ranges()):
+            if not index:
+                continue
+            transition = plan.clips[index].transition
+            if transition:
+                effect = TRANSITIONS[transition.kind]
+                operation = f"xfade=transition={effect}:duration={transition.duration_frames / FPS:.9f}:offset={start / FPS:.9f}"
+            else:
+                # concat changes the timebase to microseconds; keep later xfade inputs aligned.
+                operation = f"concat=n=2:v=1:a=0,settb=1/{FPS}"
+            graph.append(f"[{previous}][s{index}]{operation}[c{index}]")
+            previous = f"c{index}"
+        inputs = [arg for asset in prepared for arg in ("-threads", "1", "-i", asset.name)]
+        run([*command, *inputs, "-filter_complex_threads", "1", "-filter_complex", ";".join(graph),
+             "-map", f"[{previous}]", "-frames:v", str(expected_frames), "-an",
+             "-c:v", "libx264", "-threads", "2", "-pix_fmt", "yuv420p", "-bf", "0",
+             "-video_track_timescale", "30000", "-movflags", "+faststart", str(picture)], "transitions")
+    else:
+        concat = directory / "scenes.ffconcat"
+        concat.write_text("\n".join(manifest) + "\n", encoding="ascii")
+        run([*command, "-f", "concat", "-safe", "1", "-protocol_whitelist", "file", "-i", str(concat),
+             "-map", "0:v:0", "-c:v", "copy", "-movflags", "+faststart", str(picture)], "assemble")
     verify_video(picture, expected_frames, cancelled)
+    if plan.captions:
+        captioned = directory / "captioned.mp4"
+        font = caption_font_family(paths[plan.caption_font_asset_id], directory / "caption-fonts") if plan.caption_font_asset_id else "DejaVu Sans"
+        ass, _ = caption_documents(plan, width, height, brand_accent, font)
+        (directory / "captions.ass").write_text(ass, encoding="utf-8")
+        filters = "ass=captions.ass:fontsdir=caption-fonts" if plan.caption_font_asset_id else "ass=captions.ass"
+        run([*command, "-i", str(picture), "-map", "0:v:0", "-filter_threads", "2", "-vf", filters,
+             "-c:v", "libx264", "-threads", "2", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(captioned)], "captions")
+        verify_video(captioned, expected_frames, cancelled)
+        picture = captioned
     progress(82)
     output = directory / "video.mp4"
     if audio:
+        dynamics = audio_filter(ffmpeg, audio, duration, plan.loudness_profile, run)
         run([ffmpeg, "-nostdin", "-y", "-v", "error", "-i", str(picture),
              "-protocol_whitelist", "file,pipe", "-i", str(audio),
              "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac",
-             "-af", "apad", "-t", f"{duration:.9f}", "-movflags", "+faststart", str(output)], "mux")
+             "-af", dynamics, *(["-ar", "48000"] if plan.loudness_profile else []),
+             "-t", f"{duration:.9f}", "-movflags", "+faststart", str(output)], "mux")
         verify_video(output, expected_frames, cancelled)
     else:
         picture.replace(output)
-    return output, {"durationSeconds": duration, "width": width, "height": height, "frameRate": FPS,
+    report = {"quality": quality_report(ffmpeg, output, plan, duration, run)} if check_quality else {}
+    return output, {"durationSeconds": duration, "width": width, "height": height, "frameRate": FPS, **report,
+                    **({"sourceTiming": sources} if check_quality else {}),
+                    **({"captionFont": font} if plan.captions else {}),
                     "engine": ENGINE, "renderTimingsSeconds": {name: round(value, 3) for name, value in timings.items()}}
 
 

@@ -19,7 +19,8 @@ from ...domain.studios.contracts import (
 )
 from ...domain.studios.timeline_editor import JOB_TYPE, PROVIDER, MotionKey, VisualMotion
 from ...domain.studios.video_assembly import VideoAssembly
-from ...models import CreativeDocument, LibraryAsset, StudioDomainEvent, StudioGenerationJob
+from ...models import BrandProfile, CreativeDocument, LibraryAsset, StudioDomainEvent, StudioGenerationJob
+from ...providers.studios.assembly_finishing import safe_accent
 from ...providers.studios import timeline_ffmpeg as renderer
 from ...providers.studios import assembly_ffmpeg
 from ..object_storage import get_object_storage, sha256_file
@@ -232,6 +233,10 @@ def save(db, record, request, user, key, *, operation=None, extra_asset_ids=()):
     return contract
 
 
+def assembly_accent(db, workspace_id):
+    return safe_accent(db.scalar(select(BrandProfile.primary_color).where(BrandProfile.workspace_id == workspace_id)))
+
+
 def validate_admission(db, request, *, capture_assembly_checksums=False):
     snapshot = CreativeDocumentV1.model_validate(request.request.get("documentSnapshot"))
     record = db.get(CreativeDocument, request.document_id)
@@ -251,6 +256,8 @@ def validate_admission(db, request, *, capture_assembly_checksums=False):
             request.request["assemblyChecksums"] = checksums
         elif checksums != request.request.get("assemblyChecksums"):
             raise ValueError("moneyprinterturbo_material_changed")
+        if plan.captions and "captionAccent" not in request.request:
+            request.request["captionAccent"] = assembly_accent(db, record.workspace_id)
         assembly_ffmpeg.require_available()
         return
     validate(snapshot, require_content=True)
@@ -268,8 +275,12 @@ def assembly_checksums(db, workspace_id, plan):
     total = 0
     for identifier in plan.asset_ids:
         asset = scoped_asset(db, workspace_id, identifier)
-        expected = "audio/" if identifier == plan.audio_asset_id else "video/"
-        if not (asset.media_type or "").startswith(expected):
+        media_type = asset.media_type or ""
+        if identifier == plan.caption_font_asset_id:
+            permitted = media_type == "font/woff2"
+        else:
+            permitted = media_type.startswith("audio/" if identifier == plan.audio_asset_id else "video/")
+        if not permitted:
             raise ValueError("moneyprinterturbo_material_type_mismatch")
         if not asset.checksum_sha256 or not asset.storage_key:
             raise ValueError("moneyprinterturbo_material_not_stored")
@@ -299,7 +310,7 @@ def create_render(db, record, request, user, key):
             previous.document_id != record.id
             or previous.request_payload.get("documentRevision") != request.expected_revision
             or previous.provider != provider
-            or previous.request_payload.get("assembly") != plan
+            or (VideoAssembly.model_validate(previous.request_payload["assembly"]) if previous.request_payload.get("assembly") else None) != assembly
         ):
             raise ValueError("idempotency_payload_conflict")
         return previous, False
@@ -382,7 +393,10 @@ def execute(db, job, progress, is_cancelled):
         with ExitStack() as stack:
             if assembly:
                 directory, paths = stack.enter_context(assembly_files(db, record, job, assembly))
-                output, metadata = assembly_ffmpeg.render(assembly, paths, directory, progress, is_cancelled)
+                output, metadata = assembly_ffmpeg.render(
+                    assembly, paths, directory, progress, is_cancelled,
+                    brand_accent=job.request_payload.get("captionAccent"), check_quality=True,
+                )
             else:
                 checksums = {a.id: a.checksum for a in contract.assets}
                 total = 0
