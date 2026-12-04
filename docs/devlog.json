@@ -1,7 +1,27 @@
 {
-  "version": "0.3.0",
-  "lastSha": "893e9297fecc2e3cf2f507b3b710f9e0bcbcc9d6",
+  "version": "0.3.1",
+  "lastSha": "047cb3b873e675d0a6c466a1b108ffdde4c8bb4a",
   "entries": [
+    {
+      "sha": "047cb3b873e675d0a6c466a1b108ffdde4c8bb4a",
+      "version": "0.3.1",
+      "previousVersion": "0.3.0",
+      "date": "2026-12-04T16:15:04-03:00",
+      "author": "Codex",
+      "login": "codex",
+      "type": "fix",
+      "scope": "build",
+      "breaking": false,
+      "subject": "sincroniza dependências opcionais no Linux",
+      "body": "",
+      "fileCount": 1,
+      "files": [
+        {
+          "status": "M",
+          "path": "package-lock.json"
+        }
+      ]
+    },
     {
       "sha": "893e9297fecc2e3cf2f507b3b710f9e0bcbcc9d6",
       "version": "0.3.0",

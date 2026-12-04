@@ -5,7 +5,7 @@
 ### Estúdios de imagem, vídeo e publicidade com IA, governança comercial e execução local
 
 <!-- version-badge:start -->
-[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.3.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.3.1-FF5C5C?style=for-the-badge)](CHANGELOG.md)
 <!-- version-badge:end -->
 
 ![Node](https://img.shields.io/badge/Node-22-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
@@ -32,6 +32,20 @@
 Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link do commit e arquivos alterados. Clique para abrir. Os 15 mais recentes ficam aqui; o histórico completo por versão está no [CHANGELOG](CHANGELOG.md). Este bloco é regenerado pelo workflow, não edite à mão.
 
 <!-- devlog:start -->
+<details>
+<summary><b>v0.3.1</b> · 04/12/2026 · Correção(build): sincroniza dependências opcionais no Linux — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`047cb3b87`](https://github.com/vexel-bot/res/commit/047cb3b873e675d0a6c466a1b108ffdde4c8bb4a)
+- **Versão:** `0.3.1` (antes `0.3.0`)
+- **Tipo:** Correção · escopo `build`
+
+**Arquivos (1)**
+
+- alterado: `package-lock.json`
+
+</details>
+
 <details>
 <summary><b>v0.3.0</b> · 04/12/2026 · Funcionalidade(video): monta cortes com o motor FFmpeg da Clicko — <i>Codex (@codex)</i></summary>
 

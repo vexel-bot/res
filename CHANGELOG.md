@@ -3,6 +3,10 @@
 Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workflows/devlog.yml), seguindo [SemVer](https://semver.org/lang/pt-BR/) e Conventional Commits. Não edite o bloco abaixo à mão.
 
 <!-- versions:start -->
+## [0.3.1] — 04/12/2026
+
+- Correção · **build:** sincroniza dependências opcionais no Linux ([`047cb3b`](https://github.com/vexel-bot/res/commit/047cb3b873e675d0a6c466a1b108ffdde4c8bb4a)) — Codex (@codex)
+
 ## [0.3.0] — 04/12/2026
 
 - Funcionalidade · **video:** monta cortes com o motor FFmpeg da Clicko ([`893e929`](https://github.com/vexel-bot/res/commit/893e9297fecc2e3cf2f507b3b710f9e0bcbcc9d6)) — Codex (@codex)
