@@ -32,6 +32,21 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 
 <!-- devlog:start -->
 <details>
+<summary><b>v0.6.1</b> · 04/12/2026 · Testes(studios): usa perfil curto no navegador Linux — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`f20699b5a`](https://github.com/vexel-bot/res/commit/f20699b5aa3eed3717cd49730c1df14bd61cd9ac)
+- **Versão:** `0.6.1` (sem mudança de versão)
+- **Tipo:** Testes · escopo `studios`
+
+**Arquivos (2)**
+
+- alterado: `playwright.video-assembly.config.ts`
+- alterado: `tests/video-assembly/legacy_fixture.py`
+
+</details>
+
+<details>
 <summary><b>v0.6.1</b> · 04/12/2026 · Testes(studios): verifica a face da KLIC no portal — <i>Codex (@codex)</i></summary>
 
 - **Autor:** Codex (@codex)

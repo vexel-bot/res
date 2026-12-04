@@ -5,6 +5,7 @@ Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workfl
 <!-- versions:start -->
 ## [0.6.1] — 04/12/2026
 
+- Testes · **studios:** usa perfil curto no navegador Linux ([`f20699b`](https://github.com/vexel-bot/res/commit/f20699b5aa3eed3717cd49730c1df14bd61cd9ac)) — Codex (@codex)
 - Testes · **studios:** verifica a face da KLIC no portal ([`2f4515d`](https://github.com/vexel-bot/res/commit/2f4515d8a2d3ca3805359fedbe8f7dcc7378683a)) — Codex (@codex)
 - Refatoração · **studios:** organiza acervo e valida a montagem ([`ed01f93`](https://github.com/vexel-bot/res/commit/ed01f93500fb7663250b2c34d374f78f5307a6d1)) — Codex (@codex)
 

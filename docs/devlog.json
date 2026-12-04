@@ -1,7 +1,31 @@
 {
   "version": "0.6.1",
-  "lastSha": "2f4515d8a2d3ca3805359fedbe8f7dcc7378683a",
+  "lastSha": "f20699b5aa3eed3717cd49730c1df14bd61cd9ac",
   "entries": [
+    {
+      "sha": "f20699b5aa3eed3717cd49730c1df14bd61cd9ac",
+      "version": "0.6.1",
+      "previousVersion": "0.6.1",
+      "date": "2026-12-04T19:36:17-03:00",
+      "author": "Codex",
+      "login": "codex",
+      "type": "test",
+      "scope": "studios",
+      "breaking": false,
+      "subject": "usa perfil curto no navegador Linux",
+      "body": "",
+      "fileCount": 2,
+      "files": [
+        {
+          "status": "M",
+          "path": "playwright.video-assembly.config.ts"
+        },
+        {
+          "status": "M",
+          "path": "tests/video-assembly/legacy_fixture.py"
+        }
+      ]
+    },
     {
       "sha": "2f4515d8a2d3ca3805359fedbe8f7dcc7378683a",
       "version": "0.6.1",
