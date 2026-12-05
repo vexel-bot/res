@@ -2,6 +2,10 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 04/12/2026 · Trilha sob a fala com áudio de produção
+
+As duas mixagens locais de um trecho de 10 s do Café Aurora reutilizaram a locução pt-BR e a trilha em faixas separadas. A redução padrão baixou a música em 4,45 e 6,13 dB nas duas frases medidas. O nível voltou ao original nas pausas amostradas. A diferença de loudness entre os WAVs foi de 0,2 LU. Gasto de API de US$ 0. A prova mede o comportamento do motor. A preferência e a compreensão por escuta seguem abertas. Veja [[Estúdio de Vídeo]].
+
 ## 04/12/2026 · Cartela de marca e trilha sob a fala
 
 O Estúdio prepara duas mixagens comparáveis com ganhos manuais preservados. Num ensaio de 4 s, a trilha baixou 6,57 dB no intervalo de teste com voz. As medições da voz e da trilha fora desse intervalo permaneceram iguais na precisão de 0,01 dB. O modelo paramétrico de cartela roda em uma imagem Revideo isolada, grava o clipe e os parâmetros no projeto e aparece como ferramenta para o Claude quando o worker está configurado. O teste em navegador exportou cartelas de 60 e 90 quadros pelo acervo e inseriu uma delas numa montagem de 120 quadros. A validação usou FFmpeg, navegador local e contêiner Linux. Gasto de API de US$ 0. A escolha de cartela numa sessão real do Claude segue por validar.

@@ -20,6 +20,20 @@ Modelos experimentais entram como provas independentes. Disponibilidade no Estú
 - Na comparação de 4 s da mixagem com ganho manual fixo, a trilha cedeu 6,57 dB no trecho falado e recuperou o nível de origem no trecho final. A componente usada como voz seguiu igual na precisão de 0,01 dB. Os sinais controlados medem o processamento. A compreensão de uma locução real exige escuta separada.
 - O Claude recebe a ferramenta de cartela quando a imagem está configurada. Este ensaio local usou decisões de teste no Estúdio, com US$ 0 de API. A escolha em sessão com o Claude real continua por validar.
 
+### Comparação com locução de produção
+
+O motor de mixagem da versão 0.7.1 processou os primeiros 10 s do Café Aurora. A amostra usa a locução pt-BR sintetizada anteriormente e a trilha existente, em faixas independentes. A versão A usou ganho manual fixo. A versão B manteve os ganhos e aplicou a redução padrão. Ambas duraram 10 s, com −23,6 LUFS na A e −23,8 LUFS na B. Os picos reais foram −7,9 e −8,0 dBTP. Para medir a trilha, foi subtraída uma renderização da voz isolada, alinhada à mesma montagem. O limiar do limitador ficou acima dos picos de ambos os WAVs.
+
+| Trecho | Janela (s) | Variação da trilha em B |
+|---|---:|---:|
+| Antes da fala | 0,12–0,55 | 0,00 dB |
+| Primeira frase | 1,00–3,40 | −4,45 dB |
+| Pausa entre frases | 4,80–5,10 | 0,00 dB |
+| Segunda frase | 5,60–7,00 | −6,13 dB |
+| Pausa final | 8,80–9,70 | 0,00 dB |
+
+O resultado confirma a redução dinâmica com material de produção, com custo externo de US$ 0. A escuta comparativa de compreensão e preferência permanece em aberto.
+
 ## Resultado das provas independentes
 
 | Candidato | Evidência de bancada | Estado |
