@@ -5,7 +5,7 @@
 ### Estúdios de imagem, vídeo e publicidade com IA, governança comercial e execução local
 
 <!-- version-badge:start -->
-[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.11.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.12.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
 <!-- version-badge:end -->
 
 ![Node](https://img.shields.io/badge/Node-22-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
@@ -31,6 +31,33 @@
 Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link do commit e arquivos alterados. Clique para abrir. Os 15 mais recentes ficam aqui; o histórico completo por versão está no [CHANGELOG](CHANGELOG.md). Este bloco é regenerado pelo workflow, não edite à mão.
 
 <!-- devlog:start -->
+<details>
+<summary><b>v0.12.0</b> · 05/12/2026 · Funcionalidade(video): liga fichas ao roteiro e às posições da montagem — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`294bddd50`](https://github.com/vexel-bot/res/commit/294bddd50b4863e30c81091bb904a8bd12384d05)
+- **Versão:** `0.12.0` (antes `0.11.0`)
+- **Tipo:** Funcionalidade · escopo `video`
+
+**Arquivos (14)**
+
+- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
+- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- alterado: `backend/app/domain/studios/scene_cards.py`
+- alterado: `backend/app/routers/studio_direction.py`
+- alterado: `backend/app/services/studios/kernel.py`
+- alterado: `backend/app/services/studios/scene_materials.py`
+- adicionado: `backend/app/services/studios/scene_positions.py`
+- alterado: `backend/tests/test_video_direction.py`
+- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
+- alterado: `src/studios/video/SceneMaterialSearch.tsx`
+- adicionado: `src/studios/video/SceneScriptEditor.tsx`
+- alterado: `src/studios/video/VideoAssemblyStudio.tsx`
+- alterado: `src/studios/video/VideoSceneCards.tsx`
+
+</details>
+
 <details>
 <summary><b>v0.11.0</b> · 05/12/2026 · Funcionalidade(video): busca materiais por função editorial — <i>Codex (@codex)</i></summary>
 
@@ -373,39 +400,6 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 - alterado: `workers/media-cpu/Dockerfile`
 - alterado: `workers/media-cpu/Dockerfile.dockerignore`
 - alterado: `workers/media-cpu/worker.manifest.json`
-
-</details>
-
-<details>
-<summary><b>v0.4.0</b> · 04/12/2026 · Funcionalidade(video): melhora entrada e recuperação de materiais — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`5d5abcbdc`](https://github.com/vexel-bot/res/commit/5d5abcbdca7f5491bd81852ecc7e1e68491e76bc)
-- **Versão:** `0.4.0` (antes `0.3.1`)
-- **Tipo:** Funcionalidade · escopo `video`
-
-**Arquivos (20)**
-
-- alterado: `.github/workflows/studios-video-assembly.yml`
-- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
-- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- adicionado: `backend/alembic/versions/0029_timeline_delivery_lookup.py`
-- alterado: `backend/app/providers/studios/assembly_ffmpeg.py`
-- alterado: `backend/app/providers/studios/direction_media.py`
-- alterado: `backend/app/routers/assets.py`
-- alterado: `backend/app/routers/studio_video.py`
-- alterado: `backend/app/services/studios/jobs.py`
-- alterado: `backend/app/services/studios/kernel.py`
-- alterado: `backend/app/services/studios/timeline_editor.py`
-- alterado: `backend/app/services/studios/video_direction.py`
-- alterado: `backend/tests/test_video_assembly.py`
-- adicionado: `backend/tests/test_video_material_intake.py`
-- alterado: `backend/tests/test_video_timeline_real.py`
-- alterado: `docs/studios/MONEYPRINTERTURBO.md`
-- adicionado: `scripts/validation/assembly_queue.py`
-- alterado: `src/studios/video/VideoAssemblyStudio.tsx`
-- alterado: `src/studios/video/VideoDirectionPanel.tsx`
 
 </details>
 
