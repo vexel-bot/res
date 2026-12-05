@@ -17,6 +17,7 @@ from sqlalchemy import func, select
 
 from ...config import get_settings
 from ...database import SessionLocal
+from ...domain.studios.scene_cards import SceneCards
 from ...domain.studios.video_direction import DirectionRequest, scene_timing
 from ...domain.studios.video_assembly import FPS, VideoAssembly, finishing_options
 from ...models import CreativeDocument, LibraryAsset, StudioGenerationJob, StudioLLMConnection, VideoDirectionBudget, VideoDirectionRevision
@@ -26,6 +27,7 @@ from ..object_storage import get_object_storage, object_key, sha256_file
 from .compatibility import record_to_contract
 from .contextual_editing import lock_editing_budget
 from .llm_connections import decrypt
+from .scene_positions import coverage
 from .video_repertoire import lookup_catalog, read_card
 from .timeline_editor import assembly_accent
 
@@ -96,6 +98,11 @@ TEMPLATE_TOOL = {"name": "renderizar_cartela_marca", "description": (
     "Renderiza o modelo brand-card-v1 como clipe editável por parâmetros. "
     "Escolha texto, proporção e duração em quadros. Sem accent usa a cor da marca do projeto."
 ), "input_schema": direction_templates.BrandCard.model_json_schema(by_alias=True)}
+COVERAGE_TOOL = {"name": "ler_decupagem", "description": (
+    "Consulta os planos guardados para uma ficha, suas funções, recortes e posições. "
+    "Use a cobertura como contexto editorial e proponha a montagem adequada ao pedido. "
+    "Um trecho com status stale_media exige localizar a fonte atual antes de usar."
+), "input_schema": {"type": "object", "properties": {"cardId": {"type": "string"}}, "required": ["cardId"]}}
 
 
 def revision_out(row, document_revision):
@@ -478,6 +485,12 @@ def claude_direction(db, document, row, request, assets):
         {"id": key, "title": value["title"], "purpose": value.get("purpose"), "availability": value.get("availability", "reference")}
         for key, value in cards.items()
     ]}
+    contract = record_to_contract(document)
+    scene_cards = SceneCards.model_validate(contract.composition.narrative.get("sceneCards", {}))
+    coverage_cards = {str(card.id): card for card in scene_cards.items if card.shots}
+    if coverage_cards:
+        context["sceneCoverage"] = [{"cardId": key, "title": card.title, "plans": len(card.shots)}
+                                    for key, card in coverage_cards.items()]
     if request.assembly:
         context["timing"] = scene_timing(request.assembly, request.cues)
     context["rendering"] = direction_scene.runtime_inventory()
@@ -511,6 +524,8 @@ def claude_direction(db, document, row, request, assets):
     consulted = []
     deadline = monotonic() + 600
     effective_tools = TOOLS + ([SCENE_TOOL] if direction_scene.image_id() else [])
+    if coverage_cards:
+        effective_tools.append(COVERAGE_TOOL)
     if direction_templates.image_id():
         effective_tools.append(TEMPLATE_TOOL)
     with httpx.Client(timeout=35, follow_redirects=False, trust_env=False) as client:
@@ -567,6 +582,9 @@ def claude_direction(db, document, row, request, assets):
                             if type(frame) is not int or not 0 <= frame <= 324_000 or not asset.media_type.startswith("video/"):
                                 raise ValueError("quadro inválido")
                             content = [image_part(materialize(stack, asset), frame, directory)]
+                        elif call["name"] == "ler_decupagem" and args.get("cardId") in coverage_cards:
+                            card = coverage_cards[args["cardId"]]
+                            content = json.dumps(coverage(card, contract, assets), ensure_ascii=False)
                         elif call["name"] == "ler_analise_material" and args["assetId"] in assets:
                             index = row.input_snapshot.get("materialAnalysis", {})
                             asset = assets[args["assetId"]]

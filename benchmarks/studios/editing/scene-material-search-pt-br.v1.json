@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "annotations": [
+    { "id": "grade", "cut": "startups-inicial", "title": "Grade dos testes", "role": "comparacao", "startMs": 12000, "endMs": 24000, "proof": "A grade compara 3 e 14 compras entre 20 ofertas na mesma unidade." },
+    { "id": "grafico", "cut": "startups-releitura", "title": "Gráfico do resultado", "role": "comparacao", "startMs": 13000, "endMs": 23000, "proof": "O gráfico mostra 3 e 14 compras. Os cartões distinguem preço e entrega." },
+    { "id": "pergunta", "cut": "startups-releitura", "title": "Dúvida causal", "role": "revelacao", "startMs": 16500, "endMs": 19500, "proof": "A pergunta no preto separa o resultado da hipótese. Cartões de preço e entrega em seguida." },
+    { "id": "orcamento", "cut": "volta", "title": "O campo no histórico", "role": "consequencia", "startMs": 11000, "endMs": 33000, "proof": "O orçamento vazio na página volta preenchido. O documento e o histórico mantêm o campo na mesma área." },
+    { "id": "pilha", "cut": "volta", "title": "Motivo visual retomado", "role": "retorno", "startMs": 32000, "endMs": 33500, "proof": "A pilha de versões reaparece com a versão certa destacada." },
+    { "id": "envelopes", "cut": "sol", "title": "Da sobrecarga à tarefa", "role": "consequencia", "startMs": 38000, "endMs": 56000, "proof": "Envelopes acumulados, pessoa diante da tela, notificações e mensagem em destaque." }
+  ],
+  "cases": [
+    { "id": "mesma-unidade", "query": "grade 3 14 20", "role": "comparacao", "useful": ["grade"], "why": "Uma unidade de contagem comum aparece nos dois estados da grade." },
+    { "id": "variaveis", "query": "gráfico preço entrega", "role": "comparacao", "useful": ["grafico"], "why": "O resultado e as variáveis precisam aparecer no mesmo trecho." },
+    { "id": "perguntas-causais", "query": "perguntas hipóteses", "role": "revelacao", "useful": ["pergunta"], "why": "A pergunta no preto muda o que o público deve inferir." },
+    { "id": "orcamentos-vazios", "query": "orçamentos vazios", "role": "consequencia", "useful": ["orcamento"], "why": "O mesmo campo deve aparecer vazio e preenchido." },
+    { "id": "recuperacao", "query": "histórico documento", "role": "consequencia", "useful": ["orcamento"], "why": "A fonte mostra o conteúdo disponível no histórico e o contexto do documento." },
+    { "id": "retomada", "query": "pilha versão destacada", "role": "retorno", "useful": ["pilha"], "why": "O trecho precisa terminar com a pilha de versões de volta." },
+    { "id": "envelope-acumulado", "query": "envelope acumulado", "role": "consequencia", "useful": ["envelopes"], "why": "Enviar e receber ganham escala pelo acúmulo de um objeto reconhecível." },
+    { "id": "comparacao-ampla", "query": "compras 3 14", "role": "comparacao", "useful": ["grade", "grafico"], "why": "Qualquer corte que mostre os dois resultados na mesma unidade serve." },
+    { "id": "assinatura-ausente", "query": "documento assinado eletronicamente", "role": "consequencia", "useful": [], "why": "O documento de Volta aparece, porém a cena não mostra uma assinatura." },
+    { "id": "material-ausente", "query": "impressora extrusora filamento", "role": "acao", "useful": [], "why": "O acervo deste teste não contém a ação pedida." }
+  ]
+}

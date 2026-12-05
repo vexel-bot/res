@@ -2,6 +2,10 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 05/12/2026 · Decupagem no backend e avaliação da busca
+
+A consulta dos planos saiu do Estúdio. A direção tem acesso aos planos e posições pelo backend e pela ferramenta `ler_decupagem`. A busca no acervo reconhece plurais regulares. Na amostra de dez consultas com os originais de Sol, Startups e Volta, 8 de 8 consultas com trecho útil o recuperaram no primeiro resultado, ante 5 de 8. A busca por assinatura retornou um documento sem a ação pedida. Gasto de API de US$ 0. Veja [[Estúdio de Vídeo]].
+
 ## 05/12/2026 · Decupagem para consulta e entrada de originais externos
 
 A edição dos planos passou para uma rota própria da direção. No Chrome, a ficha de Startups mostrou a sequência, e salvar a ficha pela interface preservou os planos. Em Volta, um WebM real do Wikimedia Commons foi vinculado com autoria, licença, condição de uso e checksum. A repetição reutilizou o arquivo. O rascunho aceitou a fonte autorizada e recusou a condição **Somente referência**. O ensaio custou US$ 0 de API. Veja [[Estúdio de Vídeo]].

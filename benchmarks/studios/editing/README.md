@@ -16,3 +16,7 @@ invalid operations, unpinned weights, or an incomplete runtime keep the decision
 Motion Canvas, OpenTimelineIO and PySceneDetect are supporting tools rather than planning
 models. Their separate inventories let the team evaluate a deterministic motion projection,
 timeline interchange and shot-boundary evidence without copying any of them into the domain.
+
+## Busca de materiais por função editorial
+
+`scene-material-search-pt-br.v1.json` guarda seis anotações de trechos observados em Sol, Startups e Volta e dez consultas com gabarito editorial. Um acerto exige que pelo menos um dos trechos úteis apareça entre os cinco primeiros, com minutagem e condição de vínculo. As consultas sem material mostram quando a busca deixa a lacuna aberta. O teste `test_labeled_scene_material_search_keeps_useful_timed_results` exercita a API com as mesmas anotações, sem precisar dos arquivos de mídia.

@@ -6,7 +6,6 @@ import {
 } from "./SceneExternalReferences";
 import { editorialRoles, SceneMaterialSearch, type EditorialRole, type MaterialAccess, type SceneMaterial } from "./SceneMaterialSearch";
 import { SceneMaterialComparison, validAlternative, type SceneAlternative } from "./SceneMaterialComparison";
-import { SceneCoverage, type SceneShot } from "./SceneCoverage";
 import { SceneScriptEditor, type ScriptExcerpt } from "./SceneScriptEditor";
 import { SceneReviewHistory } from "./SceneReviewHistory";
 import { SceneReferenceSearch } from "./SceneReferenceSearch";
@@ -29,7 +28,6 @@ type SceneCard = {
   materialGap?: string;
   visualAnchor?: string;
   alternatives?: SceneAlternative[];
-  shots?: SceneShot[];
   externalReferences?: SceneExternalReference[];
   script?: ScriptExcerpt | null;
   evidenceClock?: "source" | "cut";
@@ -40,8 +38,7 @@ type FrameRange = { clipIndex: number; startFrame: number; endFrame: number; sou
 type SceneLocation = { status: "no_evidence" | "no_plan" | "no_match" | "stale_media" | "stale_plan" }
   | { status: "cut"; startMs: number; endMs: number }
   | { status: "mapped"; fps: number; occurrences: (FrameRange & { overlaps: FrameRange[] })[] };
-type Position = SceneLocation & { reviewStatus?: ReviewStatus; alternativeAccess?: Record<string, MaterialAccess>;
-  shotPositions?: Record<string, { range: SceneLocation; reading?: SceneLocation }>; };
+type Position = SceneLocation & { reviewStatus?: ReviewStatus; alternativeAccess?: Record<string, MaterialAccess> };
 
 type MaterialChoice = Pick<SceneMaterial, "assetId" | "checksum" | "access" | "title" | "window" | "evidenceClock">;
 
@@ -244,18 +241,6 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
           {card.visualAnchor?.trim() && <p className="text-sm">Âncora visual · {card.visualAnchor}</p>}
           {!!card.alternatives?.length && <SceneMaterialComparison items={card.alternatives} evidence={card.evidence ?? undefined}
             clock={card.evidenceClock} access={position?.alternativeAccess} />}
-          {!!card.shots?.length && <SceneCoverage shots={card.shots} position={shot => {
-            const projected = position?.shotPositions?.[shot.id];
-            if (!projected) return null;
-            return <><ScenePosition position={projected.range} />
-              {projected.reading?.status === "mapped" && <div className="text-sm">Leitura na montagem
-                <ScenePosition position={projected.reading} /></div>}
-              {projected.reading?.status === "no_match" && <p className="text-sm">A janela de leitura ficou fora da montagem salva.</p>}
-            </>;
-          }} canPreview={shot => {
-            const projected = position?.shotPositions?.[shot.id];
-            return !!projected && projected.range.status !== "stale_media";
-          }} />}
           {card.materialGap?.trim() && <p className="text-sm">Material que falta · {card.materialGap}</p>}
           {!!card.externalReferences?.length && <SceneExternalReferenceList items={card.externalReferences} busy={busy || disabled}
             onImport={id => void importReference(card.id, id)} receipt={ref => {

@@ -99,3 +99,9 @@ Os três planos de Startups colocaram em sequência a grade do corte inicial, a 
 ### Decisão de direção e uso de material externo
 
 A ordem dos planos de Startups foi alterada pelo backend e voltou a aparecer no Estúdio em modo de consulta. Salvar a ficha na interface conservou a sequência. Em Volta, o WebM de demonstração de histórico do Wikimedia Commons foi importado após registro das condições de uso. Os bytes entregues coincidiram com a versão publicada. O mesmo vínculo em uma repetição conservou o ID do arquivo. O plano de ensaio aceitou o vídeo, depois recusou o uso quando a condição passou a somente referência. Nenhum vídeo novo foi gerado. Custo de API de US$ 0.
+
+### Medição da busca e consulta interna de decupagem
+
+As mesmas dez consultas foram executadas antes e depois do ajuste, com seis anotações manuais sobre os originais. Um resultado contou como útil quando apresentou um intervalo previsto no gabarito e disponível para vínculo. A busca passou de 5/8 para 8/8 nos cinco primeiros resultados. Os oito acertos finais apareceram na primeira posição. Os ganhos foram nas consultas por perguntas e hipóteses, orçamentos vazios e envelope acumulado. Dos dois casos sem material, um retornou vazio e o outro trouxe o documento de Volta ao pedir uma assinatura eletrônica. Esse falso positivo ficou registrado para avaliar a busca em amostra maior. Nenhum resultado entre os cinco primeiros veio sem intervalo nesta rodada. [Consultas e gabarito](../../benchmarks/studios/editing/scene-material-search-pt-br.v1.json).
+
+O Estúdio deixou de exibir a consulta dos planos. O backend de direção continuou devolvendo os três planos de Startups com suas posições. O ensaio usou os MP4 existentes e custou US$ 0 de API.

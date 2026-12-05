@@ -20,6 +20,7 @@ ROLE_TERMS = {
     "retorno": {"retorno", "fechamento", "retomada"},
 }
 COMMON_TERMS = {"este", "esta", "isso", "dos", "das", "nos", "nas", "mesmo", "pela", "pelo", "aos", "ainda"}
+REGULAR_PLURAL = re.compile(r"([aeiou])s$")
 
 
 def eligible_library_video(workspace_id):
@@ -78,7 +79,9 @@ def comparison_access(item, assets, project_ids, restricted):
 
 
 def search_terms(value):
-    return (resource_tokens(value) - COMMON_TERMS) | set(re.findall(r"\b[0-9]+\b", value))
+    terms = resource_tokens(value) - COMMON_TERMS
+    normalized = {REGULAR_PLURAL.sub(r"\1", term) if len(term) >= 5 else term for term in terms}
+    return normalized | set(re.findall(r"\b[0-9]+\b", value))
 
 
 def annotations(db, workspace_id, assets):

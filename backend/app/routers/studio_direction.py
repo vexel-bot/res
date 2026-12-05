@@ -239,6 +239,18 @@ def plan_scene_coverage(document_id: str, card_id: UUID4, data: SaveSceneCoverag
     return persist_planning(db, record, current, user, VideoPlanningPatch(scene_cards=SceneCards(items=updated)))
 
 
+@router.get("/scene-cards/{card_id}/shots")
+def read_scene_coverage(document_id: str, card_id: UUID4,
+                        db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    record = owned_document(db, user.id, document_id)
+    contract = record_to_contract(record)
+    cards = SceneCards.model_validate(contract.composition.narrative.get("sceneCards", {}))
+    card = next((item for item in cards.items if item.id == card_id), None)
+    if not card:
+        raise HTTPException(404, detail={"code": "scene_card_not_found"})
+    return scene_positions.coverage(card, contract, direction.project_assets(db, record))
+
+
 @router.put("/scene-script", response_model=CreativeDocumentV1)
 def save_scene_script(document_id: str, data: SaveScriptExcerpt,
                       db: Session = Depends(get_db), user: User = Depends(get_current_user)):
@@ -382,21 +394,6 @@ def read_scene_positions(document_id: str, db: Session = Depends(get_db), user: 
         if card.alternatives:
             positions[key]["alternativeAccess"] = {str(item.id): scene_materials.comparison_access(item, comparison, assets, restricted)
                                                     for item in card.alternatives}
-        if card.shots:
-            coverage = {}
-            for shot in card.shots:
-                source = shot.source.evidence
-                asset = assets.get(source.asset_id)
-                if not asset or scene_materials.video_access(asset, assets, restricted) != "linked":
-                    coverage[str(shot.id)] = {"range": {"status": "stale_media"}}
-                else:
-                    window = source.model_copy(update={"start_ms": shot.start_ms, "end_ms": shot.end_ms})
-                    mapped = {"range": scene_positions.positions(window, shot.source.clock, draft, checksums)}
-                    if shot.reading_window and shot.source.clock == "source":
-                        reading = source.model_copy(update=shot.reading_window.model_dump())
-                        mapped["reading"] = scene_positions.positions(reading, shot.source.clock, draft, checksums)
-                    coverage[str(shot.id)] = mapped
-            positions[key]["shotPositions"] = coverage
     return positions
 
 

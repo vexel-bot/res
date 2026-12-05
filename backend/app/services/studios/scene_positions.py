@@ -1,6 +1,8 @@
 """Project scene evidence onto an assembly plan without opening or rendering media."""
 
 from ...domain.studios.video_assembly import FPS
+from ...domain.studios.scene_cards import AssemblyDraft
+from .scene_materials import restricted_asset_ids, video_access
 
 
 def positions(evidence, clock, draft, checksums):
@@ -48,3 +50,24 @@ def positions(evidence, clock, draft, checksums):
                             "sourceStartFrame": left, "sourceEndFrame": right, "overlaps": overlaps})
 
     return {"status": "mapped" if occurrences else "no_match", "fps": FPS, "occurrences": occurrences}
+
+
+def coverage(card, contract, assets):
+    saved = contract.composition.narrative.get("assemblyDraft")
+    draft = AssemblyDraft.model_validate(saved) if saved else None
+    checksums = {key: asset.checksum_sha256 for key, asset in assets.items()}
+    restricted = restricted_asset_ids(contract)
+    mapped = {}
+    for shot in card.shots:
+        source = shot.source.evidence
+        asset = assets.get(source.asset_id)
+        if not asset or video_access(asset, assets, restricted) != "linked":
+            mapped[str(shot.id)] = {"range": {"status": "stale_media"}}
+            continue
+        window = source.model_copy(update={"start_ms": shot.start_ms, "end_ms": shot.end_ms})
+        item = {"range": positions(window, shot.source.clock, draft, checksums)}
+        if shot.reading_window and shot.source.clock == "source":
+            reading = source.model_copy(update=shot.reading_window.model_dump())
+            item["reading"] = positions(reading, shot.source.clock, draft, checksums)
+        mapped[str(shot.id)] = item
+    return {"items": [shot.model_dump(mode="json", by_alias=True) for shot in card.shots], "positions": mapped}

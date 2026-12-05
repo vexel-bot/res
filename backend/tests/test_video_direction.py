@@ -11,11 +11,13 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app.database import SessionLocal
-from app.domain.studios.scene_cards import AssemblyDraft, SaveSceneReview, SaveSceneShot, SceneEvidence, SceneExternalReference
-from app.models import LibraryAsset
+from app.domain.studios.contracts import AssetReferenceV1
+from app.domain.studios.scene_cards import AssemblyDraft, SaveSceneReview, SaveSceneShot, SceneCard, SceneCards, SceneEvidence, SceneExternalReference
+from app.models import CreativeDocument, LibraryAsset
 from app.providers.studios import assembly_ffmpeg
 from app.providers.studios.timeline_ffmpeg import probe
 from app.services.studios import scene_positions, scene_reference_intake, scene_reference_search, video_direction
+from app.services.studios.compatibility import persist_contract, record_to_contract
 from app.services.studios.video_repertoire import lookup_catalog, read_card
 from app.studio_app import app
 from test_clicko_studio_bridge import headers
@@ -87,6 +89,49 @@ def test_scene_comparison_requires_visible_video_and_unique_alternatives(monkeyp
         assert saved.status_code == 200, saved.text
         assert saved.json()["composition"]["narrative"]["sceneCards"]["items"][0]["visualAnchor"] == card["visualAnchor"]
         assert saved.json()["assets"] == doc["assets"]
+
+
+def test_labeled_scene_material_search_keeps_useful_timed_results(monkeypatch, tmp_path):
+    auth = setup(monkeypatch, tmp_path)
+    corpus = Path(__file__).resolve().parents[2] / "benchmarks/studios/editing/scene-material-search-pt-br.v1.json"
+    samples = json.loads(corpus.read_text(encoding="utf-8"))
+    with TestClient(app) as client:
+        doc, root = project(client, auth)
+        workspace = doc["workspaceId"]
+        cuts = {}
+        for index, cut in enumerate(dict.fromkeys(item["cut"] for item in samples["annotations"]), 1):
+            identifier, checksum = str(uuid4()), f"{index:064x}"
+            cuts[cut] = LibraryAsset(id=identifier, title=cut + ".mp4", workspace_id=workspace,
+                asset_type="video", media_type="video/mp4", storage_key=f"{workspace}/raw/{identifier}.mp4", checksum_sha256=checksum)
+        cards = []
+        for entry in samples["annotations"]:
+            asset = cuts[entry["cut"]]
+            cards.append(SceneCard(id=uuid4(), title=entry["title"], visual_proof=entry["proof"], editorial_role=entry["role"],
+                evidence_clock="cut", evidence=SceneEvidence(asset_id=asset.id, checksum=asset.checksum_sha256,
+                    start_ms=entry["startMs"], end_ms=entry["endMs"])))
+        with SessionLocal() as db:
+            db.add_all(cuts.values())
+            record = db.get(CreativeDocument, doc["documentId"])
+            contract = record_to_contract(record)
+            composition = contract.composition.model_copy(update={"narrative": {**contract.composition.narrative,
+                "sceneCards": SceneCards(items=cards).model_dump(mode="json", by_alias=True)}})
+            assets = [AssetReferenceV1(id=asset.id, media_type=asset.media_type, checksum=asset.checksum_sha256) for asset in cuts.values()]
+            evidence_by_label = {entry["id"]: (cuts[entry["cut"]].id, entry["startMs"], entry["endMs"])
+                                 for entry in samples["annotations"]}
+            persist_contract(record, contract.model_copy(update={"composition": composition, "assets": assets}))
+            db.commit()
+        for case in samples["cases"]:
+            response = client.get(root + "/direction/scene-materials", headers=auth, params={
+                "q": case["query"], "role": case["role"], "scope": "project",
+            })
+            assert response.status_code == 200, response.text
+            hits = response.json()["items"][:5]
+            if case["useful"]:
+                titled = {(item["assetId"], item["window"]["startMs"], item["window"]["endMs"])
+                          for item in hits if item["window"] and item["access"] == "linked"}
+                assert titled.intersection(evidence_by_label[label] for label in case["useful"]), case["id"]
+            if case["id"] == "material-ausente":
+                assert hits == []
 
 
 def test_shot_reading_window_and_assembly_position():
