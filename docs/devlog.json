@@ -1,7 +1,35 @@
 {
   "version": "0.7.1",
-  "lastSha": "6e5b17ab6ed5a547e72bb97d687cfc8105171791",
+  "lastSha": "2d76cc3f7c834aa4a9b2a62ea1fb4427d0f53c2d",
   "entries": [
+    {
+      "sha": "2d76cc3f7c834aa4a9b2a62ea1fb4427d0f53c2d",
+      "version": "0.7.1",
+      "previousVersion": "0.7.1",
+      "date": "2026-12-04T22:20:38-03:00",
+      "author": "Codex",
+      "login": "codex",
+      "type": "docs",
+      "scope": "video",
+      "breaking": false,
+      "subject": "mede interpolação em três planos de produção",
+      "body": "",
+      "fileCount": 3,
+      "files": [
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "docs/plans/2026-12-04-etapa-7-capacidades-audiovisuais.md"
+        }
+      ]
+    },
     {
       "sha": "6e5b17ab6ed5a547e72bb97d687cfc8105171791",
       "version": "0.7.1",

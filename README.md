@@ -32,6 +32,22 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 
 <!-- devlog:start -->
 <details>
+<summary><b>v0.7.1</b> · 04/12/2026 · Documentação(video): mede interpolação em três planos de produção — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`2d76cc3f7`](https://github.com/vexel-bot/res/commit/2d76cc3f7c834aa4a9b2a62ea1fb4427d0f53c2d)
+- **Versão:** `0.7.1` (sem mudança de versão)
+- **Tipo:** Documentação · escopo `video`
+
+**Arquivos (3)**
+
+- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- alterado: `docs/plans/2026-12-04-etapa-7-capacidades-audiovisuais.md`
+
+</details>
+
+<details>
 <summary><b>v0.7.1</b> · 04/12/2026 · Documentação(video): registra o teste sonoro com material de produção — <i>Codex (@codex)</i></summary>
 
 - **Autor:** Codex (@codex)
@@ -378,34 +394,6 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 - alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
 - alterado: `backend/app/services/studios/video_direction.py`
 - alterado: `backend/tests/test_video_direction.py`
-
-</details>
-
-<details>
-<summary><b>v0.2.0</b> · 03/12/2026 · Funcionalidade(video): completa validação do plano audiovisual — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`de018bb26`](https://github.com/vexel-bot/res/commit/de018bb26066ec1c1d8c0c0cb22cde1b07e433bc)
-- **Versão:** `0.2.0` (antes `0.1.0`)
-- **Tipo:** Funcionalidade · escopo `video`
-
-**Arquivos (15)**
-
-- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
-- adicionado: `"Clicko - Desenvolvimento/02 Planejamento/Plano de evolu\303\247\303\243o audiovisual da Clicko.md"`
-- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- alterado: `backend/app/domain/studios/video_direction.py`
-- alterado: `backend/app/providers/studios/direction_media.py`
-- alterado: `backend/app/providers/studios/direction_scene.py`
-- alterado: `backend/app/routers/studio_direction.py`
-- adicionado: `backend/app/services/studios/motion_catalog.json`
-- alterado: `backend/app/services/studios/video_direction.py`
-- alterado: `backend/app/services/studios/video_repertoire.py`
-- alterado: `backend/tests/test_video_direction.py`
-- alterado: `src/studios/video/VideoDirectionPanel.tsx`
-- alterado: `workers/direction-render/Dockerfile`
-- adicionado: `workers/direction-render/verify-lock.mjs`
 
 </details>
 
