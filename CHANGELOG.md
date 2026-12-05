@@ -3,6 +3,10 @@
 Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workflows/devlog.yml), seguindo [SemVer](https://semver.org/lang/pt-BR/) e Conventional Commits. Não edite o bloco abaixo à mão.
 
 <!-- versions:start -->
+## [0.7.0] — 04/12/2026
+
+- Funcionalidade · **video:** cartelas de marca e trilha sob a fala ([`7315da0`](https://github.com/vexel-bot/res/commit/7315da0857cd6978cdf6d5fd881cfd7e32701f08)) — Codex (@codex)
+
 ## [0.6.1] — 04/12/2026
 
 - Testes · **studios:** usa perfil curto no navegador Linux ([`f20699b`](https://github.com/vexel-bot/res/commit/f20699b5aa3eed3717cd49730c1df14bd61cd9ac)) — Codex (@codex)

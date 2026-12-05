@@ -5,7 +5,7 @@
 ### Estúdios de imagem, vídeo e publicidade com IA, governança comercial e execução local
 
 <!-- version-badge:start -->
-[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.6.1-FF5C5C?style=for-the-badge)](CHANGELOG.md)
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.7.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
 <!-- version-badge:end -->
 
 ![Node](https://img.shields.io/badge/Node-22-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
@@ -31,6 +31,47 @@
 Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link do commit e arquivos alterados. Clique para abrir. Os 15 mais recentes ficam aqui; o histórico completo por versão está no [CHANGELOG](CHANGELOG.md). Este bloco é regenerado pelo workflow, não edite à mão.
 
 <!-- devlog:start -->
+<details>
+<summary><b>v0.7.0</b> · 04/12/2026 · Funcionalidade(video): cartelas de marca e trilha sob a fala — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`7315da085`](https://github.com/vexel-bot/res/commit/7315da0857cd6978cdf6d5fd881cfd7e32701f08)
+- **Versão:** `0.7.0` (antes `0.6.1`)
+- **Tipo:** Funcionalidade · escopo `video`
+
+**Arquivos (28)**
+
+- alterado: `.gitattributes`
+- alterado: `.github/workflows/studios-video-assembly.yml`
+- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
+- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- alterado: `backend/app/domain/studios/video_direction.py`
+- alterado: `backend/app/providers/studios/direction_media.py`
+- alterado: `backend/app/providers/studios/direction_scene.py`
+- adicionado: `backend/app/providers/studios/direction_templates.py`
+- alterado: `backend/app/routers/studio_archive.py`
+- alterado: `backend/app/routers/studio_direction.py`
+- alterado: `backend/app/services/studios/video_direction.py`
+- adicionado: `backend/tests/test_brand_card.py`
+- adicionado: `backend/tests/test_music_ducking.py`
+- adicionado: `docs/plans/2026-12-04-etapa-7-capacidades-audiovisuais.md`
+- alterado: `docs/studios/MONEYPRINTERTURBO.md`
+- adicionado: `scripts/validation/advanced_media.py`
+- alterado: `scripts/verify-studios.mjs`
+- alterado: `src/studios/video/VideoDirectionPanel.tsx`
+- adicionado: `workers/direction-templates/.dockerignore`
+- adicionado: `workers/direction-templates/.gitignore`
+- adicionado: `workers/direction-templates/Dockerfile`
+- adicionado: `workers/direction-templates/brand-card.ts`
+- adicionado: `workers/direction-templates/package-lock.json`
+- adicionado: `workers/direction-templates/package.json`
+- adicionado: `workers/direction-templates/project.ts`
+- adicionado: `workers/direction-templates/render.mjs`
+- adicionado: `workers/direction-templates/render.sh`
+
+</details>
+
 <details>
 <summary><b>v0.6.1</b> · 04/12/2026 · Testes(studios): usa perfil curto no navegador Linux — <i>Codex (@codex)</i></summary>
 
@@ -403,34 +444,7 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 
 </details>
 
-<details>
-<summary><b>v0.0.0</b> · 02/12/2026 · Documentação: reorganiza o README e adiciona devlog e versionamento automáticos — <i>Raphael Sparda (@raphasparda)</i></summary>
-
-- **Autor:** Raphael Sparda (@raphasparda)
-- **Commit:** [`807a4e46c`](https://github.com/vexel-bot/res/commit/807a4e46c0f068eba0fe206392019e184adeb581)
-- **Versão:** `0.0.0` (sem mudança de versão)
-- **Tipo:** Documentação
-
-**Descrição**
-
-> - README com logo, shields, stack, arquitetura, scripts e versionamento
-> - Conteúdo anterior preservado em docs/historico/README-anterior.md
-> - Workflow e script de devlog por commit com SemVer e tags
-> - CHANGELOG com bloco de versões automático
-> 
-> Co-Authored-By: Claude Sonnet 5.5 &lt;noreply@anthropic.com&gt;
-
-**Arquivos (7)**
-
-- adicionado: `.github/workflows/devlog.yml`
-- alterado: `CHANGELOG.md`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- alterado: `README.md`
-- adicionado: `docs/historico/README-anterior.md`
-- adicionado: `scripts/devlog.mjs`
-- adicionado: `scripts/devlog.test.mjs`
-
-</details>
+Histórico completo por versão no [CHANGELOG](CHANGELOG.md).
 <!-- devlog:end -->
 
 > Contexto e evidências por entrega ficam no [devlog narrativo](Clicko%20-%20Desenvolvimento/03%20Hist%C3%B3rico/Devlog.md) do cofre.
