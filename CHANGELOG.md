@@ -3,6 +3,10 @@
 Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workflows/devlog.yml), seguindo [SemVer](https://semver.org/lang/pt-BR/) e Conventional Commits. Não edite o bloco abaixo à mão.
 
 <!-- versions:start -->
+## [0.16.0] — 05/12/2026
+
+- Funcionalidade · **video:** marca momentos editoriais na revisão de cena ([`599111b`](https://github.com/vexel-bot/res/commit/599111b93606f15ff343511dee50613790e4fe39)) — Codex (@codex)
+
 ## [0.15.0] — 05/12/2026
 
 - Funcionalidade · **video:** busca referências externas pela lacuna da ficha ([`a8de15a`](https://github.com/vexel-bot/res/commit/a8de15ad789c580060cda99375879f2737922a36)) — Codex (@codex)

@@ -5,7 +5,7 @@
 ### Estúdios de imagem, vídeo e publicidade com IA, governança comercial e execução local
 
 <!-- version-badge:start -->
-[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.15.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.16.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
 <!-- version-badge:end -->
 
 ![Node](https://img.shields.io/badge/Node-22-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
@@ -31,6 +31,31 @@
 Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link do commit e arquivos alterados. Clique para abrir. Os 15 mais recentes ficam aqui; o histórico completo por versão está no [CHANGELOG](CHANGELOG.md). Este bloco é regenerado pelo workflow, não edite à mão.
 
 <!-- devlog:start -->
+<details>
+<summary><b>v0.16.0</b> · 05/12/2026 · Funcionalidade(video): marca momentos editoriais na revisão de cena — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`599111b93`](https://github.com/vexel-bot/res/commit/599111b93606f15ff343511dee50613790e4fe39)
+- **Versão:** `0.16.0` (antes `0.15.0`)
+- **Tipo:** Funcionalidade · escopo `video`
+
+**Arquivos (12)**
+
+- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
+- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- alterado: `backend/app/domain/studios/scene_cards.py`
+- alterado: `backend/app/routers/studio_direction.py`
+- alterado: `backend/app/services/studios/scene_review_records.py`
+- alterado: `backend/tests/test_video_direction.py`
+- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
+- alterado: `src/studios/video/SceneReviewHistory.tsx`
+- adicionado: `src/studios/video/SceneReviewMoments.tsx`
+- alterado: `src/studios/video/VideoSequenceReview.tsx`
+- alterado: `src/studios/video/sceneReviewModel.ts`
+
+</details>
+
 <details>
 <summary><b>v0.15.0</b> · 05/12/2026 · Funcionalidade(video): busca referências externas pela lacuna da ficha — <i>Codex (@codex)</i></summary>
 
@@ -340,20 +365,6 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 
 - alterado: `playwright.video-assembly.config.ts`
 - alterado: `tests/video-assembly/legacy_fixture.py`
-
-</details>
-
-<details>
-<summary><b>v0.6.1</b> · 04/12/2026 · Testes(studios): verifica a face da KLIC no portal — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`2f4515d8a`](https://github.com/vexel-bot/res/commit/2f4515d8a2d3ca3805359fedbe8f7dcc7378683a)
-- **Versão:** `0.6.1` (sem mudança de versão)
-- **Tipo:** Testes · escopo `studios`
-
-**Arquivos (1)**
-
-- alterado: `tests/video-assembly/assembly.spec.ts`
 
 </details>
 
