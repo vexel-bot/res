@@ -5,6 +5,7 @@ Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workfl
 <!-- versions:start -->
 ## [0.20.0] — 05/12/2026
 
+- Documentação · **video:** distingue a prévia da restauração em Volta ([`b1c25b5`](https://github.com/vexel-bot/res/commit/b1c25b56edaa9e82346548b91b0f12edc2a1c2a6)) — Codex (@codex)
 - Testes · **video:** esclarece pergunta após a primeira exibição ([`e0a4273`](https://github.com/vexel-bot/res/commit/e0a42730a64d6194a3eaf555129171b6cf1c87ae)) — Codex (@codex)
 - Testes · **video:** prepara consolidação cega da primeira exibição ([`08a26ba`](https://github.com/vexel-bot/res/commit/08a26ba058b9b12a0dad6812e75a3fc9e0fda2e1)) — Codex (@codex)
 - Testes · **video:** prepara coleta de primeira exibição dos cortes ([`5b004e2`](https://github.com/vexel-bot/res/commit/5b004e2d1cc9876a0ca69c89cb10329d94582538)) — Codex (@codex)

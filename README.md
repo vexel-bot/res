@@ -32,6 +32,20 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 
 <!-- devlog:start -->
 <details>
+<summary><b>v0.20.0</b> · 05/12/2026 · Documentação(video): distingue a prévia da restauração em Volta — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`b1c25b56e`](https://github.com/vexel-bot/res/commit/b1c25b56edaa9e82346548b91b0f12edc2a1c2a6)
+- **Versão:** `0.20.0` (sem mudança de versão)
+- **Tipo:** Documentação · escopo `video`
+
+**Arquivos (1)**
+
+- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
+
+</details>
+
+<details>
 <summary><b>v0.20.0</b> · 05/12/2026 · Testes(video): esclarece pergunta após a primeira exibição — <i>Codex (@codex)</i></summary>
 
 - **Autor:** Codex (@codex)
@@ -365,30 +379,6 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 - alterado: `src/studios/video/VideoDirectionPanel.tsx`
 - adicionado: `src/studios/video/VideoSceneCards.tsx`
 - alterado: `src/studios/video/VideoSequenceReview.tsx`
-
-</details>
-
-<details>
-<summary><b>v0.9.0</b> · 05/12/2026 · Funcionalidade(video): revisa imagem, texto e som na mesma sequência — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`8199a8ba3`](https://github.com/vexel-bot/res/commit/8199a8ba3f26668333e0874c4a0341be4654b792)
-- **Versão:** `0.9.0` (antes `0.8.0`)
-- **Tipo:** Funcionalidade · escopo `video`
-
-**Arquivos (11)**
-
-- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
-- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- adicionado: `backend/app/providers/studios/sequence_review.py`
-- alterado: `backend/app/routers/studio_archive.py`
-- alterado: `backend/app/routers/studio_direction.py`
-- alterado: `backend/tests/test_video_direction.py`
-- alterado: `src/studios/shared/ProjectFiles.tsx`
-- alterado: `src/studios/video/VideoAssemblyStudio.tsx`
-- alterado: `src/studios/video/VideoDirectionPanel.tsx`
-- adicionado: `src/studios/video/VideoSequenceReview.tsx`
 
 </details>
 

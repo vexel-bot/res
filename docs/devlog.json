@@ -1,7 +1,27 @@
 {
   "version": "0.20.0",
-  "lastSha": "e0a42730a64d6194a3eaf555129171b6cf1c87ae",
+  "lastSha": "b1c25b56edaa9e82346548b91b0f12edc2a1c2a6",
   "entries": [
+    {
+      "sha": "b1c25b56edaa9e82346548b91b0f12edc2a1c2a6",
+      "version": "0.20.0",
+      "previousVersion": "0.20.0",
+      "date": "2026-12-05T15:08:45-03:00",
+      "author": "Codex",
+      "login": "codex",
+      "type": "docs",
+      "scope": "video",
+      "breaking": false,
+      "subject": "distingue a prévia da restauração em Volta",
+      "body": "",
+      "fileCount": 1,
+      "files": [
+        {
+          "status": "M",
+          "path": "docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md"
+        }
+      ]
+    },
     {
       "sha": "e0a42730a64d6194a3eaf555129171b6cf1c87ae",
       "version": "0.20.0",
