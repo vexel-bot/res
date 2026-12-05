@@ -3,6 +3,10 @@
 Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workflows/devlog.yml), seguindo [SemVer](https://semver.org/lang/pt-BR/) e Conventional Commits. Não edite o bloco abaixo à mão.
 
 <!-- versions:start -->
+## [0.10.0] — 05/12/2026
+
+- Funcionalidade · **video:** vincula fichas de cena à revisão do original ([`9c1f139`](https://github.com/vexel-bot/res/commit/9c1f1399eafa75e3f37abb9b59f504573a24642b)) — Codex (@codex)
+
 ## [0.9.0] — 05/12/2026
 
 - Funcionalidade · **video:** revisa imagem, texto e som na mesma sequência ([`8199a8b`](https://github.com/vexel-bot/res/commit/8199a8ba3f26668333e0874c4a0341be4654b792)) — Codex (@codex)

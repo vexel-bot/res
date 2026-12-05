@@ -5,7 +5,7 @@
 ### Estúdios de imagem, vídeo e publicidade com IA, governança comercial e execução local
 
 <!-- version-badge:start -->
-[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.9.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.10.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
 <!-- version-badge:end -->
 
 ![Node](https://img.shields.io/badge/Node-22-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
@@ -31,6 +31,32 @@
 Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link do commit e arquivos alterados. Clique para abrir. Os 15 mais recentes ficam aqui; o histórico completo por versão está no [CHANGELOG](CHANGELOG.md). Este bloco é regenerado pelo workflow, não edite à mão.
 
 <!-- devlog:start -->
+<details>
+<summary><b>v0.10.0</b> · 05/12/2026 · Funcionalidade(video): vincula fichas de cena à revisão do original — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`9c1f1399e`](https://github.com/vexel-bot/res/commit/9c1f1399eafa75e3f37abb9b59f504573a24642b)
+- **Versão:** `0.10.0` (antes `0.9.0`)
+- **Tipo:** Funcionalidade · escopo `video`
+
+**Arquivos (13)**
+
+- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
+- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- adicionado: `backend/app/domain/studios/scene_cards.py`
+- alterado: `backend/app/providers/studios/sequence_review.py`
+- alterado: `backend/app/routers/studio_direction.py`
+- alterado: `backend/app/services/studios/kernel.py`
+- alterado: `backend/tests/test_video_direction.py`
+- adicionado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
+- alterado: `src/studios/video/VideoAssemblyStudio.tsx`
+- alterado: `src/studios/video/VideoDirectionPanel.tsx`
+- adicionado: `src/studios/video/VideoSceneCards.tsx`
+- alterado: `src/studios/video/VideoSequenceReview.tsx`
+
+</details>
+
 <details>
 <summary><b>v0.9.0</b> · 05/12/2026 · Funcionalidade(video): revisa imagem, texto e som na mesma sequência — <i>Codex (@codex)</i></summary>
 
@@ -369,40 +395,6 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 **Arquivos (1)**
 
 - alterado: `package-lock.json`
-
-</details>
-
-<details>
-<summary><b>v0.3.0</b> · 04/12/2026 · Funcionalidade(video): monta cortes com o motor FFmpeg da Clicko — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`893e9297f`](https://github.com/vexel-bot/res/commit/893e9297fecc2e3cf2f507b3b710f9e0bcbcc9d6)
-- **Versão:** `0.3.0` (antes `0.2.2`)
-- **Tipo:** Funcionalidade · escopo `video`
-
-**Arquivos (21)**
-
-- renomeado: `.github/workflows/studios-video-assembly.yml`
-- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
-- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- alterado: `README.md`
-- renomeado: `backend/app/providers/studios/assembly_ffmpeg.py`
-- alterado: `backend/app/providers/studios/direction_media.py`
-- alterado: `backend/app/providers/studios/direction_scene.py`
-- alterado: `backend/app/providers/studios/media_runtime.py`
-- alterado: `backend/app/providers/studios/timeline_ffmpeg.py`
-- alterado: `backend/app/routers/health.py`
-- alterado: `backend/app/routers/studio_video.py`
-- alterado: `backend/app/services/studios/timeline_editor.py`
-- removido: `backend/scripts/provision_moneyprinterturbo.py`
-- renomeado: `backend/tests/test_video_assembly.py`
-- alterado: `backend/tests/test_video_direction.py`
-- alterado: `backend/tests/test_video_timeline_real.py`
-- alterado: `docs/studios/MONEYPRINTERTURBO.md`
-- alterado: `src/studios/video/VideoAssemblyStudio.tsx`
-- alterado: `workers/media-cpu/Dockerfile`
-- alterado: `workers/media-cpu/worker.manifest.json`
 
 </details>
 
