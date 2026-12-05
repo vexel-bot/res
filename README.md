@@ -32,6 +32,26 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 
 <!-- devlog:start -->
 <details>
+<summary><b>v0.20.0</b> · 05/12/2026 · Testes(video): prepara coleta de primeira exibição dos cortes — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`5b004e2d1`](https://github.com/vexel-bot/res/commit/5b004e2d1cc9876a0ca69c89cb10329d94582538)
+- **Versão:** `0.20.0` (sem mudança de versão)
+- **Tipo:** Testes · escopo `video`
+
+**Arquivos (7)**
+
+- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
+- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- alterado: `benchmarks/studios/editing/README.md`
+- adicionado: `benchmarks/studios/editing/primeira-exibicao.html`
+- adicionado: `benchmarks/studios/editing/primeira-exibicao.md`
+- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
+
+</details>
+
+<details>
 <summary><b>v0.20.0</b> · 05/12/2026 · Funcionalidade(video): consulta decupagem no backend e mede busca editorial — <i>Codex (@codex)</i></summary>
 
 - **Autor:** Codex (@codex)
@@ -364,23 +384,6 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 
 **Arquivos (3)**
 
-- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- alterado: `docs/plans/2026-12-04-etapa-7-capacidades-audiovisuais.md`
-
-</details>
-
-<details>
-<summary><b>v0.7.1</b> · 04/12/2026 · Documentação(video): registra o teste sonoro com material de produção — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`6e5b17ab6`](https://github.com/vexel-bot/res/commit/6e5b17ab6ed5a547e72bb97d687cfc8105171791)
-- **Versão:** `0.7.1` (sem mudança de versão)
-- **Tipo:** Documentação · escopo `video`
-
-**Arquivos (4)**
-
-- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
 - alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
 - alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
 - alterado: `docs/plans/2026-12-04-etapa-7-capacidades-audiovisuais.md`

@@ -1,7 +1,51 @@
 {
   "version": "0.20.0",
-  "lastSha": "c405a16e0d4cb1676bbd694f372137c725f60aa8",
+  "lastSha": "5b004e2d1cc9876a0ca69c89cb10329d94582538",
   "entries": [
+    {
+      "sha": "5b004e2d1cc9876a0ca69c89cb10329d94582538",
+      "version": "0.20.0",
+      "previousVersion": "0.20.0",
+      "date": "2026-12-05T14:32:03-03:00",
+      "author": "Codex",
+      "login": "codex",
+      "type": "test",
+      "scope": "video",
+      "breaking": false,
+      "subject": "prepara coleta de primeira exibição dos cortes",
+      "body": "",
+      "fileCount": 7,
+      "files": [
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/01 Produto/Est\\303\\272dio de V\\303\\255deo.md\""
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "benchmarks/studios/editing/README.md"
+        },
+        {
+          "status": "A",
+          "path": "benchmarks/studios/editing/primeira-exibicao.html"
+        },
+        {
+          "status": "A",
+          "path": "benchmarks/studios/editing/primeira-exibicao.md"
+        },
+        {
+          "status": "M",
+          "path": "docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md"
+        }
+      ]
+    },
     {
       "sha": "c405a16e0d4cb1676bbd694f372137c725f60aa8",
       "version": "0.20.0",
