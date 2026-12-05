@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from pydantic import UUID4, Field, StringConstraints, model_validator
+from pydantic import UUID4, Field, HttpUrl, StringConstraints, model_validator
 
 from .contracts import SHA256_PATTERN, StudioContract
 from .video_assembly import VideoAssembly
@@ -65,6 +65,22 @@ class SaveAssemblyDraft(StudioContract):
     cues: list[SceneCue] = Field(default_factory=list, max_length=300)
 
 
+class SceneExternalReference(StudioContract):
+    id: UUID4
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
+    url: HttpUrl
+    usage: Literal["reference_only", "pending", "permission_noted"]
+    usage_note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
+
+    @model_validator(mode="after")
+    def validate_usage(self):
+        if self.url.username is not None or self.url.password is not None:
+            raise ValueError("scene_reference_url_credentials")
+        if self.usage == "permission_noted" and not self.usage_note:
+            raise ValueError("scene_reference_usage_note_required")
+        return self
+
+
 class SceneCardDraft(StudioContract):
     id: UUID4
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -74,6 +90,13 @@ class SceneCardDraft(StudioContract):
     editorial_role: EditorialRole | None = None
     material_gap: str = Field(default="", max_length=500)
     evidence_clock: EvidenceClock = "source"
+    external_references: list[SceneExternalReference] = Field(default_factory=list, max_length=12)
+
+    @model_validator(mode="after")
+    def validate_references(self):
+        if len({item.id for item in self.external_references}) != len(self.external_references):
+            raise ValueError("scene_reference_duplicate_id")
+        return self
 
 
 class SceneCardInput(SceneCardDraft):

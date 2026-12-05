@@ -2,6 +2,10 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 05/12/2026 · Referências externas por ficha
+
+A busca sem resultado leva ao cadastro manual de referência na ficha. O diretor salva a URL, a condição de uso e a nota de permissão quando cabível. Os dois cortes de Startups e o Volta reabriram no Chrome com suas referências e os MP4 originais. A edição de uma nota ficou restrita à ficha correspondente. O ensaio usou URLs de teste, sem acessar páginas externas ou rodar montagem. Custo de API de US$ 0. Veja [[Estúdio de Vídeo]].
+
 ## 05/12/2026 · Observações da revisão por versão do material
 
 A ficha guarda parecer, comentário e textos em cena com a versão do arquivo e o intervalo usado na revisão. No Chrome, os dois cortes de Startups e o Volta recuperaram as observações depois de reabrir o projeto. Ao substituir a releitura pelo corte inicial nos mesmos 13–23 s, o Estúdio avisou sobre a mudança, manteve a observação anterior no histórico e abriu a nova revisão com os campos vazios. As duas observações permaneceram acessíveis após salvar. Gasto de API de US$ 0. Veja [[Estúdio de Vídeo]].

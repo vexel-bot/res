@@ -1,6 +1,9 @@
 import React from "react";
 import { apiFetch } from "../../api";
 import type { StudioDocumentRecord } from "../../api/productApi";
+import {
+  referenceError, SceneExternalReferenceFields, SceneExternalReferenceList, type SceneExternalReference,
+} from "./SceneExternalReferences";
 import { editorialRoles, SceneMaterialSearch, type EditorialRole, type SceneMaterial } from "./SceneMaterialSearch";
 import { SceneScriptEditor, type ScriptExcerpt } from "./SceneScriptEditor";
 import { SceneReviewHistory } from "./SceneReviewHistory";
@@ -21,6 +24,7 @@ type SceneCard = {
   direction: string;
   editorialRole?: EditorialRole | null;
   materialGap?: string;
+  externalReferences?: SceneExternalReference[];
   script?: ScriptExcerpt | null;
   evidenceClock?: "source" | "cut";
   evidence: SceneEvidence | null;
@@ -71,6 +75,7 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
   const [message, setMessage] = React.useState("");
+  const externalReferences = React.useRef<HTMLDetailsElement>(null);
   const startMs = ms(start);
   const endMs = ms(end);
   const valid = !assetId || (startMs >= 0 && endMs > startMs && endMs - startMs <= 30_000);
@@ -110,6 +115,13 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
+    const invalidReference = referenceError(draft.externalReferences ?? []);
+    if (invalidReference) {
+      if (externalReferences.current) externalReferences.current.open = true;
+      setMessage("");
+      setError(invalidReference);
+      return;
+    }
     setBusy(true);
     setError("");
     setMessage("");
@@ -165,6 +177,8 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
           {card.script && <p className="text-sm">Roteiro · {card.script.title} · v{card.script.version}
             {latest && latest.version !== card.script.version && ` · v${latest.version} disponível para revisar o vínculo`}</p>}
           {position && <ScenePosition position={position} />}
+          {card.materialGap?.trim() && <p className="text-sm">Material que falta · {card.materialGap}</p>}
+          {!!card.externalReferences?.length && <SceneExternalReferenceList items={card.externalReferences} />}
           {position?.reviewStatus && position.reviewStatus !== "current" &&
             <p role="status" className="font-medium">{reviewStatusLabel[position.reviewStatus]}</p>}
           {previousPosition?.reviewStatus &&
@@ -210,11 +224,21 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
         </label>
         <SceneMaterialSearch key={draft.id} root={root} cardId={draft.id}
           proposal={([draft.visualProof.trim(), draft.discovery.trim()].filter(Boolean).join(" ") || draft.title).slice(0, 1000)}
-          role={draft.editorialRole ?? null} disabled={disabled || busy} onUse={useMaterial} />
+          role={draft.editorialRole ?? null} disabled={disabled || busy} onUse={useMaterial} onExternalReference={() => {
+            if (!externalReferences.current) return;
+            externalReferences.current.open = true;
+            externalReferences.current.querySelector("summary")?.focus();
+          }} />
         <label className="grid gap-1">Material que falta
           <input value={draft.materialGap ?? ""} maxLength={500}
             onChange={e => setDraft({ ...draft, materialGap: e.target.value })} />
         </label>
+        <details key={`references-${draft.id}`} ref={externalReferences} className="rounded border border-current/20 p-2"
+          onInvalid={event => { event.currentTarget.open = true; }}>
+          <summary className="cursor-pointer">Referências externas da ficha</summary>
+          <SceneExternalReferenceFields items={draft.externalReferences ?? []}
+            onChange={items => setDraft(value => ({ ...value, externalReferences: items }))} />
+        </details>
         <div className="flex flex-wrap gap-3">
           <label className="grid gap-1">Material da cena
             <select aria-label="Material da cena" value={assetId} onChange={e => {

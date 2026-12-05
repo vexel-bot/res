@@ -135,7 +135,10 @@ def save_scene_card(document_id: str, data: SaveSceneCard,
                         origin="workspace", rights_status="verified",
                         provenance={"editingResource": scene_materials.resource_metadata(asset)},
                     )]})
-        card = SceneCard(**data.card.model_dump(exclude={"evidence", "script"}), evidence=evidence, script=script)
+        draft = data.card.model_dump(exclude={"evidence", "script"})
+        if previous and "external_references" not in data.card.model_fields_set:
+            draft["external_references"] = previous.external_references
+        card = SceneCard(**draft, evidence=evidence, script=script)
         if by_id.get(card.id) == card:
             return current
         by_id[card.id] = card

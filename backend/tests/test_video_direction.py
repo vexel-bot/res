@@ -50,6 +50,52 @@ def submit(client, auth, root, request, key):
     return response.json()["id"]
 
 
+def test_external_references_stay_on_the_scene_card(monkeypatch, tmp_path):
+    auth = setup(monkeypatch, tmp_path)
+    with TestClient(app) as client:
+        doc, root = project(client, auth)
+        path = root + "/direction/scene-cards"
+        card = {"id": str(uuid4()), "title": "Comparar resultados", "materialGap": "Imagem com duas condições lado a lado"}
+        reference = {"id": str(uuid4()), "title": "Exemplo de composição",
+                     "url": "https://example.com/comparacao?versao=2#quadro", "usage": "reference_only"}
+        for invalid in [
+            [{**reference, "url": "javascript:alert(1)"}],
+            [{**reference, "url": "https://usuario:senha@example.com/comparacao"}],
+            [{**reference, "usage": "permission_noted", "usageNote": "  "}],
+            [reference, reference],
+        ]:
+            response = client.put(path, headers=auth, json={"expectedRevision": doc["revision"],
+                                  "card": {**card, "externalReferences": invalid}})
+            assert response.status_code == 422, response.text
+
+        response = client.put(path, headers=auth, json={"expectedRevision": doc["revision"],
+                              "card": {**card, "externalReferences": [reference]}})
+        assert response.status_code == 200, response.text
+        saved = response.json()
+        assert saved["assets"] == doc["assets"]
+        document_path = "/api/v1/studios/v1/documents/" + doc["documentId"]
+        reopened = client.get(document_path, headers=auth).json()
+        row = reopened["composition"]["narrative"]["sceneCards"]["items"][0]
+        assert row.get("evidence") is None and row["materialGap"] == card["materialGap"]
+        assert row["externalReferences"] == [{**reference, "usageNote": ""}]
+        assert client.get(root + "/direction/scene-materials", headers=auth, params={"q": "composição"}).json()["items"] == []
+
+        other = {"id": str(uuid4()), "title": "Outra cena"}
+        response = client.put(path, headers=auth, json={"expectedRevision": saved["revision"], "card": other})
+        assert response.status_code == 200, response.text
+        saved = response.json()
+        assert saved["composition"]["narrative"]["sceneCards"]["items"][1]["externalReferences"] == []
+        renamed = {**card, "title": "Comparação entre versões"}
+        response = client.put(path, headers=auth, json={"expectedRevision": saved["revision"], "card": renamed})
+        assert response.status_code == 200, response.text
+        saved = response.json()
+        assert saved["composition"]["narrative"]["sceneCards"]["items"][0]["externalReferences"] == [{**reference, "usageNote": ""}]
+        response = client.put(path, headers=auth, json={"expectedRevision": saved["revision"],
+                              "card": {**renamed, "externalReferences": []}})
+        assert response.status_code == 200, response.text
+        assert response.json()["composition"]["narrative"]["sceneCards"]["items"][0]["externalReferences"] == []
+
+
 def test_real_preview_mix_and_revision_history(monkeypatch, tmp_path):
     auth = setup(monkeypatch, tmp_path)
     cut = tmp_path / "source.mp4"

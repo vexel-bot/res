@@ -74,4 +74,8 @@ No rascunho, a evidência de 13–23 s da releitura ocupou os quadros 105–405,
 
 ### Validação das observações da revisão
 
-Os registros de Startups inicial (12–24 s), Startups releitura (13–23 s) e Volta (11–33 s) reabriram depois de recarregar o projeto. Cada registro guardou a ficha, o SHA-256 do MP4, o parecer e as marcações de texto. Ao vincular o corte inicial no mesmo intervalo de 13–23 s da releitura, o Estúdio mostrou o aviso de mudança e abriu uma revisão separada, com a anterior preservada no histórico. O ensaio conferiu os originais e usou US$ 0 de API. A pesquisa de fontes externas permanece aberta.
+Os registros de Startups inicial (12–24 s), Startups releitura (13–23 s) e Volta (11–33 s) reabriram depois de recarregar o projeto. Cada registro guardou a ficha, o SHA-256 do MP4, o parecer e as marcações de texto. Ao vincular o corte inicial no mesmo intervalo de 13–23 s da releitura, o Estúdio mostrou o aviso de mudança e abriu uma revisão separada, com a anterior preservada no histórico. O ensaio conferiu os originais e usou US$ 0 de API.
+
+### Validação do cadastro de referências externas
+
+Uma busca sem resultado abriu o cadastro em cada uma das três fichas. As referências de teste recarregaram com URL, condição de uso e nota. Foi possível editar uma referência sem alterar as demais. Os três MP4 mantiveram seus intervalos e versões na Revisão de sequência. O Estúdio registrou os links como referências de consulta. O ensaio não acessou as URLs nem gerou vídeo. Custo de API de US$ 0. A busca externa automática permanece aberta.

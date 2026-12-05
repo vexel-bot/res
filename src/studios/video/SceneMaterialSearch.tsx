@@ -37,13 +37,14 @@ const accessLabel: Record<Access, string> = {
 };
 const time = (ms: number) => (ms / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 
-export function SceneMaterialSearch({ root, cardId, proposal, role, disabled, onUse }: {
+export function SceneMaterialSearch({ root, cardId, proposal, role, disabled, onUse, onExternalReference }: {
   root: string;
   cardId: string;
   proposal: string;
   role: EditorialRole | null;
   disabled: boolean;
   onUse: (material: SceneMaterial) => void;
+  onExternalReference: () => void;
 }) {
   const [query, setQuery] = React.useState<string>();
   const [scope, setScope] = React.useState("workspace");
@@ -93,6 +94,8 @@ export function SceneMaterialSearch({ root, cardId, proposal, role, disabled, on
     {error && <p role="alert">{error}</p>}
     {current && <p role="status">{current.length ? `${current.length} materiais encontrados.`
       : "Nenhum material corresponde à busca. Revise os termos ou registre o material que falta."}</p>}
+    {current?.length === 0 && <button type="button" className="underline" disabled={disabled}
+      onClick={onExternalReference}>Cadastrar referência externa</button>}
     {current && current.length > 0 && <ul className="grid gap-2">{current.map((item, index) =>
       <li key={index} className="rounded border border-current/15 p-2">
         <strong>{item.title}</strong>
