@@ -1,7 +1,67 @@
 {
-  "version": "0.17.0",
-  "lastSha": "d7771e98730dea0f35f290288531e0158faf6a53",
+  "version": "0.18.0",
+  "lastSha": "3f4f91aa16925b659f7c22530c13cc565d8c952e",
   "entries": [
+    {
+      "sha": "3f4f91aa16925b659f7c22530c13cc565d8c952e",
+      "version": "0.18.0",
+      "previousVersion": "0.17.0",
+      "date": "2026-12-05T13:55:35-03:00",
+      "author": "Codex",
+      "login": "codex",
+      "type": "feat",
+      "scope": "video",
+      "breaking": false,
+      "subject": "decupa vários planos por ficha de cena",
+      "body": "",
+      "fileCount": 11,
+      "files": [
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/01 Produto/Est\\303\\272dio de V\\303\\255deo.md\""
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "backend/app/domain/studios/scene_cards.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/routers/studio_direction.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/scene_positions.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/tests/test_video_direction.py"
+        },
+        {
+          "status": "M",
+          "path": "docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md"
+        },
+        {
+          "status": "A",
+          "path": "src/studios/video/SceneCoverage.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/studios/video/SceneMaterialComparison.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/studios/video/VideoSceneCards.tsx"
+        }
+      ]
+    },
     {
       "sha": "d7771e98730dea0f35f290288531e0158faf6a53",
       "version": "0.17.0",

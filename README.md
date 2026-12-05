@@ -5,7 +5,7 @@
 ### Estúdios de imagem, vídeo e publicidade com IA, governança comercial e execução local
 
 <!-- version-badge:start -->
-[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.17.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.18.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
 <!-- version-badge:end -->
 
 ![Node](https://img.shields.io/badge/Node-22-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
@@ -31,6 +31,30 @@
 Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link do commit e arquivos alterados. Clique para abrir. Os 15 mais recentes ficam aqui; o histórico completo por versão está no [CHANGELOG](CHANGELOG.md). Este bloco é regenerado pelo workflow, não edite à mão.
 
 <!-- devlog:start -->
+<details>
+<summary><b>v0.18.0</b> · 05/12/2026 · Funcionalidade(video): decupa vários planos por ficha de cena — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`3f4f91aa1`](https://github.com/vexel-bot/res/commit/3f4f91aa16925b659f7c22530c13cc565d8c952e)
+- **Versão:** `0.18.0` (antes `0.17.0`)
+- **Tipo:** Funcionalidade · escopo `video`
+
+**Arquivos (11)**
+
+- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
+- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- alterado: `backend/app/domain/studios/scene_cards.py`
+- alterado: `backend/app/routers/studio_direction.py`
+- alterado: `backend/app/services/studios/scene_positions.py`
+- alterado: `backend/tests/test_video_direction.py`
+- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
+- adicionado: `src/studios/video/SceneCoverage.tsx`
+- alterado: `src/studios/video/SceneMaterialComparison.tsx`
+- alterado: `src/studios/video/VideoSceneCards.tsx`
+
+</details>
+
 <details>
 <summary><b>v0.17.0</b> · 05/12/2026 · Funcionalidade(video): compara alternativas na ficha de cena — <i>Codex (@codex)</i></summary>
 
@@ -333,47 +357,6 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 **Arquivos (1)**
 
 - alterado: `backend/tests/test_music_ducking.py`
-
-</details>
-
-<details>
-<summary><b>v0.7.0</b> · 04/12/2026 · Funcionalidade(video): cartelas de marca e trilha sob a fala — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`7315da085`](https://github.com/vexel-bot/res/commit/7315da0857cd6978cdf6d5fd881cfd7e32701f08)
-- **Versão:** `0.7.0` (antes `0.6.1`)
-- **Tipo:** Funcionalidade · escopo `video`
-
-**Arquivos (28)**
-
-- alterado: `.gitattributes`
-- alterado: `.github/workflows/studios-video-assembly.yml`
-- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
-- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- alterado: `backend/app/domain/studios/video_direction.py`
-- alterado: `backend/app/providers/studios/direction_media.py`
-- alterado: `backend/app/providers/studios/direction_scene.py`
-- adicionado: `backend/app/providers/studios/direction_templates.py`
-- alterado: `backend/app/routers/studio_archive.py`
-- alterado: `backend/app/routers/studio_direction.py`
-- alterado: `backend/app/services/studios/video_direction.py`
-- adicionado: `backend/tests/test_brand_card.py`
-- adicionado: `backend/tests/test_music_ducking.py`
-- adicionado: `docs/plans/2026-12-04-etapa-7-capacidades-audiovisuais.md`
-- alterado: `docs/studios/MONEYPRINTERTURBO.md`
-- adicionado: `scripts/validation/advanced_media.py`
-- alterado: `scripts/verify-studios.mjs`
-- alterado: `src/studios/video/VideoDirectionPanel.tsx`
-- adicionado: `workers/direction-templates/.dockerignore`
-- adicionado: `workers/direction-templates/.gitignore`
-- adicionado: `workers/direction-templates/Dockerfile`
-- adicionado: `workers/direction-templates/brand-card.ts`
-- adicionado: `workers/direction-templates/package-lock.json`
-- adicionado: `workers/direction-templates/package.json`
-- adicionado: `workers/direction-templates/project.ts`
-- adicionado: `workers/direction-templates/render.mjs`
-- adicionado: `workers/direction-templates/render.sh`
 
 </details>
 

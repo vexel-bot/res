@@ -3,6 +3,10 @@
 Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workflows/devlog.yml), seguindo [SemVer](https://semver.org/lang/pt-BR/) e Conventional Commits. Não edite o bloco abaixo à mão.
 
 <!-- versions:start -->
+## [0.18.0] — 05/12/2026
+
+- Funcionalidade · **video:** decupa vários planos por ficha de cena ([`3f4f91a`](https://github.com/vexel-bot/res/commit/3f4f91aa16925b659f7c22530c13cc565d8c952e)) — Codex (@codex)
+
 ## [0.17.0] — 05/12/2026
 
 - Funcionalidade · **video:** compara alternativas na ficha de cena ([`d7771e9`](https://github.com/vexel-bot/res/commit/d7771e98730dea0f35f290288531e0158faf6a53)) — Codex (@codex)
