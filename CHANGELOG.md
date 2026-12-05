@@ -3,6 +3,10 @@
 Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workflows/devlog.yml), seguindo [SemVer](https://semver.org/lang/pt-BR/) e Conventional Commits. Não edite o bloco abaixo à mão.
 
 <!-- versions:start -->
+## [0.8.0] — 04/12/2026
+
+- Funcionalidade · **video:** disponibiliza decisões editoriais da Sol ([`15ac31d`](https://github.com/vexel-bot/res/commit/15ac31d57b8332874caad01a5e0b7fe3ce1b2148)) — Codex (@codex)
+
 ## [0.7.1] — 04/12/2026
 
 - Documentação · **video:** mede interpolação em três planos de produção ([`2d76cc3`](https://github.com/vexel-bot/res/commit/2d76cc3f7c834aa4a9b2a62ea1fb4427d0f53c2d)) — Codex (@codex)

@@ -1,7 +1,47 @@
 {
-  "version": "0.7.1",
-  "lastSha": "2d76cc3f7c834aa4a9b2a62ea1fb4427d0f53c2d",
+  "version": "0.8.0",
+  "lastSha": "15ac31d57b8332874caad01a5e0b7fe3ce1b2148",
   "entries": [
+    {
+      "sha": "15ac31d57b8332874caad01a5e0b7fe3ce1b2148",
+      "version": "0.8.0",
+      "previousVersion": "0.7.1",
+      "date": "2026-12-04T22:38:39-03:00",
+      "author": "Codex",
+      "login": "codex",
+      "type": "feat",
+      "scope": "video",
+      "breaking": false,
+      "subject": "disponibiliza decisões editoriais da Sol",
+      "body": "",
+      "fileCount": 6,
+      "files": [
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/01 Produto/Est\\303\\272dio de V\\303\\255deo.md\""
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "A",
+          "path": "backend/app/services/studios/sol_editorial_cards.json"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/video_repertoire.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/tests/test_video_direction.py"
+        }
+      ]
+    },
     {
       "sha": "2d76cc3f7c834aa4a9b2a62ea1fb4427d0f53c2d",
       "version": "0.7.1",

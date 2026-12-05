@@ -5,7 +5,7 @@
 ### Estúdios de imagem, vídeo e publicidade com IA, governança comercial e execução local
 
 <!-- version-badge:start -->
-[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.7.1-FF5C5C?style=for-the-badge)](CHANGELOG.md)
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.8.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
 <!-- version-badge:end -->
 
 ![Node](https://img.shields.io/badge/Node-22-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
@@ -31,6 +31,25 @@
 Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link do commit e arquivos alterados. Clique para abrir. Os 15 mais recentes ficam aqui; o histórico completo por versão está no [CHANGELOG](CHANGELOG.md). Este bloco é regenerado pelo workflow, não edite à mão.
 
 <!-- devlog:start -->
+<details>
+<summary><b>v0.8.0</b> · 04/12/2026 · Funcionalidade(video): disponibiliza decisões editoriais da Sol — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`15ac31d57`](https://github.com/vexel-bot/res/commit/15ac31d57b8332874caad01a5e0b7fe3ce1b2148)
+- **Versão:** `0.8.0` (antes `0.7.1`)
+- **Tipo:** Funcionalidade · escopo `video`
+
+**Arquivos (6)**
+
+- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
+- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- adicionado: `backend/app/services/studios/sol_editorial_cards.json`
+- alterado: `backend/app/services/studios/video_repertoire.py`
+- alterado: `backend/tests/test_video_direction.py`
+
+</details>
+
 <details>
 <summary><b>v0.7.1</b> · 04/12/2026 · Documentação(video): mede interpolação em três planos de produção — <i>Codex (@codex)</i></summary>
 
@@ -376,24 +395,6 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 - removido: `public/Auditoria_Completa_Clicko_Studio.docx`
 - alterado: `scripts/private-files.test.mjs`
 - alterado: `vite.config.ts`
-
-</details>
-
-<details>
-<summary><b>v0.2.1</b> · 03/12/2026 · Correção(video): aplica teto aprovado à avaliação com Claude — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`3277628fc`](https://github.com/vexel-bot/res/commit/3277628fcbf25665501820eb9ad172105052a334)
-- **Versão:** `0.2.1` (antes `0.2.0`)
-- **Tipo:** Correção · escopo `video`
-
-**Arquivos (5)**
-
-- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
-- alterado: `"Clicko - Desenvolvimento/02 Planejamento/Plano de evolu\303\247\303\243o audiovisual da Clicko.md"`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- alterado: `backend/app/services/studios/video_direction.py`
-- alterado: `backend/tests/test_video_direction.py`
 
 </details>
 
