@@ -115,3 +115,5 @@ A consolidação foi verificada com uma pasta vazia e com exportações sintéti
 ### Primeira sessão recebida
 
 Uma sessão incluiu Startups inicial e Volta. A avaliação de Startups registrou compreensão percebida e ficou inconclusiva sobre o que foi compreendido. A resposta sobre Volta registrou incompreensão sem localizar o ponto da quebra. A etapa seguinte mantém o relato espontâneo e esclarece a pergunta de detalhe. A coleta ainda precisa incluir a releitura de Startups e mais respostas de Volta para verificar se o sinal se repete.
+
+Na revisão de quadros do MP4 de Volta, o orçamento começa a preencher no histórico entre 26,25 s e 26,75 s. Aos 28 s aparece “Restaurar esta versão”. Aos 29 s, “Restaurado · 17:58” confirma a ação. A pilha dos 33 s fecha o motivo visual. A hipótese para um futuro A/B é voltar ao enquadramento da proposta ativa logo após o comando, com o campo preenchido e tempo para ler. A versão atual segue como estímulo da sessão 02. A hipótese ainda aguarda a segunda sessão e o ensaio comparativo.
