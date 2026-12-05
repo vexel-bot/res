@@ -12,38 +12,42 @@ export const editorialRoles = {
 };
 export type EditorialRole = keyof typeof editorialRoles;
 
-type Access = "linked" | "attach" | "reference" | "review_required" | "usage_required";
+export type MaterialAccess = "linked" | "attach" | "reference" | "review_required" | "usage_required" | "changed" | "unavailable";
 export type SceneMaterial = {
   assetId: string;
   checksum: string;
   title: string;
   description: string;
   editorialFunction: string;
+  editorialRole?: EditorialRole | null;
   matchedTerms: string[];
   evidenceSource: "scene_card" | "catalog";
   sourceTitle: string | null;
-  access: Access;
+  access: MaterialAccess;
   provenance: string | null;
   window: SceneEvidence | null;
   evidenceClock?: "source" | "cut" | null;
 };
 
-const accessLabel: Record<Access, string> = {
+export const accessLabel: Record<MaterialAccess, string> = {
   linked: "Vinculado ao projeto",
   attach: "Disponível para vínculo",
   reference: "Somente referência",
   review_required: "Revisão visual pendente",
   usage_required: "Uso ainda não confirmado para este projeto",
+  changed: "O arquivo mudou desde a comparação",
+  unavailable: "Material indisponível",
 };
 const time = (ms: number) => (ms / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 
-export function SceneMaterialSearch({ root, cardId, proposal, role, disabled, onUse, onExternalReference }: {
+export function SceneMaterialSearch({ root, cardId, proposal, role, disabled, onUse, onCompare, onExternalReference }: {
   root: string;
   cardId: string;
   proposal: string;
   role: EditorialRole | null;
   disabled: boolean;
   onUse: (material: SceneMaterial) => void;
+  onCompare: (material: SceneMaterial) => void;
   onExternalReference: () => void;
 }) {
   const [query, setQuery] = React.useState<string>();
@@ -111,6 +115,9 @@ export function SceneMaterialSearch({ root, cardId, proposal, role, disabled, on
           <button type="button" className="underline" onClick={() => setPreview(preview === item ? undefined : item)}>
             {preview === item ? "Fechar prévia" : "Ver original"}
           </button>
+          <button type="button" className="underline" disabled={disabled} onClick={() => onCompare(item)}>
+            Guardar para comparar
+          </button>
           {(item.access === "linked" || item.access === "attach") && <button type="button" className="underline"
             disabled={disabled} onClick={() => onUse(item)}>
             {item.access === "attach" ? "Selecionar para vincular" : "Usar na ficha"}
@@ -122,7 +129,9 @@ export function SceneMaterialSearch({ root, cardId, proposal, role, disabled, on
   </details>;
 }
 
-function MaterialPreview({ item }: { item: SceneMaterial }) {
+export function MaterialPreview({ item, bounded = false }: {
+  item: Pick<SceneMaterial, "assetId" | "title" | "window">; bounded?: boolean;
+}) {
   const [source, setSource] = React.useState("");
   const [error, setError] = React.useState("");
   React.useEffect(() => {
@@ -142,5 +151,15 @@ function MaterialPreview({ item }: { item: SceneMaterial }) {
   if (!source) return <p role="status">Carregando o original…</p>;
   return <video aria-label={`Prévia de ${item.title}`} controls playsInline preload="metadata" src={source}
     className="mt-2 max-h-56 rounded" onError={() => setError("O navegador não conseguiu reproduzir o original.")}
-    onLoadedMetadata={event => { if (item.window) event.currentTarget.currentTime = item.window.startMs / 1000; }} />;
+    onLoadedMetadata={event => { if (item.window) event.currentTarget.currentTime = item.window.startMs / 1000; }}
+    onPlay={event => {
+      if (!bounded || !item.window) return;
+      const video = event.currentTarget;
+      if (video.currentTime < item.window.startMs / 1000 || video.currentTime >= item.window.endMs / 1000) {
+        video.currentTime = item.window.startMs / 1000;
+      }
+    }} onTimeUpdate={event => {
+      if (!bounded || !item.window || event.currentTarget.paused) return;
+      if (event.currentTarget.currentTime >= item.window.endMs / 1000) event.currentTarget.pause();
+    }} />;
 }

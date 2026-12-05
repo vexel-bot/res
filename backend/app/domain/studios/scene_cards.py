@@ -97,6 +97,20 @@ class SceneExternalReference(StudioContract):
         return self
 
 
+class SceneAlternativeInput(StudioContract):
+    id: UUID4
+    evidence: SceneEvidence
+    clock: EvidenceClock = "source"
+    role: EditorialRole | None = None
+    shows: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
+    missing: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
+
+
+class SceneAlternative(SceneAlternativeInput):
+    title: str
+    provenance: str | None = None
+
+
 class SceneCardDraft(StudioContract):
     id: UUID4
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -107,6 +121,7 @@ class SceneCardDraft(StudioContract):
     material_gap: str = Field(default="", max_length=500)
     evidence_clock: EvidenceClock = "source"
     external_references: list[SceneExternalReference] = Field(default_factory=list, max_length=12)
+    visual_anchor: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
 
     @model_validator(mode="after")
     def validate_references(self):
@@ -118,11 +133,19 @@ class SceneCardDraft(StudioContract):
 class SceneCardInput(SceneCardDraft):
     evidence: SceneEvidenceWindow | None = None
     script: ScriptExcerptRef | None = None
+    alternatives: list[SceneAlternativeInput] = Field(default_factory=list, max_length=6)
+
+    @model_validator(mode="after")
+    def validate_alternatives(self):
+        if len({item.id for item in self.alternatives}) != len(self.alternatives):
+            raise ValueError("scene_alternative_duplicate_id")
+        return self
 
 
 class SceneCard(SceneCardDraft):
     evidence: SceneEvidence | None = None
     script: ScriptExcerpt | None = None
+    alternatives: list[SceneAlternative] = Field(default_factory=list, max_length=6)
 
 
 class SceneCards(StudioContract):

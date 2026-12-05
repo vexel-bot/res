@@ -68,6 +68,26 @@ def test_scene_review_moments_are_ordered_and_bound_to_the_window():
     assert SaveSceneReview.model_validate({**base, "observation": "Parecer salvo"}).moments == []
 
 
+def test_scene_comparison_requires_visible_video_and_unique_alternatives(monkeypatch, tmp_path):
+    auth = setup(monkeypatch, tmp_path)
+    with TestClient(app) as client:
+        doc, root = project(client, auth)
+        card = {"id": str(uuid4()), "title": "Comparação", "visualAnchor": "Mesma posição do campo"}
+        candidate = {"id": str(uuid4()), "evidence": {
+            "assetId": str(uuid4()), "checksum": "1" * 64, "startMs": 1000, "endMs": 2000,
+        }}
+        path = root + "/direction/scene-cards"
+        for alternatives, status in [([candidate, candidate], 422), ([candidate], 404)]:
+            response = client.put(path, headers=auth, json={
+                "expectedRevision": doc["revision"], "card": {**card, "alternatives": alternatives},
+            })
+            assert response.status_code == status, response.text
+        saved = client.put(path, headers=auth, json={"expectedRevision": doc["revision"], "card": card})
+        assert saved.status_code == 200, saved.text
+        assert saved.json()["composition"]["narrative"]["sceneCards"]["items"][0]["visualAnchor"] == card["visualAnchor"]
+        assert saved.json()["assets"] == doc["assets"]
+
+
 def test_external_references_stay_on_the_scene_card(monkeypatch, tmp_path):
     auth = setup(monkeypatch, tmp_path)
     with TestClient(app) as client:

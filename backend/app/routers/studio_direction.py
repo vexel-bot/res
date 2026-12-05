@@ -56,6 +56,32 @@ def persist_planning(db, record, current, user, patch):
     return record_to_contract(updated)
 
 
+def save_scene_alternatives(db, record, items, previous):
+    old_by_id = {item.id: item for item in previous}
+    assets = scene_materials.comparison_assets(db, record.workspace_id, items)
+    alternatives = []
+    verified = set()
+    for item in items:
+        old = old_by_id.get(item.id)
+        if old and old.evidence == item.evidence:
+            alternatives.append(old.model_copy(update=item.model_dump(exclude={"evidence"})))
+            continue
+        window = item.evidence
+        asset = assets.get(window.asset_id)
+        if not asset:
+            raise HTTPException(404, detail={"code": "scene_alternative_unavailable"})
+        if asset.checksum_sha256 != window.checksum:
+            raise HTTPException(409, detail={"code": "direction_material_changed"})
+        with get_object_storage(asset.storage_backend).materialize(asset.storage_key) as source:
+            if asset.id not in verified:
+                if sha256_file(source) != window.checksum:
+                    raise HTTPException(409, detail={"code": "direction_material_changed"})
+                verified.add(asset.id)
+            sequence_review.probe_window(source, window.start_ms, window.end_ms)
+        alternatives.append(scene_materials.alternative_snapshot(item, asset))
+    return alternatives
+
+
 @router.get("/sequence-review")
 def review_sequence(
     document_id: str, asset_id: str, start_ms: int = Query(ge=0), end_ms: int = Query(gt=0),
@@ -135,10 +161,15 @@ def save_scene_card(document_id: str, data: SaveSceneCard,
                         origin="workspace", rights_status="verified",
                         provenance={"editingResource": scene_materials.resource_metadata(asset)},
                     )]})
-        draft = data.card.model_dump(exclude={"evidence", "script"})
-        if previous and "external_references" not in data.card.model_fields_set:
-            draft["external_references"] = previous.external_references
-        card = SceneCard(**draft, evidence=evidence, script=script)
+        draft = data.card.model_dump(exclude={"evidence", "script", "alternatives"})
+        if previous:
+            for field in ("external_references", "visual_anchor"):
+                if field not in data.card.model_fields_set:
+                    draft[field] = getattr(previous, field)
+        alternatives = previous.alternatives if previous else []
+        if "alternatives" in data.card.model_fields_set:
+            alternatives = save_scene_alternatives(db, record, data.card.alternatives, alternatives)
+        card = SceneCard(**draft, evidence=evidence, script=script, alternatives=alternatives)
         if by_id.get(card.id) == card:
             return current
         by_id[card.id] = card
@@ -198,12 +229,16 @@ def read_scene_positions(document_id: str, db: Session = Depends(get_db), user: 
     checksums = {key: asset.checksum_sha256 for key, asset in assets.items()}
     latest = scene_review_records.latest(db, document_id)
     restricted = scene_materials.restricted_asset_ids(contract)
+    comparison = scene_materials.comparison_assets(db, record.workspace_id, (item for card in cards.items for item in card.alternatives))
     positions = {}
     for card in cards.items:
         key = str(card.id)
         positions[key] = scene_positions.positions(card, draft, checksums)
         if key in latest:
             positions[key]["reviewStatus"] = scene_review_records.status(latest[key], card, assets, restricted)
+        if card.alternatives:
+            positions[key]["alternativeAccess"] = {str(item.id): scene_materials.comparison_access(item, comparison, assets, restricted)
+                                                    for item in card.alternatives}
     return positions
 
 

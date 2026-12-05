@@ -5,7 +5,7 @@ import re
 from pydantic import ValidationError
 from sqlalchemy import select
 
-from ...domain.studios.scene_cards import SceneCards
+from ...domain.studios.scene_cards import SceneAlternative, SceneCards
 from ...models import CreativeDocument, LibraryAsset
 from .asset_read_projection import project_assets
 from .editing_resources import analysis_only, resource_tokens
@@ -50,6 +50,28 @@ def video_access(asset, project_ids, restricted_ids):
 
 def restricted_asset_ids(contract):
     return {asset.id for asset in contract.assets if asset.rights_status == "restricted"}
+
+
+def comparison_assets(db, workspace_id, alternatives):
+    ids = {item.evidence.asset_id for item in alternatives}
+    if not ids:
+        return {}
+    return {asset.id: asset for asset in db.scalars(eligible_library_video(workspace_id).where(LibraryAsset.id.in_(ids)))}
+
+
+def alternative_snapshot(item, asset):
+    metadata = resource_metadata(asset)
+    provenance = metadata.get("sourceUrl") or metadata.get("source_url")
+    return SceneAlternative(**item.model_dump(), title=asset.title, provenance=provenance if isinstance(provenance, str) else None)
+
+
+def comparison_access(item, assets, project_ids, restricted):
+    asset = assets.get(item.evidence.asset_id)
+    if not asset:
+        return "unavailable"
+    if asset.checksum_sha256 != item.evidence.checksum:
+        return "changed"
+    return video_access(asset, project_ids, restricted)
 
 
 def search_terms(value):

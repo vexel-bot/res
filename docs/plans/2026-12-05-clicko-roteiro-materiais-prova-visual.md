@@ -87,3 +87,7 @@ Na ficha de Startups inicial (12–24 s), a consulta padrão usou gráfico, comp
 ### Validação dos momentos da cena
 
 As quatro fichas reabriram com 12 marcas nos MP4 existentes. Em Startups inicial (12–24 s), as marcas registraram a repetição da unidade de comparação. Na releitura (13–23 s), o gráfico, a pergunta e a volta dos cartões ficaram a 15,50 s, 17,50 s e 18,50 s. No Volta (11–33 s), marcou-se o campo vazio, o orçamento disponível no histórico e a volta da pilha. Na Sol (38–56 s), a sequência reabriu com envelopes, pessoa, notificações e mensagem. O player saltou para cada marca e o Estúdio mostrou os intervalos. A interpretação segue registrada como parecer editorial. Custo de API de US$ 0.
+
+### Validação da comparação de materiais
+
+Os dois cortes de Startups foram salvos na mesma ficha com suas evidências e lacunas. O corte inicial conserva a unidade de contagem. A releitura explicita a pergunta causal e precisa retomar os valores depois da virada. Em Volta, os 24–30 s mostram o orçamento recuperável, enquanto os 11–33 s fornecem também o campo vazio e a volta da pilha. As duas comparações reabriram com as prévias dos MP4 originais. Escolher a releitura na ficha de Startups manteve os dois candidatos e tornou visível o aviso da revisão anterior. Custo de API de US$ 0.

@@ -4,11 +4,12 @@ import type { StudioDocumentRecord } from "../../api/productApi";
 import {
   referenceError, SceneExternalReferenceFields, SceneExternalReferenceList, type SceneExternalReference,
 } from "./SceneExternalReferences";
-import { editorialRoles, SceneMaterialSearch, type EditorialRole, type SceneMaterial } from "./SceneMaterialSearch";
+import { editorialRoles, SceneMaterialSearch, type EditorialRole, type MaterialAccess, type SceneMaterial } from "./SceneMaterialSearch";
+import { SceneMaterialComparison, validAlternative, type SceneAlternative } from "./SceneMaterialComparison";
 import { SceneScriptEditor, type ScriptExcerpt } from "./SceneScriptEditor";
 import { SceneReviewHistory } from "./SceneReviewHistory";
 import { SceneReferenceSearch } from "./SceneReferenceSearch";
-import { reviewStatusLabel, type ReviewStatus, type SceneReviewContext } from "./sceneReviewModel";
+import { sameEvidence, reviewStatusLabel, type ReviewStatus, type SceneReviewContext } from "./sceneReviewModel";
 
 export type SceneEvidence = {
   assetId: string;
@@ -25,6 +26,8 @@ type SceneCard = {
   direction: string;
   editorialRole?: EditorialRole | null;
   materialGap?: string;
+  visualAnchor?: string;
+  alternatives?: SceneAlternative[];
   externalReferences?: SceneExternalReference[];
   script?: ScriptExcerpt | null;
   evidenceClock?: "source" | "cut";
@@ -35,7 +38,9 @@ type FrameRange = { clipIndex: number; startFrame: number; endFrame: number; sou
 type Position = ({ status: "no_evidence" | "no_plan" | "no_match" | "stale_media" | "stale_plan" }
   | { status: "cut"; startMs: number; endMs: number }
   | { status: "mapped"; fps: number; occurrences: (FrameRange & { overlaps: FrameRange[] })[] })
-  & { reviewStatus?: ReviewStatus };
+  & { reviewStatus?: ReviewStatus; alternativeAccess?: Record<string, MaterialAccess> };
+
+type MaterialChoice = Pick<SceneMaterial, "assetId" | "checksum" | "access" | "title" | "window" | "evidenceClock">;
 
 const seconds = (ms: number) => (ms / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 const ms = (text: string) => text.trim() ? Math.round(Number(text) * 1000) : NaN;
@@ -47,6 +52,7 @@ const errors: Record<string, string> = {
   sequence_invalid_window: "Escolha um trecho de até 30 segundos dentro do vídeo.",
   sequence_video_not_found: "O vídeo selecionado não está disponível no projeto.",
   direction_material_changed: "O arquivo mudou. Confira o material e o trecho antes de salvar.",
+  scene_alternative_unavailable: "Uma das alternativas deixou de estar disponível no acervo.",
   scene_material_reference: "Este vídeo está disponível apenas para referência.",
   scene_material_review_required: "O vídeo ainda precisa de revisão visual.",
   scene_material_usage_required: "Confirme as condições de uso antes de vincular o vídeo.",
@@ -69,7 +75,7 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
   const [positions, setPositions] = React.useState<{ revision: number; items: Record<string, Position> }>();
   const [positionError, setPositionError] = React.useState("");
   const [draft, setDraft] = React.useState(emptyCard);
-  const [selected, setSelected] = React.useState<SceneMaterial>();
+  const [selected, setSelected] = React.useState<MaterialChoice>();
   const [assetId, setAssetId] = React.useState("");
   const [start, setStart] = React.useState("0");
   const [end, setEnd] = React.useState("10");
@@ -80,6 +86,11 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
   const startMs = ms(start);
   const endMs = ms(end);
   const valid = !assetId || (startMs >= 0 && endMs > startMs && endMs - startMs <= 30_000);
+  const alternatives = draft.alternatives ?? [];
+  const validAlternatives = alternatives.every(item => validAlternative(item.evidence));
+  const selectionChecksum = selected?.assetId === assetId ? selected.checksum : draft.evidence?.assetId === assetId ? draft.evidence.checksum : undefined;
+  const currentEvidence = assetId && valid && selectionChecksum ? { assetId, startMs, endMs, checksum: selectionChecksum } : undefined;
+  const comparisonsAccess = positions?.revision === document.revision ? positions.items[draft.id]?.alternativeAccess : undefined;
   const outsideProject = !!assetId && !videos.some(video => video.assetId === assetId);
   const attachFromLibrary = outsideProject && selected?.assetId === assetId && selected.access === "attach";
 
@@ -104,13 +115,34 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
     setMessage("");
   }
 
-  function useMaterial(material: SceneMaterial) {
+  function useMaterial(material: MaterialChoice) {
     setSelected(material);
     setAssetId(material.assetId);
     setDraft(value => ({ ...value, evidenceClock: material.evidenceClock ?? "source" }));
     setStart(String((material.window?.startMs ?? 0) / 1000));
     setEnd(String((material.window?.endMs ?? 10000) / 1000));
     setMessage("Material selecionado. Confira o intervalo e salve a ficha.");
+    setError("");
+  }
+
+  function compareMaterial(material: SceneMaterial) {
+    const evidence = material.window ?? { assetId: material.assetId, checksum: material.checksum, startMs: 0, endMs: 10_000 };
+    const clock = material.evidenceClock ?? "source";
+    if (alternatives.some(item => item.clock === clock && sameEvidence(item.evidence, evidence))) {
+      setMessage("Este trecho já está na comparação.");
+      setError("");
+      return;
+    }
+    if (alternatives.length >= 6) {
+      setMessage("A ficha comporta até seis trechos na comparação.");
+      setError("");
+      return;
+    }
+    setDraft(value => ({ ...value, alternatives: [...(value.alternatives ?? []), {
+      id: crypto.randomUUID(), evidence, clock, title: material.title, provenance: material.provenance,
+      role: material.editorialRole ?? value.editorialRole, shows: "", missing: "", access: material.access,
+    }] }));
+    setMessage("Trecho adicionado à comparação. Confira o intervalo antes de salvar.");
     setError("");
   }
 
@@ -135,6 +167,7 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
           candidateChecksum: selected?.assetId === assetId ? selected.checksum : undefined,
           card: {
             ...draft, title: draft.title.trim(), evidence: assetId ? { assetId, startMs, endMs } : null,
+            alternatives: alternatives.map(({ id, evidence, clock, role, shows, missing }) => ({ id, evidence, clock, role, shows, missing })),
             script: draft.script ? { id: draft.script.id, version: draft.script.version } : null,
           },
         }),
@@ -178,6 +211,9 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
           {card.script && <p className="text-sm">Roteiro · {card.script.title} · v{card.script.version}
             {latest && latest.version !== card.script.version && ` · v${latest.version} disponível para revisar o vínculo`}</p>}
           {position && <ScenePosition position={position} />}
+          {card.visualAnchor?.trim() && <p className="text-sm">Âncora visual · {card.visualAnchor}</p>}
+          {!!card.alternatives?.length && <SceneMaterialComparison items={card.alternatives} evidence={card.evidence ?? undefined}
+            clock={card.evidenceClock} access={position?.alternativeAccess} />}
           {card.materialGap?.trim() && <p className="text-sm">Material que falta · {card.materialGap}</p>}
           {!!card.externalReferences?.length && <SceneExternalReferenceList items={card.externalReferences} />}
           {position?.reviewStatus && position.reviewStatus !== "current" &&
@@ -198,6 +234,9 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
         </label>
         <label className="grid gap-1">O que precisa aparecer na imagem?
           <textarea rows={2} value={draft.visualProof} maxLength={1000} onChange={e => setDraft({ ...draft, visualProof: e.target.value })} />
+        </label>
+        <label className="grid gap-1">Âncora visual
+          <input maxLength={500} value={draft.visualAnchor ?? ""} onChange={event => setDraft({ ...draft, visualAnchor: event.target.value })} />
         </label>
         <label className="grid gap-1">Decisão de direção
           <textarea rows={2} value={draft.direction} maxLength={1000} onChange={e => setDraft({ ...draft, direction: e.target.value })} />
@@ -225,11 +264,15 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
         </label>
         <SceneMaterialSearch key={draft.id} root={root} cardId={draft.id}
           proposal={([draft.visualProof.trim(), draft.discovery.trim()].filter(Boolean).join(" ") || draft.title).slice(0, 1000)}
-          role={draft.editorialRole ?? null} disabled={disabled || busy} onUse={useMaterial} onExternalReference={() => {
+          role={draft.editorialRole ?? null} disabled={disabled || busy} onUse={useMaterial} onCompare={compareMaterial} onExternalReference={() => {
             if (!externalReferences.current) return;
             externalReferences.current.open = true;
             externalReferences.current.querySelector("summary")?.focus();
           }} />
+        {alternatives.length > 0 && <SceneMaterialComparison key={`comparacao-${draft.id}`} items={alternatives} evidence={currentEvidence}
+          clock={draft.evidenceClock} access={comparisonsAccess} onChange={items => setDraft(value => ({ ...value, alternatives: items }))}
+          onUse={(item, access) => useMaterial({ assetId: item.evidence.assetId, checksum: item.evidence.checksum,
+            title: item.title, window: item.evidence, evidenceClock: item.clock, access })} />}
         <label className="grid gap-1">Material que falta
           <input value={draft.materialGap ?? ""} maxLength={500}
             onChange={e => setDraft({ ...draft, materialGap: e.target.value })} />
@@ -272,7 +315,7 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
         </div>
         {!valid && <p role="status">Informe um intervalo de até 30 segundos, com o fim após o início.</p>}
         <div className="flex gap-3">
-          <button type="submit" disabled={!draft.title.trim() || !valid}>{busy ? "Salvando…" : "Salvar ficha de cena"}</button>
+          <button type="submit" disabled={!draft.title.trim() || !valid || !validAlternatives}>{busy ? "Salvando…" : "Salvar ficha de cena"}</button>
           <button type="button" onClick={() => load(emptyCard())}>Nova ficha</button>
         </div>
       </fieldset>

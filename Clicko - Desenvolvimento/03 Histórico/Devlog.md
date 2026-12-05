@@ -2,6 +2,10 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 05/12/2026 · Comparação de materiais na ficha de cena
+
+A ficha guarda âncora visual, alternativas por versão do arquivo, intervalos, função, prova observada e lacuna de cada trecho. No Chrome, os dois cortes de Startups e dois intervalos de Volta reabriram lado a lado. Trocar o trecho escolhido de Startups mostrou o aviso de mudança e conservou o parecer anterior. A comparação usou os originais e custou US$ 0 de API. Veja [[Estúdio de Vídeo]].
+
 ## 05/12/2026 · Momentos da cena na Revisão de sequência
 
 O Estúdio passou a guardar pista, prova, virada e retorno no histórico da versão da ficha. Os atalhos apontam para o instante do original e mostram o tempo entre marcas. O Chrome conferiu 12 momentos entre Sol, dois cortes de Startups e Volta, incluindo a virada de 17,50 s na releitura e a volta dos cartões 1 s depois. As marcações e os pareceres reabriram com os MP4 originais. O ensaio usou US$ 0 de API. Veja [[Estúdio de Vídeo]].
