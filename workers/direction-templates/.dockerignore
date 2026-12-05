@@ -1,0 +1,7 @@
+**
+!package.json
+!package-lock.json
+!project.ts
+!brand-card.ts
+!render.mjs
+!render.sh

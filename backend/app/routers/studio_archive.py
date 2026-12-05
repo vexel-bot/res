@@ -42,7 +42,7 @@ def project_files(document_id: str, db: Session = Depends(get_db), user: User = 
             deliveries[job.result_payload["assetId"]] = job
     direction_rows = db.scalars(select(VideoDirectionRevision).where(
         VideoDirectionRevision.document_id == record.id,
-        VideoDirectionRevision.operation.in_(["claude", "scene", "mix"]),
+        VideoDirectionRevision.operation.in_(["claude", "scene", "template", "mix"]),
     ))
     for row in direction_rows:
         materials.update(media["assetId"] for media in row.result.get("media", []))

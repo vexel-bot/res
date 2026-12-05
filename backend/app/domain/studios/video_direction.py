@@ -7,6 +7,7 @@ from pydantic import Field, model_validator
 from .contracts import StudioContract
 from .video_assembly import VideoAssembly
 from ...providers.studios.direction_scene import SceneProgram
+from ...providers.studios.direction_templates import BrandCard
 
 FPS = 30
 
@@ -39,12 +40,20 @@ class AudioLayer(StudioContract):
     gain_db: float = Field(default=0, ge=-60, le=12)
 
 
+class MusicDucking(StudioContract):
+    threshold_db: float = Field(default=-30, ge=-50, le=-6)
+    ratio: float = Field(default=5, ge=1.5, le=12)
+    attack_ms: int = Field(default=20, ge=5, le=300)
+    release_ms: int = Field(default=300, ge=80, le=1500)
+
+
 class DirectionRequest(StudioContract):
     expected_revision: int = Field(ge=1)
-    operation: Literal["timing", "preview", "mix", "claude", "scene", "decision", "analyze", "correct_word"]
+    operation: Literal["timing", "preview", "mix", "claude", "scene", "template", "decision", "analyze", "correct_word"]
     assembly: VideoAssembly | None = None
     cues: list[SceneCue] = Field(default_factory=list, max_length=300)
     layers: list[AudioLayer] = Field(default_factory=list, max_length=16)
+    music_ducking: MusicDucking | None = None
     cut_index: int = Field(default=1, ge=1, lt=100)
     radius_frames: int = Field(default=45, ge=1, le=90)
     before_frames: int | None = Field(default=None, ge=1, le=90)
@@ -53,6 +62,7 @@ class DirectionRequest(StudioContract):
     direction: str = Field(default="", max_length=4000)
     prior_revision_id: str | None = Field(default=None, max_length=36)
     program: SceneProgram | None = None
+    template: BrandCard | None = None
     selected_asset_id: str | None = Field(default=None, min_length=1, max_length=128)
     analysis_asset_id: str | None = Field(default=None, min_length=1, max_length=128)
     word_index: int | None = Field(default=None, ge=0, lt=10_000)
@@ -60,7 +70,7 @@ class DirectionRequest(StudioContract):
 
     @model_validator(mode="after")
     def check_operation(self):
-        if self.operation not in {"claude", "scene", "analyze", "correct_word"} and not self.assembly:
+        if self.operation not in {"claude", "scene", "template", "analyze", "correct_word"} and not self.assembly:
             raise ValueError("Inclua um plano de montagem.")
         if (self.operation == "analyze") != bool(self.analysis_asset_id):
             raise ValueError("Selecione o material para a análise.")
@@ -71,10 +81,16 @@ class DirectionRequest(StudioContract):
             raise ValueError("Use os campos de palavra somente para corrigir a transcrição.")
         if (self.operation == "scene") != (self.program is not None):
             raise ValueError("Inclua o programa somente ao renderizar uma cena.")
+        if (self.operation == "template") != (self.template is not None):
+            raise ValueError("Selecione o modelo e os dados da cartela.")
         if self.operation == "preview" and self.cut_index >= len(self.assembly.clips):
             raise ValueError("A emenda precisa ficar entre dois clipes.")
         if self.operation == "mix" and not self.layers:
             raise ValueError("Inclua pelo menos uma faixa de som.")
+        if self.music_ducking and (
+            self.operation != "mix" or not {"voice", "music"} <= {layer.role for layer in self.layers}
+        ):
+            raise ValueError("A redução automática precisa de faixas separadas de voz e trilha na mixagem.")
         if self.operation == "decision":
             if not self.prior_revision_id or not self.selected_asset_id or not self.direction.strip():
                 raise ValueError("Informe a mixagem escolhida e a justificativa.")

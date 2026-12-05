@@ -2,6 +2,12 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 04/12/2026 · Cartela de marca e trilha sob a fala
+
+O Estúdio prepara duas mixagens comparáveis com ganhos manuais preservados. Num ensaio de 4 s, a trilha baixou 6,57 dB no intervalo de teste com voz. As medições da voz e da trilha fora desse intervalo permaneceram iguais na precisão de 0,01 dB. O modelo paramétrico de cartela roda em uma imagem Revideo isolada, grava o clipe e os parâmetros no projeto e aparece como ferramenta para o Claude quando o worker está configurado. O teste em navegador exportou cartelas de 60 e 90 quadros pelo acervo e inseriu uma delas numa montagem de 120 quadros. A validação usou FFmpeg, navegador local e contêiner Linux. Gasto de API de US$ 0. A escolha de cartela numa sessão real do Claude segue por validar.
+
+Demucs, RIFE, Real-ESRGAN e BiRefNet geraram artefatos em bancada com amostras controladas. Real-ESRGAN ampliou a imagem com erro maior que o bicúbico na amostra. Os candidatos continuam em avaliação. A geração com Wan 2.2 aguarda hardware compatível. Veja [[Roadmap]].
+
 ## 04/12/2026 · Organização do repositório e validação do Estúdio
 
 As rotas de entrada, acervo e recuperação local foram separadas da montagem. A consulta usa as permissões existentes. O [[Estúdio de Vídeo]] indica o fluxo ativo e o [acervo técnico](https://github.com/vexel-bot/res/blob/main/docs/studios/archive/README.md) registra como recuperar os Crafts, o demonstrador independente e os candidatos experimentais. Quatro relatórios internos foram preservados no acervo local por checksum e retirados da árvore atual.

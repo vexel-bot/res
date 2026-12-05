@@ -20,7 +20,7 @@ from ...database import SessionLocal
 from ...domain.studios.video_direction import DirectionRequest, scene_timing
 from ...domain.studios.video_assembly import FPS, VideoAssembly, finishing_options
 from ...models import CreativeDocument, LibraryAsset, StudioGenerationJob, StudioLLMConnection, VideoDirectionBudget, VideoDirectionRevision
-from ...providers.studios import direction_media, direction_scene, edit_analysis
+from ...providers.studios import direction_media, direction_scene, direction_templates, edit_analysis
 from ...providers.studios.assembly_ffmpeg import AudioDurationMismatch
 from ..object_storage import get_object_storage, object_key, sha256_file
 from .compatibility import record_to_contract
@@ -92,6 +92,10 @@ SCENE_TOOL = {"name": "renderizar_cena", "description": (
     "Em Chromium use headless e software WebGL. Pacotes adicionais aprovados: three, gsap. "
     "Materiais pedidos por assetIds ficam em /source/material-0, material-1 e assim por diante."
 ), "input_schema": direction_scene.SceneProgram.model_json_schema(by_alias=True)}
+TEMPLATE_TOOL = {"name": "renderizar_cartela_marca", "description": (
+    "Renderiza o modelo brand-card-v1 como clipe editável por parâmetros. "
+    "Escolha texto, proporção e duração em quadros. Sem accent usa a cor da marca do projeto."
+), "input_schema": direction_templates.BrandCard.model_json_schema(by_alias=True)}
 
 
 def revision_out(row, document_revision):
@@ -146,7 +150,7 @@ def project_assets(db, document):
     contract = record_to_contract(document)
     identifiers = {asset.id for asset in contract.assets} | {entry.asset_id for entry in contract.exports}
     generated = db.scalars(select(VideoDirectionRevision).where(VideoDirectionRevision.document_id == document.id,
-                           VideoDirectionRevision.operation.in_(["claude", "scene", "mix", "preview"])))
+                           VideoDirectionRevision.operation.in_(["claude", "scene", "template", "mix", "preview"])))
     for entry in generated:
         identifiers.update(media["assetId"] for media in (entry.result or {}).get("media", []))
     return {asset.id: asset for asset in db.scalars(select(LibraryAsset).where(
@@ -298,6 +302,8 @@ def prepare(db, document, data, key):
             raise ValueError("direction_budget_exhausted")
     if data.operation == "scene" and not direction_scene.image_id():
         raise ValueError("direction_scene_runtime_unavailable")
+    if data.operation == "template" and not direction_templates.image_id():
+        raise ValueError("direction_template_runtime_unavailable")
     if data.operation not in {"timing", "decision", "correct_word"} and db.scalar(select(VideoDirectionRevision.id).join(CreativeDocument).where(
         CreativeDocument.workspace_id == document.workspace_id,
         VideoDirectionRevision.status.in_(["queued", "running", "cancel_requested"]),
@@ -332,7 +338,7 @@ def prepare(db, document, data, key):
                 "videoAssetId": last_render.result_payload["assetId"],
                 "revision": last_render.request_payload.get("documentRevision"),
             }
-    if data.operation in {"claude", "preview"}:
+    if data.operation in {"claude", "preview", "template"}:
         row.input_snapshot["finishing"] = finishing_options(assembly_accent(db, document.workspace_id))
     db.add(row)
     db.commit()
@@ -475,6 +481,8 @@ def claude_direction(db, document, row, request, assets):
     if request.assembly:
         context["timing"] = scene_timing(request.assembly, request.cues)
     context["rendering"] = direction_scene.runtime_inventory()
+    if direction_templates.image_id():
+        context["motionTemplates"] = [{"id": direction_templates.TEMPLATE_ID, "engine": "Revideo", "tool": TEMPLATE_TOOL["name"]}]
     if request.prior_revision_id:
         parent = db.get(VideoDirectionRevision, request.prior_revision_id)
         if parent:
@@ -503,6 +511,8 @@ def claude_direction(db, document, row, request, assets):
     consulted = []
     deadline = monotonic() + 600
     effective_tools = TOOLS + ([SCENE_TOOL] if direction_scene.image_id() else [])
+    if direction_templates.image_id():
+        effective_tools.append(TEMPLATE_TOOL)
     with httpx.Client(timeout=35, follow_redirects=False, trust_env=False) as client:
         for _ in range(5):
             if monotonic() > deadline:
@@ -592,6 +602,18 @@ def claude_direction(db, document, row, request, assets):
                             }]}
                             db.commit()
                             content = [{"type": "text", "text": json.dumps(media)}, image_part(output, program.frames // 2, directory)]
+                        elif call["name"] == TEMPLATE_TOOL["name"] and direction_templates.image_id() and not rendered:
+                            rendered = True
+                            card = direction_templates.BrandCard.model_validate(args)
+                            output, metadata = direction_templates.render_card(
+                                card, directory, row.input_snapshot["finishing"]["brandAccent"],
+                                lambda: revision_cancelled(row.id),
+                            )
+                            media = store_media(db, document, row, output, "Cartela de marca do Claude", "video", frames=card.frames)
+                            assets[media["assetId"]] = db.get(LibraryAsset, media["assetId"])
+                            row.result = {**row.result, "templates": [*row.result.get("templates", []), {**metadata, **media}]}
+                            db.commit()
+                            content = [{"type": "text", "text": json.dumps(media)}, image_part(output, card.frames // 2, directory)]
                         else:
                             content = "Recurso indisponível no projeto."
                 except InterruptedError:
@@ -648,7 +670,8 @@ def execute(revision_id):
                         store_media(db, document, row, target, "Prévia de emenda", "video")
                     elif request.operation == "mix":
                         paths = {layer.asset_id: materialize(stack, assets[layer.asset_id]) for layer in request.layers}
-                        target, result = direction_media.mix(request.assembly, request.layers, paths, directory)
+                        target, result = direction_media.mix(request.assembly, request.layers, paths, directory,
+                                                             request.music_ducking)
                         store_media(db, document, row, target, "Mixagem de direção", "audio")
                     elif request.operation == "analyze":
                         asset = assets[request.analysis_asset_id]
@@ -658,6 +681,12 @@ def execute(revision_id):
                         report = edit_analysis.analyze(path, directory, lambda: revision_cancelled(revision_id))
                         result = {"analysis": {**report, "assetId": asset.id, "checksum": asset.checksum_sha256},
                                   "complete": report["complete"]}
+                    elif request.operation == "template":
+                        target, result = direction_templates.render_card(
+                            request.template, directory, row.input_snapshot["finishing"]["brandAccent"],
+                            lambda: revision_cancelled(revision_id),
+                        )
+                        store_media(db, document, row, target, "Cartela de marca", "video", frames=request.template.frames)
                     else:
                         target = render_scene(request.program, assets, stack, directory, row.id)
                         store_media(db, document, row, target, "Cena programática", "video", frames=request.program.frames)

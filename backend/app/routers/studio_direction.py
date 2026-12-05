@@ -11,7 +11,7 @@ from ..config import get_settings
 from ..database import get_db
 from ..domain.studios.video_direction import DirectionRequest
 from ..models import User, VideoDirectionRevision
-from ..providers.studios import direction_scene
+from ..providers.studios import direction_scene, direction_templates
 from ..providers.studios.media_runtime import resolve_tool
 from ..security import get_current_user
 from ..services.studios import video_direction as direction
@@ -48,6 +48,7 @@ def history(document_id: str, before: str | None = None, db: Session = Depends(g
         "remainingUsd": direction.budget_status(db) if available else None,
         "motionClaudeAvailable": direction.phase_caps()["motion"] > 0,
         "sceneAvailable": bool(direction_scene.image_id()),
+        "templateAvailable": bool(direction_templates.image_id()),
         "analysisAvailable": direction.analysis_available(),
     }
 

@@ -4,7 +4,9 @@ import { saveDownload } from "../shared/ProjectFiles";
 
 type Cue = { clipIndex: number; kind: "voice" | "reading"; label: string; startFrame: number; endFrame: number; startMs?: number; endMs?: number };
 type Layer = { assetId: string; role: "voice" | "music" | "effects" | "ambience"; offsetFrames: number; gainDb: number };
+type Ducking = { thresholdDb: number; ratio: number; attackMs: number; releaseMs: number };
 type Program = { runtime: "python" | "node"; width: number; height: number; frames: number; packages: string[]; code: string };
+type BrandCard = { title: string; subtitle: string; aspect: "9:16" | "16:9" | "1:1"; frames: number; accent?: string; background: string };
 type Media = { assetId: string; kind: "video" | "audio"; title: string; frames?: number };
 type CueTiming = Cue & {
   durationFrames: number; beforeFrames: number; afterFrames: number; holdFrames: number;
@@ -13,12 +15,15 @@ type CueTiming = Cue & {
 type Revision = {
   id: string; createdAt: string; status: string; operation: string; stale: boolean;
   costUsd: number; reservedUsd: number; documentRevision: number;
-  input: { request: { assembly?: unknown; cues: Cue[]; layers: Layer[]; program?: Program; direction?: string } };
+  input: { request: { assembly?: unknown; cues: Cue[]; layers: Layer[]; program?: Program; musicDucking?: Ducking;
+    template?: BrandCard; direction?: string } };
   result: {
     error?: string; message?: string; direction?: string; media?: Media[]; proposedPlan?: unknown;
     analysisRevisionId?: string; wordCount?: number; cutCount?: number; pauseCount?: number; speechStatus?: string; sceneStatus?: string;
     analysisRead?: { assetId: string; startMs: number; endMs: number }[];
     startFrame?: number; endFrame?: number; cutFrame?: number; selectedAssetId?: string; reason?: string;
+    musicDucking?: Ducking;
+    template?: BrandCard;
     consulted?: { id: string; sha256: string; source: string }[];
     scenes?: { clipIndex: number; startFrame: number; endFrame: number;
       cues: CueTiming[] }[];
@@ -27,7 +32,7 @@ type Revision = {
 type History = {
   items: Revision[]; next?: string; claudeAvailable: boolean; sceneAvailable: boolean; motionClaudeAvailable: boolean;
   projectCost: { costUsd: number; reservedUsd: number }; remainingUsd?: Record<string, number>;
-  analysisAvailable?: boolean;
+  analysisAvailable?: boolean; templateAvailable?: boolean;
 };
 type MaterialAnalysis = {
   words: { text: string; startMs: number; endMs: number }[];
@@ -40,7 +45,7 @@ const measured = (frames: number, ms?: number) => ms == null
   ? seconds(frames)
   : (ms / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 3 }) + " s";
 const money = (amount: number) => amount.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 6 });
-const labelFor: Record<string, string> = { claude: "Direção do Claude", timing: "Voz e leitura", preview: "Prévia de emenda", mix: "Mixagem", scene: "Cena programática", decision: "Escolha de mixagem", analyze: "Análise de material", correct_word: "Correção da transcrição" };
+const labelFor: Record<string, string> = { claude: "Direção do Claude", timing: "Voz e leitura", preview: "Prévia de emenda", mix: "Mixagem", scene: "Cena programática", template: "Cartela de marca", decision: "Escolha de mixagem", analyze: "Análise de material", correct_word: "Correção da transcrição" };
 const sourceSeconds = (ms: number) => (ms / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 3 }) + " s";
 const statusFor: Record<string, string> = { queued: "Na fila", running: "Em andamento", cancel_requested: "Cancelando", failed: "Falhou", succeeded: "Concluída", incomplete: "Incompleta", cancelled: "Cancelada" };
 
@@ -60,8 +65,10 @@ function assemblyKey(value: unknown, includeAudio = true) {
   if (!assembly) return "";
   return JSON.stringify([
     assembly.aspect ?? "9:16",
-    assembly.clips.map((clip: { assetId?: string; startFrame?: number; durationFrames?: number; fit?: string } | null) =>
-      [clip?.assetId, clip?.startFrame ?? 0, clip?.durationFrames, clip?.fit ?? "contain"]),
+    assembly.clips.map((clip: { assetId?: string; startFrame?: number; durationFrames?: number; fit?: string;
+      transition?: { kind: string; durationFrames: number } } | null) =>
+      [clip?.assetId, clip?.startFrame ?? 0, clip?.durationFrames, clip?.fit ?? "contain",
+        clip?.transition?.kind ?? null, clip?.transition?.durationFrames ?? null]),
     includeAudio ? assembly.audioAssetId ?? null : null,
   ]);
 }
@@ -77,6 +84,7 @@ export function VideoDirectionPanel({ documentId, revision, plan, materials, dis
   const [cursor, setCursor] = React.useState<string>();
   const [cues, setCues] = React.useState<Cue[]>([]);
   const [layers, setLayers] = React.useState<Layer[]>([]);
+  const [ducking, setDucking] = React.useState<Ducking>();
   const [emenda, setEmenda] = React.useState(1);
   const [beforeFrames, setBeforeFrames] = React.useState(45);
   const [afterFrames, setAfterFrames] = React.useState(45);
@@ -91,6 +99,7 @@ export function VideoDirectionPanel({ documentId, revision, plan, materials, dis
   const [wordIndex, setWordIndex] = React.useState(0);
   const [wordText, setWordText] = React.useState("");
   const [program, setProgram] = React.useState<Program>({ runtime: "python", width: 480, height: 854, frames: 60, packages: [], code: "" });
+  const [template, setTemplate] = React.useState<BrandCard>({ title: "", subtitle: "", aspect: "9:16", frames: 75, background: "#101221" });
   const [error, setError] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [comparison, setComparison] = React.useState<{ revision: string; media: Media }[]>([]);
@@ -151,6 +160,8 @@ export function VideoDirectionPanel({ documentId, revision, plan, materials, dis
   }
   const sourceOptions = [...new Map(materials.map(asset => [asset.assetId, asset.title])).entries()];
   const cutWindow = { cutIndex: emenda, beforeFrames, afterFrames };
+  const canReduceMusic = layers.some(layer => layer.role === "voice" && layer.assetId)
+    && layers.some(layer => layer.role === "music" && layer.assetId);
   const validWindow = Number.isInteger(beforeFrames) && Number.isInteger(afterFrames)
     && beforeFrames >= 1 && beforeFrames <= 90 && afterFrames >= 1 && afterFrames <= 90
     && assembly && emenda < assembly.clips.length;
@@ -225,7 +236,29 @@ export function VideoDirectionPanel({ documentId, revision, plan, materials, dis
         <button type="button" onClick={() => setLayers(rows => rows.filter((_, i) => i !== index))}>Remover faixa</button>
       </fieldset>)}
       <button type="button" disabled={layers.length >= 16} onClick={() => setLayers(rows => [...rows, { assetId: "", role: "voice", offsetFrames: 0, gainDb: 0 }])}>Adicionar faixa</button>{" "}
-      <button type="button" disabled={working || !assembly || !layers.length || layers.some(layer => !layer.assetId)} onClick={() => void run("mix", { layers })}>Preparar mixagem</button>
+      <label><input type="checkbox" checked={!!ducking && canReduceMusic} disabled={!canReduceMusic || working}
+        onChange={event => setDucking(event.target.checked ? { thresholdDb: -30, ratio: 5, attackMs: 20, releaseMs: 300 } : undefined)}
+      /> Reduzir trilha durante a fala</label>{" "}
+      <button type="button" disabled={working || !assembly || !layers.length || layers.some(layer => !layer.assetId)}
+        onClick={() => void run("mix", { layers, musicDucking: canReduceMusic ? ducking : undefined })}>Preparar mixagem</button>
+    </details>
+    <details>
+      <summary>Cartela de marca</summary>
+      {history && !history.templateAvailable ? <p>Renderizador de cartelas indisponível neste ambiente.</p> :
+        <div className="flex flex-wrap gap-3">
+          <label>Título da cartela <input maxLength={42} value={template.title} onChange={event => setTemplate({ ...template, title: event.target.value })} /></label>
+          <label>Subtítulo <input maxLength={70} value={template.subtitle} onChange={event => setTemplate({ ...template, subtitle: event.target.value })} /></label>
+          <label>Proporção da cartela <select value={template.aspect} onChange={event => setTemplate({ ...template, aspect: event.target.value as BrandCard["aspect"] })}>
+            <option>9:16</option><option>16:9</option><option>1:1</option>
+          </select></label>
+          <label>Quadros da cartela <input type="number" min={30} max={180} value={template.frames} onChange={event => setTemplate({ ...template, frames: Number(event.target.value) })} /></label>
+          <label>Fundo <input type="color" value={template.background} onChange={event => setTemplate({ ...template, background: event.target.value })} /></label>
+          <label>Cor de destaque <input placeholder="Cor da marca" maxLength={7} value={template.accent || ""} onChange={event => setTemplate({ ...template, accent: event.target.value || undefined })} /></label>
+          <button type="button" disabled={working || !history?.templateAvailable || !template.title.trim()
+            || !Number.isInteger(template.frames) || template.frames < 30 || template.frames > 180
+            || (!!template.accent && !/^#[0-9a-f]{6}$/i.test(template.accent))}
+          onClick={() => void run("template", { template, assembly: undefined, cues: [] })}>Renderizar cartela</button>
+        </div>}
     </details>
     <details>
       <summary>Renderizar cena programática</summary>
@@ -304,6 +337,8 @@ export function VideoDirectionPanel({ documentId, revision, plan, materials, dis
         </p>)}
         {item.operation === "claude" && <p>Consumo {money(item.costUsd)}{item.reservedUsd > 0 ? ` · reservado ${money(item.reservedUsd)}` : ""}</p>}
         {item.result.direction && <p className="whitespace-pre-wrap">{item.result.direction}</p>}
+        {item.result.musicDucking && <p>Trilha reduzida durante a fala · retorno em {item.result.musicDucking.releaseMs} ms</p>}
+        {item.result.template && <p>{item.result.template.title} · {item.result.template.aspect} · {seconds(item.result.template.frames)}</p>}
         {item.result.reason && <p>{item.result.reason}</p>}
         {item.result.startFrame != null && item.result.endFrame != null &&
           <p>Prévia de {seconds(item.result.startFrame)} a {seconds(item.result.endFrame)} na montagem.</p>}
@@ -330,8 +365,10 @@ export function VideoDirectionPanel({ documentId, revision, plan, materials, dis
           setPrior(item.id);
           setCues(item.input.request.cues);
           setLayers(item.input.request.layers);
+          setDucking(item.input.request.musicDucking || undefined);
           if (item.operation === "claude") setDirection(item.input.request.direction || "");
           if (item.input.request.program) setProgram(item.input.request.program);
+          if (item.input.request.template) setTemplate(item.input.request.template);
         }}>Usar como ponto de partida</button>}
         {item.input.request.assembly != null && <button type="button" onClick={() => onPlan(JSON.stringify({
           assembly: item.input.request.assembly, cues: item.input.request.cues,
@@ -357,7 +394,7 @@ export function VideoDirectionPanel({ documentId, revision, plan, materials, dis
                   ? { ...clip, assetId: media.assetId, startFrame: 0 } : clip) }, cues,
               }, null, 2))}>Aplicar cena mantendo a duração</button>
           </>}
-          {item.operation === "scene" || item.operation === "claude" ? <code>{media.assetId}</code> : null}
+          {media.kind === "video" && media.frames ? <code>{media.assetId}</code> : null}
         </div>)}
       </details>;
     })}

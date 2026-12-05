@@ -55,11 +55,18 @@ def render_program(program, directory, assets=(), cancelled=lambda: False):
     directory = Path(directory).resolve()
     source = directory / "source"
     source.mkdir()
-    if "," in str(source):
-        raise ValueError("direction_scene_invalid_staging_path")
     (source / "scene").write_text(program.code, encoding="utf-8")
     for index, asset in enumerate(assets):
         shutil.copyfile(asset, source / f"material-{index}")
+    return render_container(image, source, (program.runtime, str(program.width), str(program.height),
+                                          str(program.frames), *program.packages),
+                            program.frames, program.width, program.height, cancelled)
+
+
+def render_container(image, source, arguments, frames, width, height, cancelled):
+    if "," in str(source):
+        raise ValueError("direction_scene_invalid_staging_path")
+    directory = source.parent
     output = directory / "scene.mp4"
     name = f"clicko-direction-{uuid4().hex}"
     args = [
@@ -69,7 +76,7 @@ def render_program(program, directory, assets=(), cancelled=lambda: False):
         "--memory=1024m", "--memory-swap=1024m", "--shm-size=128m",
         "--tmpfs", "/work:rw,exec,size=384m,mode=1777", "--tmpfs", "/tmp:rw,noexec,size=96m,mode=1777",
         "--mount", f"type=bind,src={source},dst=/source,readonly",
-        image, program.runtime, str(program.width), str(program.height), str(program.frames), *program.packages,
+        image, *arguments,
     ]
     exceeded = []
 
@@ -109,8 +116,8 @@ def render_program(program, directory, assets=(), cancelled=lambda: False):
             pass
     if return_code or exceeded or not 0 < output.stat().st_size < 128 * 1024**2:
         raise ValueError("direction_scene_render_failed")
-    verify_video(output, program.frames)
+    verify_video(output, frames, cancelled)
     video = next(stream for stream in probe(output)["streams"] if stream["codec_type"] == "video")
-    if (video["width"], video["height"]) != (program.width, program.height):
+    if (video["width"], video["height"]) != (width, height):
         raise ValueError("direction_scene_dimensions_mismatch")
     return output

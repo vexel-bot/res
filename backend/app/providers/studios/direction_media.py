@@ -45,7 +45,7 @@ def preview(assembly, index, radius, paths, directory, *, before=None, after=Non
     return output, {**metadata, "startFrame": start, "endFrame": end, "cutFrame": cut}
 
 
-def mix(assembly, layers, paths, directory):
+def mix(assembly, layers, paths, directory, ducking=None):
     samples = assembly.duration_frames * 1600
     inputs, filters = [], []
     for index, layer in enumerate(layers):
@@ -54,11 +54,25 @@ def mix(assembly, layers, paths, directory):
             f"[{index}:a:0]aformat=sample_rates=48000:channel_layouts=stereo,"
             f"volume={layer.gain_db}dB,adelay={layer.offset_frames * 1600}S:all=1[a{index}]"
         )
-    named = "".join(f"[a{index}]" for index in range(len(layers)))
+    labels = [f"a{index}" for index in range(len(layers))]
+    if ducking:
+        sidechain_roles = {"voice", "music"}
+        for role in ("voice", "music"):
+            sources = [labels[index] for index, layer in enumerate(layers) if layer.role == role]
+            named = "".join(f"[{label}]" for label in sources)
+            filters.append(f"{named}amix=inputs={len(sources)}:normalize=0,apad,atrim=end_sample={samples}[{role}]")
+        filters.extend([
+            "[voice]asplit=2[dialogue][control]",
+            f"[music][control]sidechaincompress=threshold={10 ** (ducking.threshold_db / 20):.8f}:"
+            f"ratio={ducking.ratio}:attack={ducking.attack_ms}:release={ducking.release_ms}:knee=1[ducked]",
+        ])
+        labels = ["dialogue", "ducked", *(label for label, layer in zip(labels, layers) if layer.role not in sidechain_roles)]
+    named = "".join(f"[{label}]" for label in labels)
     filters.append(
-        f"{named}amix=inputs={len(layers)}:normalize=0,alimiter=limit=0.95:level=0:latency=1,"
+        f"{named}amix=inputs={len(labels)}:normalize=0,alimiter=limit=0.95:level=0:latency=1,"
         f"apad,atrim=end_sample={samples}[mix]"
     )
     target = Path(directory) / "mix.wav"
     ffmpeg(*inputs, "-filter_complex", ";".join(filters), "-map", "[mix]", "-c:a", "pcm_s24le", target)
-    return target, {"durationSeconds": samples / 48000, "sampleRate": 48000}
+    return target, {"durationSeconds": samples / 48000, "sampleRate": 48000,
+                    **({"musicDucking": ducking.model_dump(by_alias=True)} if ducking else {})}

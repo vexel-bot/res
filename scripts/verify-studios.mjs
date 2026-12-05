@@ -65,7 +65,7 @@ await run("Node", node, ["scripts/run-audit-tests.cjs"], tap);
 await run("Distribuição e Devlog", node, ["--test", "scripts/private-files.test.mjs", "scripts/devlog.test.mjs"], tap);
 await run("Python", python, ["-m", "pytest", "-o", "addopts=", "--tb=short", `--junitxml=${junit}`,
   ...["video_assembly", "video_material_intake", "video_timeline_real", "video_direction", "edit_analysis",
-    "assembly_finishing", "clicko_studio_bridge", "internal_finance"].map(name => `backend/tests/test_${name}.py`)], pytest,
+    "assembly_finishing", "music_ducking", "brand_card", "clicko_studio_bridge", "internal_finance"].map(name => `backend/tests/test_${name}.py`)], pytest,
 { PYTHONPATH: path.join(root, "backend") });
 await run("Navegador", node, ["node_modules/@playwright/test/cli.js", "test",
   "--config=playwright.video-assembly.config.ts", "--reporter=line,json"], playwright,

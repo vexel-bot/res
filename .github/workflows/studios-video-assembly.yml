@@ -1,7 +1,7 @@
 name: Studios Video Assembly
 on:
   pull_request:
-    paths: ['backend/**', 'workers/media-cpu/**', 'src/studios/**', 'server/studios/**', 'public/**', 'vite.config.ts', 'scripts/*.mjs', 'tests/video-assembly/**', 'playwright.video-assembly.config.ts', 'server.ts', 'package*.json', '.github/workflows/studios-video-assembly.yml']
+    paths: ['backend/**', 'workers/media-cpu/**', 'workers/direction-templates/**', 'src/studios/**', 'server/studios/**', 'public/**', 'vite.config.ts', 'scripts/*.mjs', 'tests/video-assembly/**', 'playwright.video-assembly.config.ts', 'server.ts', 'package*.json', '.github/workflows/studios-video-assembly.yml']
   workflow_dispatch:
 permissions:
   contents: read
