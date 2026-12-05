@@ -88,7 +88,7 @@ def search(db, document, project_ids, restricted_ids, query, role, exclude_card,
     terms = search_terms(query)
     candidates = []
 
-    def add(asset, description, function, matched, score, window=None, source_title=None, editorial_role=None):
+    def add(asset, description, function, matched, score, window=None, source_title=None, editorial_role=None, clock=None):
         if terms and not matched:
             return
         candidates.append({
@@ -98,7 +98,7 @@ def search(db, document, project_ids, restricted_ids, query, role, exclude_card,
             "sourceTitle": source_title, "access": video_access(asset, project_ids, restricted_ids),
             "checksum": asset.checksum_sha256,
             "provenance": resource_metadata(asset).get("sourceUrl") or resource_metadata(asset).get("source_url"),
-            "window": window,
+            "window": window, "evidenceClock": clock,
         })
 
     for asset in assets.values():
@@ -124,7 +124,7 @@ def search(db, document, project_ids, restricted_ids, query, role, exclude_card,
         context_matches = terms & search_terms(" ".join((card.title, card.discovery, card.direction)))
         score = 5 * len(proof_matches) + 2 * len(context_matches)
         add(asset, card.visual_proof, card.title, proof_matches | context_matches, score,
-            card.evidence.model_dump(by_alias=True), source_title, card.editorial_role)
+            card.evidence.model_dump(by_alias=True), source_title, card.editorial_role, card.evidence_clock)
 
     candidates.sort(key=lambda item: (
         -item["score"], item["evidenceSource"] != "scene_card", item["access"] != "linked",

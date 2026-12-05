@@ -11,14 +11,17 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..database import get_db
 from ..domain.studios.contracts import AssetReferenceV1, CreativeDocumentV1, ReplaceStudioDocumentRequest, SHA256_PATTERN
-from ..domain.studios.scene_cards import EditorialRole, SaveSceneCard, SceneCard, SceneCards, SceneEvidence
+from ..domain.studios.scene_cards import (
+    AssemblyDraft, EditorialRole, SaveAssemblyDraft, SaveSceneCard, SaveScriptExcerpt, SceneCard, SceneCards,
+    SceneEvidence, SceneScript, ScriptExcerpt, VideoPlanningPatch,
+)
 from ..domain.studios.video_direction import DirectionRequest
 from ..models import LibraryAsset, User, VideoDirectionRevision
 from ..providers.studios import direction_scene, direction_templates, sequence_review
 from ..providers.studios.media_runtime import resolve_tool
 from ..security import get_current_user
 from ..services.studios import video_direction as direction
-from ..services.studios import scene_materials
+from ..services.studios import scene_materials, scene_positions
 from ..services.studios.compatibility import record_to_contract
 from ..services.studios.kernel import replace_document
 from ..services.object_storage import get_object_storage, sha256_file
@@ -26,6 +29,29 @@ from .assets import download_asset
 from .studios import owned_document
 
 router = APIRouter(prefix="/studios/v1/video/documents/{document_id}/direction", tags=["video-direction"])
+
+
+def planning_document(db, user, document_id, expected_revision):
+    record = owned_document(db, user.id, document_id)
+    current = record_to_contract(record)
+    if (current.content_type != "video" or current.native_editor_state
+            or current.composition.narrative.get("assemblyEngine") != "moneyprinterturbo"):
+        raise HTTPException(422, detail={"code": "sequence_scene_cards_unavailable"})
+    if current.revision != expected_revision:
+        raise HTTPException(409, detail={"code": "studio_document_conflict"})
+    return record, current
+
+
+def persist_planning(db, record, current, user, patch):
+    try:
+        updated = replace_document(db, record, ReplaceStudioDocumentRequest(
+            expected_revision=current.revision, document=current,
+        ), user, video_planning=patch)
+    except ValueError as error:
+        if str(error) == "studio_document_conflict":
+            raise HTTPException(409, detail={"code": "studio_document_conflict"}) from error
+        raise HTTPException(422, detail={"code": "sequence_planning_invalid"}) from error
+    return record_to_contract(updated)
 
 
 @router.get("/sequence-review")
@@ -60,20 +86,25 @@ def review_sequence(
 @router.put("/scene-cards", response_model=CreativeDocumentV1)
 def save_scene_card(document_id: str, data: SaveSceneCard,
                     db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    record = owned_document(db, user.id, document_id)
-    current = record_to_contract(record)
+    record, current = planning_document(db, user, document_id, data.expected_revision)
     narrative = current.composition.narrative
-    if current.content_type != "video" or current.native_editor_state or narrative.get("assemblyEngine") != "moneyprinterturbo":
-        raise HTTPException(422, detail={"code": "sequence_scene_cards_unavailable"})
-    if current.revision != data.expected_revision:
-        raise HTTPException(409, detail={"code": "studio_document_conflict"})
     try:
         cards = SceneCards.model_validate(narrative.get("sceneCards", {}))
         by_id = {card.id: card for card in cards.items}
+        previous = by_id.get(data.card.id)
+        script = None
+        if data.card.script:
+            reference = data.card.script
+            if previous and previous.script and (previous.script.id, previous.script.version) == (reference.id, reference.version):
+                script = previous.script
+            else:
+                excerpts = SceneScript.model_validate(narrative.get("sceneScript", {})).items
+                script = next((entry for entry in excerpts if (entry.id, entry.version) == (reference.id, reference.version)), None)
+                if script is None:
+                    raise HTTPException(409, detail={"code": "scene_script_changed"})
         evidence = None
         if data.card.evidence:
             window = data.card.evidence
-            previous = by_id.get(data.card.id)
             if (not data.candidate_checksum and previous and previous.evidence
                     and previous.evidence.model_dump(exclude={"checksum"}) == window.model_dump()):
                 evidence = previous.evidence
@@ -102,14 +133,13 @@ def save_scene_card(document_id: str, data: SaveSceneCard,
                         origin="workspace", rights_status="verified",
                         provenance={"editingResource": scene_materials.resource_metadata(asset)},
                     )]})
-        card = SceneCard(**data.card.model_dump(exclude={"evidence"}), evidence=evidence)
+        card = SceneCard(**data.card.model_dump(exclude={"evidence", "script"}), evidence=evidence, script=script)
         if by_id.get(card.id) == card:
             return current
         by_id[card.id] = card
-        updated = replace_document(db, record, ReplaceStudioDocumentRequest(
-            expected_revision=data.expected_revision, document=current,
-        ), user, scene_cards=SceneCards(items=list(by_id.values())))
-        return record_to_contract(updated)
+        return persist_planning(db, record, current, user, VideoPlanningPatch(
+            scene_cards=SceneCards(items=list(by_id.values())),
+        ))
     except ValueError as error:
         code = str(error)
         if code in {"studio_document_conflict", "direction_material_changed"}:
@@ -119,6 +149,47 @@ def save_scene_card(document_id: str, data: SaveSceneCard,
         raise HTTPException(422, detail={"code": code}) from error
     except (OSError, subprocess.SubprocessError) as error:
         raise HTTPException(422, detail={"code": "sequence_unavailable"}) from error
+
+
+@router.put("/scene-script", response_model=CreativeDocumentV1)
+def save_scene_script(document_id: str, data: SaveScriptExcerpt,
+                      db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    record, current = planning_document(db, user, document_id, data.expected_revision)
+    saved = SceneScript.model_validate(current.composition.narrative.get("sceneScript", {}))
+    entries = {entry.id: entry for entry in saved.items}
+    previous = entries.get(data.excerpt.id)
+    if previous and previous.model_dump(exclude={"version"}) == data.excerpt.model_dump():
+        return current
+    entries[data.excerpt.id] = ScriptExcerpt(**data.excerpt.model_dump(), version=previous.version + 1 if previous else 1)
+    if len(entries) > 100:
+        raise HTTPException(422, detail={"code": "scene_script_excerpt_limit"})
+    return persist_planning(db, record, current, user, VideoPlanningPatch(scene_script=SceneScript(items=list(entries.values()))))
+
+
+@router.put("/assembly-draft", response_model=CreativeDocumentV1)
+def save_assembly_draft(document_id: str, data: SaveAssemblyDraft,
+                        db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    record, current = planning_document(db, user, document_id, data.expected_revision)
+    assets = direction.project_assets(db, record)
+    if any(key not in assets or not assets[key].checksum_sha256 for key in data.assembly.asset_ids):
+        raise HTTPException(422, detail={"code": "sequence_draft_material_not_found"})
+    if any(not (assets[clip.asset_id].media_type or "").startswith("video/") for clip in data.assembly.clips):
+        raise HTTPException(422, detail={"code": "sequence_draft_video_required"})
+    checksums = {key: assets[key].checksum_sha256 for key in sorted(data.assembly.asset_ids)}
+    draft = AssemblyDraft(assembly=data.assembly, cues=data.cues, checksums=checksums)
+    if draft.model_dump(mode="json", by_alias=True) == current.composition.narrative.get("assemblyDraft"):
+        return current
+    return persist_planning(db, record, current, user, VideoPlanningPatch(assembly_draft=draft))
+
+
+@router.get("/scene-positions")
+def read_scene_positions(document_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    record = owned_document(db, user.id, document_id)
+    narrative = record_to_contract(record).composition.narrative
+    cards = SceneCards.model_validate(narrative.get("sceneCards", {}))
+    draft = AssemblyDraft.model_validate(narrative["assemblyDraft"]) if narrative.get("assemblyDraft") else None
+    checksums = {key: asset.checksum_sha256 for key, asset in direction.project_assets(db, record).items()}
+    return {str(card.id): scene_positions.positions(card, draft, checksums) for card in cards.items}
 
 
 @router.get("/scene-materials")

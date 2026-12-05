@@ -25,6 +25,7 @@ export type SceneMaterial = {
   access: Access;
   provenance: string | null;
   window: SceneEvidence | null;
+  evidenceClock?: "source" | "cut" | null;
 };
 
 const accessLabel: Record<Access, string> = {

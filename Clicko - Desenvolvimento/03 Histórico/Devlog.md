@@ -2,6 +2,10 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 05/12/2026 · Roteiro e posições da ficha na montagem
+
+A ficha guarda o ID, a versão e o texto do trecho de roteiro vinculado. Alterar o trecho sinaliza uma versão nova sem substituir a leitura anterior da ficha. O Estúdio localizou os dois cortes de Startups e o Volta pelos tempos de seus MP4 e conferiu a projeção de um rascunho de montagem com recorte, fusão e reordenação. O rascunho reabriu no projeto. Gasto de API de US$ 0. Veja [[Estúdio de Vídeo]].
+
 ## 05/12/2026 · Busca por função editorial na ficha
 
 A busca filtra vídeos por função e pontua palavras de fichas salvas e metadados do acervo. O Estúdio mostra o motivo do resultado, abre o original e leva o intervalo anotado à ficha. No Chrome, cada uma das três consultas trouxe o trecho esperado no primeiro resultado. A seleção abriu a Revisão de sequência nos MP4 originais. O ensaio também confirmou a busca sem correspondência e o registro da lacuna. A API preserva o escopo do workspace e exige base de uso para vincular vídeo de outro projeto. Gasto de API de US$ 0. Veja [[Estúdio de Vídeo]].

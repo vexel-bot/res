@@ -2,6 +2,7 @@ import React from "react";
 import { apiFetch } from "../../api";
 import type { StudioDocumentRecord } from "../../api/productApi";
 import { editorialRoles, SceneMaterialSearch, type EditorialRole, type SceneMaterial } from "./SceneMaterialSearch";
+import { SceneScriptEditor, type ScriptExcerpt } from "./SceneScriptEditor";
 
 export type SceneEvidence = {
   assetId: string;
@@ -18,8 +19,15 @@ type SceneCard = {
   direction: string;
   editorialRole?: EditorialRole | null;
   materialGap?: string;
+  script?: ScriptExcerpt | null;
+  evidenceClock?: "source" | "cut";
   evidence: SceneEvidence | null;
 };
+
+type FrameRange = { clipIndex: number; startFrame: number; endFrame: number; sourceStartFrame: number; sourceEndFrame: number };
+type Position = { status: "no_evidence" | "no_plan" | "no_match" | "stale_media" | "stale_plan" }
+  | { status: "cut"; startMs: number; endMs: number }
+  | { status: "mapped"; fps: number; occurrences: (FrameRange & { overlaps: FrameRange[] })[] };
 
 const seconds = (ms: number) => (ms / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 const ms = (text: string) => text.trim() ? Math.round(Number(text) * 1000) : NaN;
@@ -34,6 +42,7 @@ const errors: Record<string, string> = {
   scene_material_reference: "Este vídeo está disponível apenas para referência.",
   scene_material_review_required: "O vídeo ainda precisa de revisão visual.",
   scene_material_usage_required: "Confirme as condições de uso antes de vincular o vídeo.",
+  scene_script_changed: "O trecho de roteiro mudou. Selecione a versão atual e salve novamente.",
 };
 
 export function VideoSceneCards({ root, document, videos, disabled, onSaved, onReview }: {
@@ -45,7 +54,11 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
   onReview: (range: SceneEvidence) => void;
 }) {
   const stored = document.composition.narrative?.sceneCards as { schemaVersion?: number; items?: SceneCard[] } | undefined;
+  const script = document.composition.narrative?.sceneScript as { schemaVersion?: number; items?: ScriptExcerpt[] } | undefined;
+  const excerpts = script?.schemaVersion === 1 && Array.isArray(script.items) ? script.items : [];
   const cards = stored?.schemaVersion === 1 && Array.isArray(stored.items) ? stored.items : [];
+  const [positions, setPositions] = React.useState<{ revision: number; items: Record<string, Position> }>();
+  const [positionError, setPositionError] = React.useState("");
   const [draft, setDraft] = React.useState(emptyCard);
   const [selected, setSelected] = React.useState<SceneMaterial>();
   const [assetId, setAssetId] = React.useState("");
@@ -60,6 +73,17 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
   const outsideProject = !!assetId && !videos.some(video => video.assetId === assetId);
   const attachFromLibrary = outsideProject && selected?.assetId === assetId && selected.access === "attach";
 
+  React.useEffect(() => {
+    if (!cards.length) return;
+    const controller = new AbortController();
+    const revision = document.revision;
+    setPositionError("");
+    void apiFetch<Record<string, Position>>(root + "/scene-positions", { signal: controller.signal })
+      .then(items => { if (!controller.signal.aborted) setPositions({ revision, items }); })
+      .catch(() => { if (!controller.signal.aborted) setPositionError("Não foi possível consultar as posições."); });
+    return () => controller.abort();
+  }, [root, document.revision, cards.length]);
+
   function load(card: SceneCard) {
     setDraft(card);
     setSelected(undefined);
@@ -73,6 +97,7 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
   function useMaterial(material: SceneMaterial) {
     setSelected(material);
     setAssetId(material.assetId);
+    setDraft(value => ({ ...value, evidenceClock: material.evidenceClock ?? "source" }));
     setStart(String((material.window?.startMs ?? 0) / 1000));
     setEnd(String((material.window?.endMs ?? 10000) / 1000));
     setMessage("Material selecionado. Confira o intervalo e salve a ficha.");
@@ -91,10 +116,16 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
           expectedRevision: document.revision,
           attachFromLibrary,
           candidateChecksum: selected?.assetId === assetId ? selected.checksum : undefined,
-          card: { ...draft, title: draft.title.trim(), evidence: assetId ? { assetId, startMs, endMs } : null },
+          card: {
+            ...draft, title: draft.title.trim(), evidence: assetId ? { assetId, startMs, endMs } : null,
+            script: draft.script ? { id: draft.script.id, version: draft.script.version } : null,
+          },
         }),
       });
       onSaved(saved);
+      const savedCards = (saved.composition.narrative?.sceneCards as { items: SceneCard[] }).items;
+      const savedCard = savedCards.find(card => card.id === draft.id);
+      if (savedCard) setDraft(savedCard);
       setSelected(undefined);
       setMessage("Ficha de cena salva.");
     } catch (cause) {
@@ -106,19 +137,28 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
 
   return <details className="space-y-3 rounded-lg border border-current/20 p-3">
     <summary className="cursor-pointer font-medium">Fichas de cena</summary>
+    <SceneScriptEditor root={root} excerpts={excerpts} revision={document.revision} disabled={busy || disabled} onSaved={onSaved} />
+    {positionError && <p role="alert">{positionError}</p>}
     {cards.length > 0 && <ul className="grid gap-2">
       {cards.map(card => {
         const evidence = card.evidence;
         const video = videos.find(item => item.assetId === evidence?.assetId);
-        return <li key={card.id} className="flex flex-wrap items-center gap-2">
-          <strong>{card.title}</strong>
-          {evidence && <span className="text-sm">
-            {video?.title || "Vídeo indisponível"} · {seconds(evidence.startMs)}–{seconds(evidence.endMs)} s
-          </span>}
-          <button type="button" className="underline" disabled={busy} onClick={() => load(card)}
-            aria-label={`Editar ficha: ${card.title}`}>Editar</button>
-          {evidence && video && <button type="button" className="underline" onClick={() => onReview(evidence)}
-            aria-label={`Revisar trecho: ${card.title}`}>Revisar trecho</button>}
+        const latest = excerpts.find(item => item.id === card.script?.id);
+        const position = positions?.revision === document.revision ? positions.items[card.id] : undefined;
+        return <li key={card.id} className="space-y-1 rounded border border-current/20 p-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <strong>{card.title}</strong>
+            {evidence && <span className="text-sm">
+              {video?.title || "Vídeo indisponível"} · {seconds(evidence.startMs)}–{seconds(evidence.endMs)} s
+            </span>}
+            <button type="button" className="underline" disabled={busy} onClick={() => load(card)}
+              aria-label={`Editar ficha: ${card.title}`}>Editar</button>
+            {evidence && video && <button type="button" className="underline" onClick={() => onReview(evidence)}
+              aria-label={`Revisar trecho: ${card.title}`}>Revisar trecho</button>}
+          </div>
+          {card.script && <p className="text-sm">Roteiro · {card.script.title} · v{card.script.version}
+            {latest && latest.version !== card.script.version && ` · v${latest.version} disponível para revisar o vínculo`}</p>}
+          {position && <ScenePosition position={position} />}
         </li>;
       })}
     </ul>}
@@ -136,6 +176,20 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
         <label className="grid gap-1">Decisão de direção
           <textarea rows={2} value={draft.direction} maxLength={1000} onChange={e => setDraft({ ...draft, direction: e.target.value })} />
         </label>
+        <label className="grid gap-1">Trecho de roteiro vinculado
+          <select aria-label="Trecho de roteiro vinculado"
+            value={draft.script ? `${draft.script.id}:${draft.script.version}` : ""}
+            onChange={event => {
+              const version = excerpts.find(item => `${item.id}:${item.version}` === event.target.value);
+              setDraft({ ...draft, script: version ?? null });
+            }}>
+            <option value="">Vincular depois</option>
+            {draft.script && !excerpts.some(item => item.id === draft.script?.id && item.version === draft.script.version)
+              && <option value={`${draft.script.id}:${draft.script.version}`}>{draft.script.title} · v{draft.script.version} (vínculo salvo)</option>}
+            {excerpts.map(item => <option key={item.id} value={`${item.id}:${item.version}`}>{item.title} · v{item.version}</option>)}
+          </select>
+        </label>
+        {draft.script && <blockquote className="whitespace-pre-wrap text-sm">{draft.script.text}</blockquote>}
         <label className="grid gap-1">Função editorial
           <select aria-label="Função editorial" value={draft.editorialRole ?? ""}
             onChange={e => setDraft({ ...draft, editorialRole: (e.target.value as EditorialRole) || null })}>
@@ -152,13 +206,23 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
         </label>
         <div className="flex flex-wrap gap-3">
           <label className="grid gap-1">Material da cena
-            <select aria-label="Material da cena" value={assetId} onChange={e => setAssetId(e.target.value)}>
+            <select aria-label="Material da cena" value={assetId} onChange={e => {
+              setAssetId(e.target.value);
+              setDraft({ ...draft, evidenceClock: "source" });
+            }}>
               <option value="">Vincular depois</option>
               {outsideProject && <option value={assetId}>{selected?.assetId === assetId ? selected.title : "Vídeo indisponível"}</option>}
               {videos.map(video => <option key={video.assetId} value={video.assetId}>{video.title}</option>)}
             </select>
           </label>
           {assetId && <>
+            <label className="grid gap-1">Relógio do intervalo
+              <select aria-label="Relógio do intervalo" value={draft.evidenceClock ?? "source"}
+                onChange={e => setDraft({ ...draft, evidenceClock: e.target.value as "source" | "cut" })}>
+                <option value="source">Material de origem</option>
+                <option value="cut">MP4 do corte existente</option>
+              </select>
+            </label>
             <label className="grid gap-1">Início no material (s)
               <input type="number" className="w-28" min="0" step="0.001" value={start} onChange={e => setStart(e.target.value)} />
             </label>
@@ -177,4 +241,25 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
     {error && <p role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
   </details>;
+}
+
+function ScenePosition({ position }: { position: Position }) {
+  if (position.status === "cut") return <p className="text-sm">
+    No MP4 do corte · {seconds(position.startMs)}–{seconds(position.endMs)} s · Origem dos planos internos indeterminada
+  </p>;
+  if (position.status === "mapped") return <ul className="text-sm">{position.occurrences.map(item =>
+    <li key={item.clipIndex}>
+      Na montagem salva · plano {item.clipIndex + 1} · {seconds(item.startFrame * 1000 / position.fps)}–{seconds(item.endFrame * 1000 / position.fps)} s
+      <span> · Quadros {item.startFrame}–{item.endFrame} · Origem {item.sourceStartFrame}–{item.sourceEndFrame}</span>
+      {item.overlaps.map(other => <span key={other.clipIndex}> · Sobreposição com plano {other.clipIndex + 1} nos quadros {other.startFrame}–{other.endFrame}</span>)}
+    </li>,
+  )}</ul>;
+  const status = {
+    no_evidence: "Vincule um intervalo para localizar a cena.",
+    no_plan: "Posição na montagem pendente de plano salvo.",
+    no_match: "O plano salvo não contém esse intervalo do material.",
+    stale_media: "O material vinculado mudou ou deixou de estar disponível.",
+    stale_plan: "Um material do plano mudou. Confira a montagem e salve o plano novamente.",
+  };
+  return <p className="text-sm">{status[position.status]}</p>;
 }

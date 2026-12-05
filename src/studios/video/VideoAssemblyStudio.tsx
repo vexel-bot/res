@@ -23,6 +23,17 @@ type Quality = {
 const issueNames = { black: "Tela preta", freeze: "Imagem estática", silence: "Silêncio" };
 
 type InitialBrief = { title: string; objective: string; angle?: string; hook?: string; copyCampaign?: CopyData };
+type AssemblyDraftView = { assembly: unknown; cues?: unknown[] };
+
+function draftPlan(project?: StudioDocumentRecord): AssemblyDraftView | undefined {
+  return project?.composition.narrative?.assemblyDraft as AssemblyDraftView | undefined;
+}
+
+function parsedPlan(value: string): AssemblyDraftView {
+  const parsed = JSON.parse(value);
+  return parsed && typeof parsed === "object" && "assembly" in parsed
+    ? { assembly: parsed.assembly, cues: parsed.cues } : { assembly: parsed };
+}
 
 export function VideoAssemblyStudio({ initialBrief }: { initialBrief?: InitialBrief }) {
   const { activeWorkspace, status, error } = useProductData();
@@ -150,7 +161,8 @@ function AssemblyWorkspace({ workspaceId, brandRevision, initialBrief }: {
     setSavedCopy(undefined);
     setCopyLoaded(false);
     setSelectedDecoupageTopics([]);
-    setPlan("");
+    const savedPlan = draftPlan(project);
+    setPlan(savedPlan ? JSON.stringify({ assembly: savedPlan.assembly, cues: savedPlan.cues }, null, 2) : "");
     setJob(undefined);
     attempt.current = undefined;
     uploadAttempts.current.clear();
@@ -158,8 +170,7 @@ function AssemblyWorkspace({ workspaceId, brandRevision, initialBrief }: {
 
   async function assemble() {
     if (!active) return;
-    const parsed: unknown = JSON.parse(plan);
-    const assembly = parsed && typeof parsed === "object" && "assembly" in parsed ? parsed.assembly : parsed;
+    const { assembly } = parsedPlan(plan);
     const body = JSON.stringify({ expectedRevision: active.revision, assembly });
     if (!attempt.current || attempt.current.body !== body) attempt.current = { key: crypto.randomUUID(), body };
     const next = await apiFetch<Job>(`${videoApi}/documents/${encodeURIComponent(active.documentId)}/assemblies`, {
@@ -169,6 +180,21 @@ function AssemblyWorkspace({ workspaceId, brandRevision, initialBrief }: {
     });
     setJob(next);
     setRefresh(value => value + 1);
+  }
+
+  function rememberDocument(saved: StudioDocumentRecord) {
+    setActive(current => current?.documentId === saved.documentId && current.revision <= saved.revision ? saved : current);
+    setDocuments(rows => rows.map(row => row.documentId === saved.documentId && row.revision <= saved.revision ? saved : row));
+  }
+
+  async function saveAssemblyDraft() {
+    if (!active) return;
+    const { assembly, cues } = parsedPlan(plan);
+    const saved = await apiFetch<StudioDocumentRecord>(
+      `${videoApi}/documents/${encodeURIComponent(active.documentId)}/direction/assembly-draft`,
+      { method: "PUT", body: JSON.stringify({ expectedRevision: active.revision, assembly, cues: cues ?? [] }) },
+    );
+    rememberDocument(saved);
   }
 
   async function attachMaterials(project: StudioDocumentRecord, selected: File[]) {
@@ -341,15 +367,16 @@ function AssemblyWorkspace({ workspaceId, brandRevision, initialBrief }: {
         <label className="grid max-w-2xl gap-1">Plano de montagem do Claude (JSON)
           <textarea className="font-mono" value={plan} rows={7} disabled={rendering} onChange={event => setPlan(event.target.value)} />
         </label>
+        <button type="button" disabled={busy || rendering || !plan.trim()} onClick={() => void run(saveAssemblyDraft)}>
+          Salvar plano de montagem
+        </button>
+        {draftPlan(active) && <p role="status">Plano salvo para consultar as posições das fichas.</p>}
         <VideoDirectionPanel key={active.documentId} document={active}
           plan={plan} materials={[...files.filter(file => file.available && file.role === "material"),
             ...materials.map(asset => ({ assetId: asset.id, title: asset.title }))]}
           reviewMaterials={files.filter(file => file.available && file.mediaType?.startsWith("video/"))}
           disabled={busy || rendering} onPlan={setPlan} onMaterial={refreshMaterials}
-          onDocument={saved => {
-            setActive(current => current?.documentId === saved.documentId && current.revision <= saved.revision ? saved : current);
-            setDocuments(rows => rows.map(row => row.documentId === saved.documentId && row.revision <= saved.revision ? saved : row));
-          }} />
+          onDocument={rememberDocument} />
         <button type="button" className="rounded-lg bg-blue-600 px-4 py-2 text-white" disabled={!available || !plan.trim() || busy || rendering} onClick={() => void run(assemble)}>Montar vídeo</button>
         {job && <div role="status">
           {job.status === "cancel_requested" ? "Cancelando montagem…"

@@ -93,6 +93,53 @@ def test_real_preview_mix_and_revision_history(monkeypatch, tmp_path):
         assert client.put(card_path, headers=auth, json=payload).status_code == 409
         assert client.get(review_path, headers=auth, params={**window, "expected_checksum": "0" * 64}).status_code == 409
         doc = reopened
+        script = {"id": str(uuid4()), "title": "Comparação", "text": "A hipótese encontra um resultado."}
+        script_path = root + "/direction/scene-script"
+        response = client.put(script_path, headers=auth, json={"expectedRevision": doc["revision"], "excerpt": script})
+        assert response.status_code == 200, response.text
+        doc = response.json()
+        card["script"] = {"id": script["id"], "version": 1}
+        response = client.put(card_path, headers=auth, json={"expectedRevision": doc["revision"], "card": card})
+        assert response.status_code == 200, response.text
+        doc = response.json()
+        response = client.put(script_path, headers=auth, json={
+            "expectedRevision": doc["revision"], "excerpt": {**script, "text": "O resultado mudou entre testes."},
+        })
+        assert response.status_code == 200, response.text
+        doc = response.json()
+        assert doc["composition"]["narrative"]["sceneCards"]["items"][0]["script"] == {**script, "version": 1}
+        assert doc["composition"]["narrative"]["sceneScript"]["items"][0]["version"] == 2
+        plan = {"clips": [{"assetId": video_id, "durationFrames": 45},
+                          {"assetId": video_id, "startFrame": 35, "durationFrames": 25,
+                           "transition": {"kind": "dissolve", "durationFrames": 5}}]}
+        draft_path = root + "/direction/assembly-draft"
+        response = client.put(draft_path, headers=auth, json={"expectedRevision": doc["revision"], "assembly": plan})
+        assert response.status_code == 200, response.text
+        doc = response.json()
+        positions_path = root + "/direction/scene-positions"
+        projected = client.get(positions_path, headers=auth).json()[card["id"]]
+        assert projected["fps"] == 30
+        assert [(item["startFrame"], item["endFrame"]) for item in projected["occurrences"]] == [(38, 41), (43, 46)]
+        assert projected["occurrences"][0]["overlaps"] == [{
+            "clipIndex": 1, "assetId": video_id, "startFrame": 40, "endFrame": 41,
+            "sourceStartFrame": 35, "sourceEndFrame": 36,
+        }]
+        replacement = {"clips": [{"assetId": video_id, "startFrame": 70, "durationFrames": 15}]}
+        response = client.put(draft_path, headers=auth, json={"expectedRevision": doc["revision"], "assembly": replacement})
+        assert response.status_code == 200, response.text
+        doc = response.json()
+        assert client.get(positions_path, headers=auth).json()[card["id"]] == {
+            "status": "no_match", "fps": 30, "occurrences": [],
+        }
+        response = client.put(card_path, headers=auth, json={
+            "expectedRevision": doc["revision"], "card": {**card, "evidenceClock": "cut"},
+        })
+        assert response.status_code == 200, response.text
+        doc = response.json()
+        assert client.get(positions_path, headers=auth).json()[card["id"]] == {
+            "status": "cut", "startMs": 1234, "endMs": 1345,
+        }
+        card.pop("script")
         assembly = {"aspect": "1:1", "clips": [
             {"assetId": video_id, "startFrame": 0, "durationFrames": 150},
             {"assetId": video_id, "startFrame": 2, "durationFrames": 30},

@@ -3,8 +3,11 @@ from typing import Annotated, Literal
 from pydantic import UUID4, Field, StringConstraints, model_validator
 
 from .contracts import SHA256_PATTERN, StudioContract
+from .video_assembly import VideoAssembly
+from .video_direction import SceneCue
 
 EditorialRole = Literal["contexto", "acao", "comparacao", "consequencia", "revelacao", "retorno"]
+EvidenceClock = Literal["source", "cut"]
 
 
 class SceneEvidenceWindow(StudioContract):
@@ -23,6 +26,44 @@ class SceneEvidence(SceneEvidenceWindow):
     checksum: str = Field(pattern=SHA256_PATTERN)
 
 
+class ScriptExcerptRef(StudioContract):
+    id: UUID4
+    version: int = Field(ge=1)
+
+
+class ScriptExcerptText(StudioContract):
+    id: UUID4
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+
+
+class ScriptExcerpt(ScriptExcerptText):
+    version: int = Field(ge=1)
+
+
+class SceneScript(StudioContract):
+    schema_version: Literal[1] = 1
+    items: list[ScriptExcerpt] = Field(default_factory=list, max_length=100)
+
+
+class SaveScriptExcerpt(StudioContract):
+    expected_revision: int = Field(ge=1)
+    excerpt: ScriptExcerptText
+
+
+class AssemblyDraft(StudioContract):
+    schema_version: Literal[1] = 1
+    assembly: VideoAssembly
+    cues: list[SceneCue] = Field(default_factory=list, max_length=300)
+    checksums: dict[str, str]
+
+
+class SaveAssemblyDraft(StudioContract):
+    expected_revision: int = Field(ge=1)
+    assembly: VideoAssembly
+    cues: list[SceneCue] = Field(default_factory=list, max_length=300)
+
+
 class SceneCardDraft(StudioContract):
     id: UUID4
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -31,14 +72,17 @@ class SceneCardDraft(StudioContract):
     direction: str = Field(default="", max_length=1000)
     editorial_role: EditorialRole | None = None
     material_gap: str = Field(default="", max_length=500)
+    evidence_clock: EvidenceClock = "source"
 
 
 class SceneCardInput(SceneCardDraft):
     evidence: SceneEvidenceWindow | None = None
+    script: ScriptExcerptRef | None = None
 
 
 class SceneCard(SceneCardDraft):
     evidence: SceneEvidence | None = None
+    script: ScriptExcerpt | None = None
 
 
 class SceneCards(StudioContract):
@@ -51,3 +95,9 @@ class SaveSceneCard(StudioContract):
     card: SceneCardInput
     attach_from_library: bool = False
     candidate_checksum: str | None = Field(default=None, pattern=SHA256_PATTERN)
+
+
+class VideoPlanningPatch(StudioContract):
+    scene_cards: SceneCards | None = None
+    scene_script: SceneScript | None = None
+    assembly_draft: AssemblyDraft | None = None
