@@ -32,6 +32,24 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 
 <!-- devlog:start -->
 <details>
+<summary><b>v0.20.0</b> · 05/12/2026 · Testes(video): prepara consolidação cega da primeira exibição — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`08a26ba05`](https://github.com/vexel-bot/res/commit/08a26ba058b9b12a0dad6812e75a3fc9e0fda2e1)
+- **Versão:** `0.20.0` (sem mudança de versão)
+- **Tipo:** Testes · escopo `video`
+
+**Arquivos (5)**
+
+- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- adicionado: `benchmarks/studios/editing/consolidar_primeira_exibicao.py`
+- alterado: `benchmarks/studios/editing/primeira-exibicao.md`
+- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
+
+</details>
+
+<details>
 <summary><b>v0.20.0</b> · 05/12/2026 · Testes(video): prepara coleta de primeira exibição dos cortes — <i>Codex (@codex)</i></summary>
 
 - **Autor:** Codex (@codex)
@@ -371,22 +389,6 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 - adicionado: `backend/app/services/studios/sol_editorial_cards.json`
 - alterado: `backend/app/services/studios/video_repertoire.py`
 - alterado: `backend/tests/test_video_direction.py`
-
-</details>
-
-<details>
-<summary><b>v0.7.1</b> · 04/12/2026 · Documentação(video): mede interpolação em três planos de produção — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`2d76cc3f7`](https://github.com/vexel-bot/res/commit/2d76cc3f7c834aa4a9b2a62ea1fb4427d0f53c2d)
-- **Versão:** `0.7.1` (sem mudança de versão)
-- **Tipo:** Documentação · escopo `video`
-
-**Arquivos (3)**
-
-- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- alterado: `docs/plans/2026-12-04-etapa-7-capacidades-audiovisuais.md`
 
 </details>
 

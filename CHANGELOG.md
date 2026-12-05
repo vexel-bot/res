@@ -5,6 +5,7 @@ Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workfl
 <!-- versions:start -->
 ## [0.20.0] — 05/12/2026
 
+- Testes · **video:** prepara consolidação cega da primeira exibição ([`08a26ba`](https://github.com/vexel-bot/res/commit/08a26ba058b9b12a0dad6812e75a3fc9e0fda2e1)) — Codex (@codex)
 - Testes · **video:** prepara coleta de primeira exibição dos cortes ([`5b004e2`](https://github.com/vexel-bot/res/commit/5b004e2d1cc9876a0ca69c89cb10329d94582538)) — Codex (@codex)
 - Funcionalidade · **video:** consulta decupagem no backend e mede busca editorial ([`c405a16`](https://github.com/vexel-bot/res/commit/c405a16e0d4cb1676bbd694f372137c725f60aa8)) — Codex (@codex)
 
