@@ -32,6 +32,23 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 
 <!-- devlog:start -->
 <details>
+<summary><b>v0.7.1</b> · 04/12/2026 · Documentação(video): registra o teste sonoro com material de produção — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`6e5b17ab6`](https://github.com/vexel-bot/res/commit/6e5b17ab6ed5a547e72bb97d687cfc8105171791)
+- **Versão:** `0.7.1` (sem mudança de versão)
+- **Tipo:** Documentação · escopo `video`
+
+**Arquivos (4)**
+
+- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
+- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- alterado: `docs/plans/2026-12-04-etapa-7-capacidades-audiovisuais.md`
+
+</details>
+
+<details>
 <summary><b>v0.7.1</b> · 04/12/2026 · Correção(video): sincroniza as faixas na redução da trilha — <i>Codex (@codex)</i></summary>
 
 - **Autor:** Codex (@codex)
@@ -389,42 +406,6 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 - alterado: `src/studios/video/VideoDirectionPanel.tsx`
 - alterado: `workers/direction-render/Dockerfile`
 - adicionado: `workers/direction-render/verify-lock.mjs`
-
-</details>
-
-<details>
-<summary><b>v0.1.0</b> · 03/12/2026 · Funcionalidade(video): adiciona direção audiovisual ao estúdio — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`340aefb57`](https://github.com/vexel-bot/res/commit/340aefb571f94798cdefb57d6291381fc6639710)
-- **Versão:** `0.1.0` (antes `0.0.0`)
-- **Tipo:** Funcionalidade · escopo `video`
-
-**Arquivos (23)**
-
-- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
-- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- adicionado: `backend/alembic/versions/0028_video_direction_revisions.py`
-- adicionado: `backend/app/domain/studios/video_direction.py`
-- alterado: `backend/app/models.py`
-- adicionado: `backend/app/providers/studios/direction_media.py`
-- adicionado: `backend/app/providers/studios/direction_scene.py`
-- adicionado: `backend/app/routers/studio_direction.py`
-- alterado: `backend/app/routers/studio_video.py`
-- adicionado: `backend/app/services/studios/video_direction.py`
-- adicionado: `backend/app/services/studios/video_repertoire.py`
-- alterado: `backend/app/studio_routes.py`
-- adicionado: `backend/tests/test_video_direction.py`
-- alterado: `backend/tests/test_video_frontend_contract.py`
-- alterado: `server/studios/proxy.ts`
-- alterado: `src/studios/video/VideoAssemblyStudio.tsx`
-- adicionado: `src/studios/video/VideoDirectionPanel.tsx`
-- adicionado: `workers/direction-render/.gitattributes`
-- adicionado: `workers/direction-render/Dockerfile`
-- adicionado: `workers/direction-render/package-lock.json`
-- adicionado: `workers/direction-render/package.json`
-- adicionado: `workers/direction-render/render.sh`
 
 </details>
 

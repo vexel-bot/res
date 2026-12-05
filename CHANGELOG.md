@@ -5,6 +5,7 @@ Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workfl
 <!-- versions:start -->
 ## [0.7.1] — 04/12/2026
 
+- Documentação · **video:** registra o teste sonoro com material de produção ([`6e5b17a`](https://github.com/vexel-bot/res/commit/6e5b17ab6ed5a547e72bb97d687cfc8105171791)) — Codex (@codex)
 - Correção · **video:** sincroniza as faixas na redução da trilha ([`bf7cc38`](https://github.com/vexel-bot/res/commit/bf7cc38cc141a814473f2541db13284915958bb3)) — Codex (@codex)
 
 ## [0.7.0] — 04/12/2026
