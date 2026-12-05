@@ -5,7 +5,7 @@
 ### Estúdios de imagem, vídeo e publicidade com IA, governança comercial e execução local
 
 <!-- version-badge:start -->
-[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.7.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.7.1-FF5C5C?style=for-the-badge)](CHANGELOG.md)
 <!-- version-badge:end -->
 
 ![Node](https://img.shields.io/badge/Node-22-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
@@ -31,6 +31,20 @@
 Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link do commit e arquivos alterados. Clique para abrir. Os 15 mais recentes ficam aqui; o histórico completo por versão está no [CHANGELOG](CHANGELOG.md). Este bloco é regenerado pelo workflow, não edite à mão.
 
 <!-- devlog:start -->
+<details>
+<summary><b>v0.7.1</b> · 04/12/2026 · Correção(video): sincroniza as faixas na redução da trilha — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`bf7cc38cc`](https://github.com/vexel-bot/res/commit/bf7cc38cc141a814473f2541db13284915958bb3)
+- **Versão:** `0.7.1` (antes `0.7.0`)
+- **Tipo:** Correção · escopo `video`
+
+**Arquivos (1)**
+
+- alterado: `backend/app/providers/studios/direction_media.py`
+
+</details>
+
 <details>
 <summary><b>v0.7.0</b> · 04/12/2026 · Testes(video): mede o nível da trilha sem depender da fase — <i>Codex (@codex)</i></summary>
 
@@ -411,28 +425,6 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 - adicionado: `workers/direction-render/package-lock.json`
 - adicionado: `workers/direction-render/package.json`
 - adicionado: `workers/direction-render/render.sh`
-
-</details>
-
-<details>
-<summary><b>v0.0.0</b> · 02/12/2026 · Documentação(readme): stack em tabela e remove emojis — <i>Raphael Sparda (@raphasparda)</i></summary>
-
-- **Autor:** Raphael Sparda (@raphasparda)
-- **Commit:** [`931b006d0`](https://github.com/vexel-bot/res/commit/931b006d03a703d4d827bd9f1ad1fe81797e0430)
-- **Versão:** `0.0.0` (sem mudança de versão)
-- **Tipo:** Documentação · escopo `readme`
-
-**Descrição**
-
-> - Stack e ferramentas em tabela com camada, ícones e detalhes
-> - Remove emojis dos títulos e do dropdown de quebra de compatibilidade
-> 
-> Co-Authored-By: Claude Sonnet 5.5 &lt;noreply@anthropic.com&gt;
-
-**Arquivos (2)**
-
-- alterado: `README.md`
-- alterado: `scripts/devlog.mjs`
 
 </details>
 

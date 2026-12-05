@@ -1,7 +1,27 @@
 {
-  "version": "0.7.0",
-  "lastSha": "473512a792568891834e3b656cd603b6face2328",
+  "version": "0.7.1",
+  "lastSha": "bf7cc38cc141a814473f2541db13284915958bb3",
   "entries": [
+    {
+      "sha": "bf7cc38cc141a814473f2541db13284915958bb3",
+      "version": "0.7.1",
+      "previousVersion": "0.7.0",
+      "date": "2026-12-04T21:33:03-03:00",
+      "author": "Codex",
+      "login": "codex",
+      "type": "fix",
+      "scope": "video",
+      "breaking": false,
+      "subject": "sincroniza as faixas na redução da trilha",
+      "body": "",
+      "fileCount": 1,
+      "files": [
+        {
+          "status": "M",
+          "path": "backend/app/providers/studios/direction_media.py"
+        }
+      ]
+    },
     {
       "sha": "473512a792568891834e3b656cd603b6face2328",
       "version": "0.7.0",

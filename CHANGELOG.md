@@ -3,6 +3,10 @@
 Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workflows/devlog.yml), seguindo [SemVer](https://semver.org/lang/pt-BR/) e Conventional Commits. Não edite o bloco abaixo à mão.
 
 <!-- versions:start -->
+## [0.7.1] — 04/12/2026
+
+- Correção · **video:** sincroniza as faixas na redução da trilha ([`bf7cc38`](https://github.com/vexel-bot/res/commit/bf7cc38cc141a814473f2541db13284915958bb3)) — Codex (@codex)
+
 ## [0.7.0] — 04/12/2026
 
 - Testes · **video:** mede o nível da trilha sem depender da fase ([`473512a`](https://github.com/vexel-bot/res/commit/473512a792568891834e3b656cd603b6face2328)) — Codex (@codex)
