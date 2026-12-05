@@ -3,6 +3,10 @@
 Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workflows/devlog.yml), seguindo [SemVer](https://semver.org/lang/pt-BR/) e Conventional Commits. Não edite o bloco abaixo à mão.
 
 <!-- versions:start -->
+## [0.13.0] — 05/12/2026
+
+- Funcionalidade · **video:** registra observações da revisão por versão do material ([`a3c856f`](https://github.com/vexel-bot/res/commit/a3c856faef590b3bba6ff040e95df039902ef5bb)) — Codex (@codex)
+
 ## [0.12.0] — 05/12/2026
 
 - Funcionalidade · **video:** liga fichas ao roteiro e às posições da montagem ([`294bddd`](https://github.com/vexel-bot/res/commit/294bddd50b4863e30c81091bb904a8bd12384d05)) — Codex (@codex)
