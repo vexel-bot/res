@@ -344,6 +344,7 @@ function AssemblyWorkspace({ workspaceId, brandRevision, initialBrief }: {
         <VideoDirectionPanel key={active.documentId} documentId={active.documentId} revision={active.revision}
           plan={plan} materials={[...files.filter(file => file.available && file.role === "material"),
             ...materials.map(asset => ({ assetId: asset.id, title: asset.title }))]}
+          reviewMaterials={files.filter(file => file.available && file.mediaType?.startsWith("video/"))}
           disabled={busy || rendering} onPlan={setPlan} onMaterial={refreshMaterials} />
         <button type="button" className="rounded-lg bg-blue-600 px-4 py-2 text-white" disabled={!available || !plan.trim() || busy || rendering} onClick={() => void run(assemble)}>Montar vídeo</button>
         {job && <div role="status">

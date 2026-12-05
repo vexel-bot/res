@@ -2,7 +2,7 @@
 
 import subprocess
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query
 from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -11,7 +11,7 @@ from ..config import get_settings
 from ..database import get_db
 from ..domain.studios.video_direction import DirectionRequest
 from ..models import User, VideoDirectionRevision
-from ..providers.studios import direction_scene, direction_templates
+from ..providers.studios import direction_scene, direction_templates, sequence_review
 from ..providers.studios.media_runtime import resolve_tool
 from ..security import get_current_user
 from ..services.studios import video_direction as direction
@@ -20,6 +20,32 @@ from .assets import download_asset
 from .studios import owned_document
 
 router = APIRouter(prefix="/studios/v1/video/documents/{document_id}/direction", tags=["video-direction"])
+
+
+@router.get("/sequence-review")
+def review_sequence(
+    document_id: str, asset_id: str, start_ms: int = Query(ge=0), end_ms: int = Query(gt=0),
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    document = owned_document(db, user.id, document_id)
+    assets = direction.project_assets(db, document)
+    asset = assets.get(asset_id)
+    if not asset or not (asset.media_type or "").startswith("video/"):
+        raise HTTPException(404, detail={"code": "sequence_video_not_found"})
+    if not 0 < end_ms - start_ms <= 30_000:
+        raise HTTPException(422, detail={"code": "sequence_invalid_window"})
+    try:
+        with get_object_storage(asset.storage_backend).materialize(asset.storage_key) as source:
+            report = sequence_review.review(source, start_ms, end_ms)
+    except ValueError as error:
+        code = "sequence_invalid_window" if str(error) == "sequence_invalid_window" else "sequence_unavailable"
+        raise HTTPException(422, detail={"code": code}) from error
+    except (OSError, subprocess.SubprocessError) as error:
+        raise HTTPException(422, detail={"code": "sequence_unavailable"}) from error
+    index = direction.analysis_index(db, document, {asset_id: asset})
+    end = min(end_ms, index.get(asset_id, {}).get("durationMs", 0))
+    analysis = direction.analysis_window(db, document, index, asset_id, start_ms, end) if end > start_ms else None
+    return {**report, "assetId": asset_id, "checksum": asset.checksum_sha256, "analysis": analysis}
 
 
 def revision_for(db, document, revision_id):

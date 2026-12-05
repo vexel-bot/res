@@ -1,6 +1,7 @@
 import React from "react";
 import { apiFetch, apiFetchBlob } from "../../api";
 import { saveDownload } from "../shared/ProjectFiles";
+import { VideoSequenceReview } from "./VideoSequenceReview";
 
 type Cue = { clipIndex: number; kind: "voice" | "reading"; label: string; startFrame: number; endFrame: number; startMs?: number; endMs?: number };
 type Layer = { assetId: string; role: "voice" | "music" | "effects" | "ambience"; offsetFrames: number; gainDb: number };
@@ -73,9 +74,10 @@ function assemblyKey(value: unknown, includeAudio = true) {
   ]);
 }
 
-export function VideoDirectionPanel({ documentId, revision, plan, materials, disabled, onPlan, onMaterial }: {
+export function VideoDirectionPanel({ documentId, revision, plan, materials, reviewMaterials, disabled, onPlan, onMaterial }: {
   documentId: string; revision: number; plan: string;
   materials: { assetId: string; title: string }[]; disabled: boolean;
+  reviewMaterials: { assetId: string; title: string }[];
   onPlan: (value: string) => void; onMaterial: () => void;
 }) {
   const root = `/api/v1/studios/v1/video/documents/${encodeURIComponent(documentId)}/direction`;
@@ -168,6 +170,7 @@ export function VideoDirectionPanel({ documentId, revision, plan, materials, dis
 
   return <section className="space-y-4 rounded-lg border border-current/20 p-4" aria-label="Direção audiovisual">
     <h3 className="text-lg font-semibold">Direção audiovisual</h3>
+    <VideoSequenceReview root={root} videos={reviewMaterials} />
     {error && <p role="alert">{error}</p>}
     <div className="flex flex-wrap items-end gap-3">
       <label className="grid gap-1">Material para analisar

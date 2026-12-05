@@ -3,7 +3,7 @@ import { apiFetch, apiFetchBlob } from "../../api";
 import { productApi } from "../../api/productApi";
 
 export type ProjectFile = { assetId: string; title: string; role: "export" | "material"; available: boolean;
-  interchangeJobId?: string; qualityStatus?: "review" | "passed" };
+  mediaType?: string | null; interchangeJobId?: string; qualityStatus?: "review" | "passed" };
 
 export function useProjectFiles(documentId: string | undefined, refresh: number) {
   const [files, setFiles] = React.useState<ProjectFile[]>([]);

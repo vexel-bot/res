@@ -58,6 +58,14 @@ def test_real_preview_mix_and_revision_history(monkeypatch, tmp_path):
         doc, root = project(client, auth)
         video_id, doc = upload(client, auth, doc, root, cut, "video/mp4")
         voice_id, doc = upload(client, auth, doc, root, voice, "audio/wav")
+        review_path = root + "/direction/sequence-review"
+        window = {"asset_id": video_id, "start_ms": 1234, "end_ms": 1345}
+        overview = client.get(review_path, headers=auth, params=window)
+        assert overview.status_code == 200
+        assert overview.json()["startMs"] == 1234 and overview.json()["endMs"] == 1345
+        assert overview.json()["hasAudio"] is False and overview.json()["levels"] == []
+        assert client.get(review_path, headers=auth, params={**window, "end_ms": 6001}).status_code == 422
+        assert client.get(review_path, headers=auth, params={**window, "asset_id": voice_id}).status_code == 404
         assembly = {"aspect": "1:1", "clips": [
             {"assetId": video_id, "startFrame": 0, "durationFrames": 150},
             {"assetId": video_id, "startFrame": 2, "durationFrames": 30},
@@ -118,6 +126,7 @@ def test_real_preview_mix_and_revision_history(monkeypatch, tmp_path):
         assert created.status_code == 201, created.text
         other_root = f"/api/v1/studios/v1/video/documents/{created.json()['documentId']}/direction"
         assert client.get(other_root, headers=auth).json()["items"] == []
+        assert client.get(other_root + "/sequence-review", headers=auth, params=window).status_code == 404
         assert client.get(f"{other_root}/{preview}/{media_id}/content", headers=auth).status_code == 404
 
 

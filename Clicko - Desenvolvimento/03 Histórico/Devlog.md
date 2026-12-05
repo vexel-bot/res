@@ -2,6 +2,10 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 05/12/2026 · Revisão de sequência em vídeo existente
+
+O Estúdio abre uma janela de até 30 s do original. O controle de tempo sincroniza o player, as palavras de análises anteriores, o texto anotado e o RMS da mixagem por janela de 250 ms. O teste local no Chrome conferiu o checksum do MP4 de Startups, 40 janelas entre 13 e 23 s, três anotações, limite de reprodução, exportação do JSON e recusa de um intervalo inválido. O ensaio usou o arquivo existente e custou US$ 0. Veja [[Estúdio de Vídeo]].
+
 ## 04/12/2026 · Decisões editoriais da Sol
 
 O catálogo de direção oferece oito fichas da Sol por pergunta editorial. Cada ficha inclui tempos, evidência, interpretação, condições de uso e uma pergunta de revisão. O histórico registra a versão do texto consultado. O Codex aplicou as fichas a Startups e Volta usando quadros de arquivos existentes. O ensaio documentado no cofre audiovisual é uma revisão informada. A conferência do catálogo usa uma resposta simulada da API do Claude. Custo de API de US$ 0.

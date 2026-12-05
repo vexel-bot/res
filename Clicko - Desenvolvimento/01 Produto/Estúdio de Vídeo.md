@@ -57,6 +57,8 @@ O registro usa o serviço de copy versionada existente. A geração ocorre sob d
 
 ## Acabamento e exportação editável
 
+Em **Direção audiovisual → Revisão de sequência**, selecione um vídeo do projeto ou uma exportação existente e abra uma janela de até 30 s. O navegador reproduz o original e usa o mesmo tempo para as anotações, as palavras de uma transcrição existente e o nível RMS da mixagem a cada 250 ms. Anote os textos já desenhados na imagem com início e fim. O JSON para download inclui o identificador e o checksum do vídeo, a janela, as medidas e as anotações da sessão. A revisão usa o arquivo existente, sem operação de montagem. Os textos desenhados na imagem são anotações manuais.
+
 - O Claude escolhe se a emenda usa corte seco, fusão ou passagem pelo preto. A duração da transição fica no clipe que entra e é descontada do tempo final. Ajuste a mixagem a esse tempo.
 - As legendas usam tempos do corte final, cor de fundo derivada da marca e fonte WOFF2 opcional do projeto. O Claude pode consultar as palavras corrigidas e receber sugestões de legendas para um clipe. Pode aceitar, reescrever ou reposicionar o texto.
 - Com mixagem, o plano pode pedir alvo social de −16 LUFS, YouTube de −14 LUFS ou broadcast de −23 LUFS. O motor mede o MP4 entregue com tolerância de ±1 LU e teto de −1 dBTP. Os perfis são predefinições da Clicko.

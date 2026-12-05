@@ -62,6 +62,7 @@ def project_files(document_id: str, db: Session = Depends(get_db), user: User = 
             "title": row.title if row else "Arquivo sem registro",
             "role": "export" if identifier in outputs else "material",
             "available": available,
+            "mediaType": row.media_type if row else None,
             **({"interchangeJobId": deliveries[identifier].id,
                 "qualityStatus": deliveries[identifier].result_payload.get("quality", {}).get("status")}
                if available and identifier in deliveries else {}),
