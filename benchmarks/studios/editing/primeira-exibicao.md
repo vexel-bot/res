@@ -9,6 +9,16 @@ O objetivo é descobrir o que uma pessoa consegue explicar após a primeira exib
 3. Entregue a tela sem contar o tema, a tese nem qual versão veio primeiro. A página coleta o relato espontâneo antes de mostrar as perguntas de aprofundamento. O participante pode pausar se precisar. Registre interrupções externas junto do código, em nota de coleta separada.
 4. Recolha o JSON ao final. Use as respostas com `mode: participante` e `seenBefore: no` na primeira leitura. Apresente respostas com familiaridade incerta ou interrupção em separado. Uma resposta com “não sei” é válida. Guarde o arquivo original sem reescrever a fala.
 
+## Preparar a leitura
+
+Reúna os JSON exportados em uma pasta exclusiva. Execute `python benchmarks/studios/editing/consolidar_primeira_exibicao.py pasta-de-respostas pasta-de-analise` a partir do repositório, com as pastas fora do Git.
+
+- `coleta.json` mostra as contagens por corte, familiaridade e ordem de sessão. Uma reexportação idêntica conta uma vez. Ensaios técnicos são excluídos.
+- `leitura-cega.json` guarda o relato espontâneo e um identificador, sem revelar qual corte a pessoa viu. É a entrada da primeira classificação editorial.
+- `equipe.json` permite ligar os identificadores ao corte e consultar o relato completo, a evidência e as pausas após a leitura cega.
+
+As contagens descrevem a amostra disponível. Marque interrupções externas antes de fechar os denominadores e aplique os critérios editoriais às respostas coletadas.
+
 ## Mapa da equipe
 
 | Código | Ordem | Arquivos |

@@ -2,6 +2,10 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 05/12/2026 · Consolidação da primeira exibição
+
+O ensaio aceita as exportações locais e produz o relato espontâneo para leitura cega, o mapa da equipe e as contagens por corte, familiaridade e ordem. Dados sintéticos verificaram exclusão de ensaios técnicos, deduplicação, preservação do relato e recusa de versões conflitantes. A pasta de coleta ainda está vazia. Veja [[Estúdio de Vídeo]].
+
 ## 05/12/2026 · Coleta de primeira exibição
 
 O ensaio alterna uma versão de Startups e o Volta em quatro ordens. A página local exibe os MP4 completos e coleta o relato espontâneo antes de perguntar pela evidência. O Chrome conferiu as quatro ordens e a exportação em JSON. As respostas usadas no teste técnico são identificadas à parte. A leitura do público aguarda a coleta humana. Gasto de API de US$ 0. Veja [[Estúdio de Vídeo]].
