@@ -143,22 +143,35 @@ class SceneScreenText(StudioContract):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
 
+class SceneReviewMoment(StudioContract):
+    id: UUID4
+    at_ms: int = Field(ge=0)
+    kind: Literal["cue", "proof", "turn", "return"]
+    description: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
 class SaveSceneReview(StudioContract):
     id: UUID4
     expected_revision: int = Field(ge=1)
     evidence: SceneEvidence
     clock: EvidenceClock = "source"
     screen_text: list[SceneScreenText] = Field(default_factory=list, max_length=100)
+    moments: list[SceneReviewMoment] = Field(default_factory=list, max_length=30)
     observation: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] = ""
     decision: ReviewDecision | None = None
 
     @model_validator(mode="after")
     def validate_review(self):
-        if not self.screen_text and not self.observation and self.decision is None:
+        if not self.screen_text and not self.moments and not self.observation and self.decision is None:
             raise ValueError("scene_review_empty")
         if any(not self.evidence.start_ms <= note.start_ms < note.end_ms <= self.evidence.end_ms
                for note in self.screen_text):
             raise ValueError("scene_review_annotation_outside_window")
+        if any(not self.evidence.start_ms <= moment.at_ms <= self.evidence.end_ms for moment in self.moments):
+            raise ValueError("scene_review_moment_outside_window")
+        if len({moment.id for moment in self.moments}) != len(self.moments):
+            raise ValueError("scene_review_moment_duplicate_id")
+        self.moments.sort(key=lambda moment: moment.at_ms)
         return self
 
 

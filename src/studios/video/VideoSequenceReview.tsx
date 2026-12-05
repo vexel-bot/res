@@ -1,10 +1,11 @@
 import React from "react";
 import { apiFetch, apiFetchBlob } from "../../api";
 import { saveDownload } from "../shared/ProjectFiles";
+import { SceneReviewMoments } from "./SceneReviewMoments";
 import type { SceneEvidence } from "./VideoSceneCards";
 import {
   decisionLabel, sameEvidence, type ReviewDecision, type ReviewText, type SceneReview,
-  type SceneReviewContext, type SceneReviewHistoryPage,
+  type ReviewMoment, type SceneReviewContext, type SceneReviewHistoryPage,
 } from "./sceneReviewModel";
 
 type Level = { startMs: number; endMs: number; rmsDbfs: number };
@@ -117,10 +118,12 @@ function SequencePlayback({ report, initialReview, scene, reviewPath, revision, 
   const [position, setPosition] = React.useState(startMs);
   const [error, setError] = React.useState("");
   const [notes, setNotes] = React.useState<ReviewText[]>(initialReview?.screenText ?? []);
+  const [moments, setMoments] = React.useState<ReviewMoment[]>(initialReview?.moments ?? []);
   const [observation, setObservation] = React.useState(initialReview?.observation ?? "");
   const [decision, setDecision] = React.useState<ReviewDecision | "">(initialReview?.decision ?? "");
   const [saved, setSaved] = React.useState(initialReview ? JSON.stringify({
-    screenText: initialReview.screenText, observation: initialReview.observation, decision: initialReview.decision,
+    screenText: initialReview.screenText, moments: initialReview.moments ?? [],
+    observation: initialReview.observation, decision: initialReview.decision,
   }) : "");
   const [reviewMessage, setReviewMessage] = React.useState("");
   const [reviewError, setReviewError] = React.useState("");
@@ -183,7 +186,7 @@ function SequencePlayback({ report, initialReview, scene, reviewPath, revision, 
     }
   }
 
-  const observations = { screenText: notes, observation: observation.trim(), decision: decision || null };
+  const observations = { screenText: notes, moments, observation: observation.trim(), decision: decision || null };
   const signature = JSON.stringify(observations);
   async function saveObservations(event: React.FormEvent) {
     event.preventDefault();
@@ -273,6 +276,8 @@ function SequencePlayback({ report, initialReview, scene, reviewPath, revision, 
         <button type="button" aria-label={`Remover texto: ${note.text}`}
           onClick={() => setNotes(items => items.filter((_, i) => i !== index))}>Remover</button>
       </li>)}</ul>}
+    {scene && <SceneReviewMoments items={moments} position={position} start={startMs} end={endMs}
+      ready={ready} seek={seek} onChange={setMoments} />}
     {scene && <form className="grid max-w-2xl gap-2 border-t border-current/20 pt-3" onSubmit={event => void saveObservations(event)}>
       <p className="text-sm">Ficha · {scene.title}</p>
       <label className="grid gap-1">Observação editorial
@@ -285,7 +290,7 @@ function SequencePlayback({ report, initialReview, scene, reviewPath, revision, 
         </select>
       </label>
       <button type="submit" className="justify-self-start" disabled={saving || saved === signature || !ready
-        || !(observations.observation || decision || notes.length)}>
+        || !(observations.observation || decision || notes.length || moments.length)}>
         {saving ? "Salvando observações…" : "Salvar observações na ficha"}
       </button>
       {reviewMessage && <p role="status">{reviewMessage}</p>}

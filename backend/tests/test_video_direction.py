@@ -7,8 +7,10 @@ from uuid import uuid4
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from app.database import SessionLocal
+from app.domain.studios.scene_cards import SaveSceneReview
 from app.models import LibraryAsset
 from app.providers.studios import assembly_ffmpeg
 from app.providers.studios.timeline_ffmpeg import probe
@@ -48,6 +50,22 @@ def submit(client, auth, root, request, key):
     response = client.post(root + "/direction", json=request, headers={**auth, "Idempotency-Key": key})
     assert response.status_code == 202, response.text
     return response.json()["id"]
+
+
+def test_scene_review_moments_are_ordered_and_bound_to_the_window():
+    start = {"id": str(uuid4()), "atMs": 13000, "kind": "cue", "description": "Primeira pista"}
+    end = {"id": str(uuid4()), "atMs": 23000, "kind": "return", "description": "Retorno"}
+    base = {"id": str(uuid4()), "expectedRevision": 1, "evidence": {
+        "assetId": "cut", "checksum": "1" * 64, "startMs": 13000, "endMs": 23000,
+    }}
+    saved = SaveSceneReview.model_validate({**base, "moments": [end, start]})
+    assert saved.model_dump(mode="json", by_alias=True)["moments"] == [start, end]
+    for invalid in ({**start, "atMs": 12999}, {**end, "atMs": 23001}):
+        with pytest.raises(ValidationError, match="scene_review_moment_outside_window"):
+            SaveSceneReview.model_validate({**base, "moments": [invalid]})
+    with pytest.raises(ValidationError, match="scene_review_moment_duplicate_id"):
+        SaveSceneReview.model_validate({**base, "moments": [start, start]})
+    assert SaveSceneReview.model_validate({**base, "observation": "Parecer salvo"}).moments == []
 
 
 def test_external_references_stay_on_the_scene_card(monkeypatch, tmp_path):

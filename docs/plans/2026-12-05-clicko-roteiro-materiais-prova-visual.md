@@ -83,3 +83,7 @@ Uma busca sem resultado abriu o cadastro em cada uma das três fichas. As refer�
 ### Validação da busca externa pelo Estúdio
 
 Na ficha de Startups inicial (12–24 s), a consulta padrão usou gráfico, comparação, resultados e unidade extraídos da lacuna. Os termos refinados retornaram um exemplo de gráfico comparativo. Na releitura (13–23 s), o catálogo devolveu um diagrama de teste para estudar a apresentação da hipótese. Em Volta (11–33 s), devolveu uma captura de histórico de revisão para estudar a forma como as alterações são exibidas. O Chrome reabriu as três fichas com os metadados reais e manteve a condição de uso como permissão a confirmar. O teste usou apenas a busca pública e a revisão dos MP4 existentes. Custo de API de US$ 0.
+
+### Validação dos momentos da cena
+
+As quatro fichas reabriram com 12 marcas nos MP4 existentes. Em Startups inicial (12–24 s), as marcas registraram a repetição da unidade de comparação. Na releitura (13–23 s), o gráfico, a pergunta e a volta dos cartões ficaram a 15,50 s, 17,50 s e 18,50 s. No Volta (11–33 s), marcou-se o campo vazio, o orçamento disponível no histórico e a volta da pilha. Na Sol (38–56 s), a sequência reabriu com envelopes, pessoa, notificações e mensagem. O player saltou para cada marca e o Estúdio mostrou os intervalos. A interpretação segue registrada como parecer editorial. Custo de API de US$ 0.

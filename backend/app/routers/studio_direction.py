@@ -271,7 +271,9 @@ def save_scene_review(document_id: str, card_id: UUID4, data: SaveSceneReview,
 
     snapshot = {"cardId": str(card_id), "evidence": data.evidence.model_dump(by_alias=True),
                 "clock": card.evidence_clock, "materialTitle": asset.title}
-    result = data.model_dump(by_alias=True, exclude={"id", "expected_revision", "evidence", "clock"})
+    result = data.model_dump(mode="json", by_alias=True, exclude={"id", "expected_revision", "evidence", "clock"})
+    if not data.moments:
+        result.pop("moments")
     request_key = "scene-review:" + str(data.id)
     statement = scene_review_records.reviews(document_id).where(VideoDirectionRevision.request_key == request_key)
     row = db.scalar(statement)

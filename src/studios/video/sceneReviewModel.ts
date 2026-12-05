@@ -2,6 +2,8 @@ import type { SceneEvidence } from "./VideoSceneCards";
 
 export type SceneReviewContext = { id: string; title: string; clock: "source" | "cut" };
 export type ReviewText = { startMs: number; endMs: number; text: string };
+export type ReviewMomentKind = "cue" | "proof" | "turn" | "return";
+export type ReviewMoment = { id: string; atMs: number; kind: ReviewMomentKind; description: string };
 export type ReviewDecision = "preserve" | "reconsider" | "insufficient";
 export type ReviewStatus = "current" | "material_changed" | "window_changed" | "unavailable" | "unbound";
 export type SceneReview = {
@@ -11,6 +13,7 @@ export type SceneReview = {
   materialTitle: string;
   clock: SceneReviewContext["clock"];
   screenText: ReviewText[];
+  moments?: ReviewMoment[];
   observation: string;
   decision: ReviewDecision | null;
   createdAt: string;
@@ -24,6 +27,15 @@ export const decisionLabel: Record<ReviewDecision, string> = {
   reconsider: "Reconsiderar",
   insufficient: "Evidência insuficiente",
 };
+
+export const momentLabels: Record<ReviewMomentKind, string> = {
+  cue: "Pista",
+  proof: "Prova visual",
+  turn: "Virada",
+  return: "Retorno",
+};
+
+export const reviewSeconds = (ms: number) => (ms / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 
 export const reviewStatusLabel: Record<ReviewStatus, string> = {
   current: "Observações da versão atual",

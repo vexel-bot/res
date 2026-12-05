@@ -54,6 +54,6 @@ def view(record, card, assets, restricted_ids):
         recorded = recorded.replace(tzinfo=UTC)
     return {
         "id": record.id, "createdAt": recorded.astimezone(UTC).isoformat(), "documentRevision": record.document_revision,
-        **record.input_snapshot, **record.result,
+        "moments": [], **record.input_snapshot, **record.result,
         "status": status(record, card, assets, restricted_ids),
     }

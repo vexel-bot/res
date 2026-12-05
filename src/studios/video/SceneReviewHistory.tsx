@@ -1,8 +1,6 @@
 import React from "react";
 import { apiFetch } from "../../api";
-import { decisionLabel, reviewStatusLabel, type SceneReviewHistoryPage } from "./sceneReviewModel";
-
-const seconds = (ms: number) => (ms / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+import { decisionLabel, momentLabels, reviewSeconds, reviewStatusLabel, type SceneReviewHistoryPage } from "./sceneReviewModel";
 
 export function SceneReviewHistory({ root, cardId, revision, refresh }: {
   root: string; cardId: string; revision: number; refresh: number;
@@ -45,7 +43,7 @@ export function SceneReviewHistory({ root, cardId, revision, refresh }: {
     {history && history.items.length > 0 && <ul className="grid gap-2">{history.items.map(item =>
       <li key={item.id} className="space-y-1 rounded border border-current/15 p-2">
         <p className="text-sm">
-          {item.materialTitle} · {seconds(item.evidence.startMs)}–{seconds(item.evidence.endMs)} s
+          {item.materialTitle} · {reviewSeconds(item.evidence.startMs)}–{reviewSeconds(item.evidence.endMs)} s
           {item.clock === "cut" ? " · MP4 do corte" : " · Tempo de origem"}
         </p>
         <p className="text-sm" title={item.evidence.checksum}>
@@ -54,8 +52,11 @@ export function SceneReviewHistory({ root, cardId, revision, refresh }: {
         <p className="text-sm">{reviewStatusLabel[item.status]}</p>
         {item.decision && <p className="font-medium">{decisionLabel[item.decision]}</p>}
         {item.observation && <p className="whitespace-pre-wrap">{item.observation}</p>}
+        {!!item.moments?.length && <ol aria-label="Momentos salvos" className="text-sm">{item.moments.map(moment =>
+          <li key={moment.id}>{reviewSeconds(moment.atMs)} s · {momentLabels[moment.kind]} · {moment.description}</li>,
+        )}</ol>}
         {item.screenText.length > 0 && <ul className="text-sm">{item.screenText.map((note, index) =>
-          <li key={index}>{seconds(note.startMs)}–{seconds(note.endMs)} s · {note.text}</li>,
+          <li key={index}>{reviewSeconds(note.startMs)}–{reviewSeconds(note.endMs)} s · {note.text}</li>,
         )}</ul>}
       </li>,
     )}</ul>}
