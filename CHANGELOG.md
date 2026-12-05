@@ -3,6 +3,14 @@
 Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workflows/devlog.yml), seguindo [SemVer](https://semver.org/lang/pt-BR/) e Conventional Commits. Não edite o bloco abaixo à mão.
 
 <!-- versions:start -->
+## [0.20.0] — 05/12/2026
+
+- Funcionalidade · **video:** consulta decupagem no backend e mede busca editorial ([`c405a16`](https://github.com/vexel-bot/res/commit/c405a16e0d4cb1676bbd694f372137c725f60aa8)) — Codex (@codex)
+
+## [0.19.0] — 05/12/2026
+
+- Funcionalidade · **video:** mantém decupagem na direção e importa referências autorizadas ([`c6579b8`](https://github.com/vexel-bot/res/commit/c6579b826ac26e37cc89f667a318fbb106c7ac7c)) — Codex
+
 ## [0.18.0] — 05/12/2026
 
 - Funcionalidade · **video:** decupa vários planos por ficha de cena ([`3f4f91a`](https://github.com/vexel-bot/res/commit/3f4f91aa16925b659f7c22530c13cc565d8c952e)) — Codex (@codex)

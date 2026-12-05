@@ -5,7 +5,7 @@
 ### Estúdios de imagem, vídeo e publicidade com IA, governança comercial e execução local
 
 <!-- version-badge:start -->
-[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.18.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.20.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
 <!-- version-badge:end -->
 
 ![Node](https://img.shields.io/badge/Node-22-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
@@ -31,6 +31,61 @@
 Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link do commit e arquivos alterados. Clique para abrir. Os 15 mais recentes ficam aqui; o histórico completo por versão está no [CHANGELOG](CHANGELOG.md). Este bloco é regenerado pelo workflow, não edite à mão.
 
 <!-- devlog:start -->
+<details>
+<summary><b>v0.20.0</b> · 05/12/2026 · Funcionalidade(video): consulta decupagem no backend e mede busca editorial — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`c405a16e0`](https://github.com/vexel-bot/res/commit/c405a16e0d4cb1676bbd694f372137c725f60aa8)
+- **Versão:** `0.20.0` (antes `0.19.0`)
+- **Tipo:** Funcionalidade · escopo `video`
+
+**Arquivos (13)**
+
+- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
+- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- alterado: `backend/app/routers/studio_direction.py`
+- alterado: `backend/app/services/studios/scene_materials.py`
+- alterado: `backend/app/services/studios/scene_positions.py`
+- alterado: `backend/app/services/studios/video_direction.py`
+- alterado: `backend/tests/test_video_direction.py`
+- alterado: `benchmarks/studios/editing/README.md`
+- adicionado: `benchmarks/studios/editing/scene-material-search-pt-br.v1.json`
+- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
+- removido: `src/studios/video/SceneCoverage.tsx`
+- alterado: `src/studios/video/VideoSceneCards.tsx`
+
+</details>
+
+<details>
+<summary><b>v0.19.0</b> · 05/12/2026 · Funcionalidade(video): mantém decupagem na direção e importa referências autorizadas — <i>Codex</i></summary>
+
+- **Autor:** Codex
+- **Commit:** [`c6579b826`](https://github.com/vexel-bot/res/commit/c6579b826ac26e37cc89f667a318fbb106c7ac7c)
+- **Versão:** `0.19.0` (antes `0.18.0`)
+- **Tipo:** Funcionalidade · escopo `video`
+
+**Arquivos (16)**
+
+- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
+- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- alterado: `backend/app/domain/studios/scene_cards.py`
+- alterado: `backend/app/routers/studio_direction.py`
+- alterado: `backend/app/services/studios/craft_material_search.py`
+- alterado: `backend/app/services/studios/scene_materials.py`
+- adicionado: `backend/app/services/studios/scene_reference_intake.py`
+- alterado: `backend/app/services/studios/scene_reference_search.py`
+- alterado: `backend/app/services/studios/timeline_editor.py`
+- alterado: `backend/tests/test_video_direction.py`
+- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
+- alterado: `src/studios/video/SceneCoverage.tsx`
+- alterado: `src/studios/video/SceneExternalReferences.tsx`
+- alterado: `src/studios/video/SceneMaterialComparison.tsx`
+- alterado: `src/studios/video/VideoSceneCards.tsx`
+
+</details>
+
 <details>
 <summary><b>v0.18.0</b> · 05/12/2026 · Funcionalidade(video): decupa vários planos por ficha de cena — <i>Codex (@codex)</i></summary>
 
@@ -329,34 +384,6 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 - alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
 - alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
 - alterado: `docs/plans/2026-12-04-etapa-7-capacidades-audiovisuais.md`
-
-</details>
-
-<details>
-<summary><b>v0.7.1</b> · 04/12/2026 · Correção(video): sincroniza as faixas na redução da trilha — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`bf7cc38cc`](https://github.com/vexel-bot/res/commit/bf7cc38cc141a814473f2541db13284915958bb3)
-- **Versão:** `0.7.1` (antes `0.7.0`)
-- **Tipo:** Correção · escopo `video`
-
-**Arquivos (1)**
-
-- alterado: `backend/app/providers/studios/direction_media.py`
-
-</details>
-
-<details>
-<summary><b>v0.7.0</b> · 04/12/2026 · Testes(video): mede o nível da trilha sem depender da fase — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`473512a79`](https://github.com/vexel-bot/res/commit/473512a792568891834e3b656cd603b6face2328)
-- **Versão:** `0.7.0` (sem mudança de versão)
-- **Tipo:** Testes · escopo `video`
-
-**Arquivos (1)**
-
-- alterado: `backend/tests/test_music_ducking.py`
 
 </details>
 
