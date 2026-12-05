@@ -65,16 +65,32 @@ class SaveAssemblyDraft(StudioContract):
     cues: list[SceneCue] = Field(default_factory=list, max_length=300)
 
 
+class SceneReferenceOrigin(StudioContract):
+    provider: Literal["wikimedia_commons"] = "wikimedia_commons"
+    author: Annotated[str, StringConstraints(max_length=200)] = ""
+    license: Annotated[str, StringConstraints(max_length=120)] = ""
+    license_url: HttpUrl | None = None
+
+
+class SearchSceneReferences(StudioContract):
+    gap: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+    role: EditorialRole | None = None
+    terms: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)] | None = None
+
+
 class SceneExternalReference(StudioContract):
     id: UUID4
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
     url: HttpUrl
     usage: Literal["reference_only", "pending", "permission_noted"]
     usage_note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
+    origin: SceneReferenceOrigin | None = None
 
     @model_validator(mode="after")
     def validate_usage(self):
         if self.url.username is not None or self.url.password is not None:
+            raise ValueError("scene_reference_url_credentials")
+        if self.origin and self.origin.license_url and (self.origin.license_url.username or self.origin.license_url.password):
             raise ValueError("scene_reference_url_credentials")
         if self.usage == "permission_noted" and not self.usage_note:
             raise ValueError("scene_reference_usage_note_required")

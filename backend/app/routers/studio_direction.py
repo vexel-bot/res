@@ -15,7 +15,7 @@ from ..database import get_db
 from ..domain.studios.contracts import AssetReferenceV1, CreativeDocumentV1, ReplaceStudioDocumentRequest, SHA256_PATTERN
 from ..domain.studios.scene_cards import (
     AssemblyDraft, EditorialRole, SaveAssemblyDraft, SaveSceneCard, SaveSceneReview, SaveScriptExcerpt, SceneCard, SceneCards,
-    SceneEvidence, SceneScript, ScriptExcerpt, VideoPlanningPatch,
+    SceneEvidence, SceneScript, ScriptExcerpt, SearchSceneReferences, VideoPlanningPatch,
 )
 from ..domain.studios.video_direction import DirectionRequest
 from ..models import LibraryAsset, User, VideoDirectionRevision
@@ -23,7 +23,7 @@ from ..providers.studios import direction_scene, direction_templates, sequence_r
 from ..providers.studios.media_runtime import resolve_tool
 from ..security import get_current_user
 from ..services.studios import video_direction as direction
-from ..services.studios import scene_materials, scene_positions, scene_review_records
+from ..services.studios import scene_materials, scene_positions, scene_reference_search, scene_review_records
 from ..services.studios.compatibility import record_to_contract
 from ..services.studios.kernel import replace_document
 from ..services.object_storage import get_object_storage, sha256_file
@@ -304,6 +304,18 @@ def find_scene_materials(
         db, record, set(direction.project_assets(db, record)), scene_materials.restricted_asset_ids(contract),
         q, role, exclude_card, scope == "project",
     )}
+
+
+@router.post("/scene-reference-search")
+def search_scene_references(document_id: str, data: SearchSceneReferences,
+                            db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    owned_document(db, user.id, document_id)
+    try:
+        return scene_reference_search.search(data)
+    except ValueError as error:
+        if str(error) == "scene_reference_search_terms_required":
+            raise HTTPException(422, detail={"code": str(error)}) from error
+        raise HTTPException(503, detail={"code": "scene_reference_search_unavailable"}) from error
 
 
 def revision_for(db, document, revision_id):

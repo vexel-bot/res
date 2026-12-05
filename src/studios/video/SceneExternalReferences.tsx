@@ -1,4 +1,4 @@
-const usageLabels = {
+export const usageLabels = {
   reference_only: "Somente referência",
   pending: "Permissão a confirmar",
   permission_noted: "Permissão informada",
@@ -10,15 +10,26 @@ export type SceneExternalReference = {
   url: string;
   usage: keyof typeof usageLabels;
   usageNote: string;
+  origin?: { provider: "wikimedia_commons"; author: string; license: string; licenseUrl?: string | null };
 };
 
-function webUrl(value: string) {
+export function webUrl(value: string) {
   try {
     const url = new URL(value);
     return (url.protocol === "https:" || url.protocol === "http:") && !url.username && !url.password ? url.href : undefined;
   } catch {
     return undefined;
   }
+}
+
+export function ReferenceOrigin({ origin }: { origin: SceneExternalReference["origin"] }) {
+  if (!origin) return null;
+  const licenseUrl = origin.licenseUrl && webUrl(origin.licenseUrl);
+  return <p className="text-sm">
+    Wikimedia Commons{origin.author && ` · ${origin.author}`}{" · "}{origin.license && "Licença declarada: "}
+    {licenseUrl && origin.license ? <a className="underline" href={licenseUrl} target="_blank" rel="noopener noreferrer">{origin.license}</a>
+      : origin.license || "Licença indisponível no catálogo"}
+  </p>;
 }
 
 export function referenceError(items: SceneExternalReference[]) {
@@ -39,6 +50,7 @@ export function SceneExternalReferenceList({ items }: { items: SceneExternalRefe
       return <li key={item.id}>
         {href ? <a className="underline" href={href} target="_blank" rel="noopener noreferrer">{item.title}</a> : item.title}
         <span> · {usageLabels[item.usage]}</span>
+        <ReferenceOrigin origin={item.origin} />
         {item.usageNote && <p className="whitespace-pre-wrap">{item.usageNote}</p>}
       </li>;
     })}</ul>
@@ -61,8 +73,12 @@ export function SceneExternalReferenceFields({ items, onChange }: {
         <input required maxLength={160} value={item.title} onChange={event => update(item.id, { title: event.target.value })} />
       </label>
       <label className="grid gap-1">URL da referência
-        <input type="url" required maxLength={2083} value={item.url} onChange={event => update(item.id, { url: event.target.value })} />
+        <input type="url" required maxLength={2083} value={item.url} onChange={event => update(item.id, {
+          url: event.target.value, origin: undefined,
+          ...(item.origin ? { usage: "pending", usageNote: "" } : {}),
+        })} />
       </label>
+      <ReferenceOrigin origin={item.origin} />
       <label className="grid gap-1">Condição de uso
         <select aria-label="Condição de uso" value={item.usage}
           onChange={event => update(item.id, { usage: event.target.value as SceneExternalReference["usage"] })}>

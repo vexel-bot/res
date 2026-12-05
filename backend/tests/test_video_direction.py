@@ -12,7 +12,7 @@ from app.database import SessionLocal
 from app.models import LibraryAsset
 from app.providers.studios import assembly_ffmpeg
 from app.providers.studios.timeline_ffmpeg import probe
-from app.services.studios import video_direction
+from app.services.studios import scene_reference_search, video_direction
 from app.services.studios.video_repertoire import lookup_catalog, read_card
 from app.studio_app import app
 from test_clicko_studio_bridge import headers
@@ -94,6 +94,57 @@ def test_external_references_stay_on_the_scene_card(monkeypatch, tmp_path):
                               "card": {**renamed, "externalReferences": []}})
         assert response.status_code == 200, response.text
         assert response.json()["composition"]["narrative"]["sceneCards"]["items"][0]["externalReferences"] == []
+
+
+def test_scene_reference_search_uses_editorial_role_and_declared_origin(monkeypatch, tmp_path):
+    auth = setup(monkeypatch, tmp_path)
+    queries = []
+
+    def commons(query, deadline, *, reference_only):
+        assert reference_only
+        queries.append(query)
+        return [
+            {"pageid": 10, "title": "File:Outcome restoration.png", "imageinfo": [{"mime": "image/png"}]},
+            {"pageid": 20, "title": "File:Outcome comparison chart.svg", "imageinfo": [{"mime": "image/svg+xml", "extmetadata": {
+                "Artist": {"value": "<a>Author</a>"}, "LicenseShortName": {"value": "CC BY 4.0"},
+                "LicenseUrl": {"value": "//creativecommons.org/licenses/by/4.0/"},
+            }}]},
+            {"pageid": 30, "title": "File:Outcome.ogg", "imageinfo": [{"mime": "audio/ogg"}]},
+        ]
+
+    monkeypatch.setattr(scene_reference_search, "commons_file_pages", commons)
+    with TestClient(app) as client:
+        doc, root = project(client, auth)
+        path = root + "/direction/scene-reference-search"
+        request = {"gap": "Outcome", "role": "comparacao"}
+        denied = client.post(path, headers=headers(module="create-video", client="foreign"), json=request)
+        assert denied.status_code == 404 and queries == []
+        response = client.post(path, headers=auth, json=request)
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert result["role"] == "comparacao" and result["terms"] == ["outcome"]
+        first, second = result["items"]
+        assert first["url"] == "https://commons.wikimedia.org/?curid=20"
+        assert first["origin"] == {"provider": "wikimedia_commons", "author": "Author", "license": "CC BY 4.0",
+                                   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"}
+        assert first["usage"] == "pending" and second["usage"] == "reference_only"
+        response = client.post(path, headers=auth, json={**request, "role": "consequencia", "terms": "outcome"})
+        assert response.json()["items"][0]["url"] == "https://commons.wikimedia.org/?curid=10"
+        assert queries == ["outcome", "outcome"]
+        card = {"id": str(uuid4()), "title": "Resultado", "externalReferences": [{"id": str(uuid4()), **{
+            key: first[key] for key in ("title", "url", "origin", "usage", "usageNote")
+        }}]}
+        response = client.put(root + "/direction/scene-cards", headers=auth,
+                              json={"expectedRevision": doc["revision"], "card": card})
+        assert response.status_code == 200, response.text
+        assert response.json()["assets"] == doc["assets"]
+        assert response.json()["composition"]["narrative"]["sceneCards"]["items"][0]["externalReferences"] == card["externalReferences"]
+
+        def unavailable(*_args, **_kwargs):
+            raise ValueError("craft_material_public_search_unavailable")
+
+        monkeypatch.setattr(scene_reference_search, "commons_file_pages", unavailable)
+        assert client.post(path, headers=auth, json=request).status_code == 503
 
 
 def test_real_preview_mix_and_revision_history(monkeypatch, tmp_path):

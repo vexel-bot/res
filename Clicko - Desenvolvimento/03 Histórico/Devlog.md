@@ -2,6 +2,10 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 05/12/2026 · Busca externa por função editorial
+
+O Estúdio consultou o Wikimedia Commons a partir das lacunas dos dois cortes de Startups e do Volta. Os resultados escolhidos voltaram com página de origem, autoria, licença declarada e permissão a confirmar depois de reabrir as fichas. A validação no Chrome manteve os MP4 originais na Revisão de sequência e os links como material de consulta. Gasto de API de US$ 0. Veja [[Estúdio de Vídeo]].
+
 ## 05/12/2026 · Referências externas por ficha
 
 A busca sem resultado leva ao cadastro manual de referência na ficha. O diretor salva a URL, a condição de uso e a nota de permissão quando cabível. Os dois cortes de Startups e o Volta reabriram no Chrome com suas referências e os MP4 originais. A edição de uma nota ficou restrita à ficha correspondente. O ensaio usou URLs de teste, sem acessar páginas externas ou rodar montagem. Custo de API de US$ 0. Veja [[Estúdio de Vídeo]].

@@ -7,6 +7,7 @@ import {
 import { editorialRoles, SceneMaterialSearch, type EditorialRole, type SceneMaterial } from "./SceneMaterialSearch";
 import { SceneScriptEditor, type ScriptExcerpt } from "./SceneScriptEditor";
 import { SceneReviewHistory } from "./SceneReviewHistory";
+import { SceneReferenceSearch } from "./SceneReferenceSearch";
 import { reviewStatusLabel, type ReviewStatus, type SceneReviewContext } from "./sceneReviewModel";
 
 export type SceneEvidence = {
@@ -236,6 +237,9 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
         <details key={`references-${draft.id}`} ref={externalReferences} className="rounded border border-current/20 p-2"
           onInvalid={event => { event.currentTarget.open = true; }}>
           <summary className="cursor-pointer">Referências externas da ficha</summary>
+          <SceneReferenceSearch key={JSON.stringify([draft.materialGap, draft.editorialRole])}
+            root={root} gap={draft.materialGap ?? ""} role={draft.editorialRole ?? null} references={draft.externalReferences ?? []}
+            onAdd={item => setDraft(value => ({ ...value, externalReferences: [...(value.externalReferences ?? []), item] }))} />
           <SceneExternalReferenceFields items={draft.externalReferences ?? []}
             onChange={items => setDraft(value => ({ ...value, externalReferences: items }))} />
         </details>

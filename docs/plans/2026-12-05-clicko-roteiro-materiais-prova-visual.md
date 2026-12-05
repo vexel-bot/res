@@ -78,4 +78,8 @@ Os registros de Startups inicial (12–24 s), Startups releitura (13–23 s) e V
 
 ### Validação do cadastro de referências externas
 
-Uma busca sem resultado abriu o cadastro em cada uma das três fichas. As referências de teste recarregaram com URL, condição de uso e nota. Foi possível editar uma referência sem alterar as demais. Os três MP4 mantiveram seus intervalos e versões na Revisão de sequência. O Estúdio registrou os links como referências de consulta. O ensaio não acessou as URLs nem gerou vídeo. Custo de API de US$ 0. A busca externa automática permanece aberta.
+Uma busca sem resultado abriu o cadastro em cada uma das três fichas. As referências de teste recarregaram com URL, condição de uso e nota. Foi possível editar uma referência sem alterar as demais. Os três MP4 mantiveram seus intervalos e versões na Revisão de sequência. O Estúdio registrou os links como referências de consulta. O ensaio do cadastro manual não acessou as URLs nem gerou vídeo. Custo de API de US$ 0.
+
+### Validação da busca externa pelo Estúdio
+
+Na ficha de Startups inicial (12–24 s), a consulta padrão usou gráfico, comparação, resultados e unidade extraídos da lacuna. Os termos refinados retornaram um exemplo de gráfico comparativo. Na releitura (13–23 s), o catálogo devolveu um diagrama de teste para estudar a apresentação da hipótese. Em Volta (11–33 s), devolveu uma captura de histórico de revisão para estudar a forma como as alterações são exibidas. O Chrome reabriu as três fichas com os metadados reais e manteve a condição de uso como permissão a confirmar. O teste usou apenas a busca pública e a revisão dos MP4 existentes. Custo de API de US$ 0.

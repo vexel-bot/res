@@ -25,7 +25,7 @@ def _request(endpoint, params, deadline):
     try:
         with httpx.Client(timeout=min(20, remaining), follow_redirects=False) as client:
             with client.stream("GET", endpoint, params=params,
-                               headers={"User-Agent": "ClickoEditorialResearch/1.0 (local media editor)"}) as response:
+                               headers={"User-Agent": "ClickoEditorialResearch/1.0 (https://github.com/vexel-bot/res)"}) as response:
                 response.raise_for_status()
                 payload = bytearray()
                 for chunk in response.iter_bytes():
@@ -101,6 +101,18 @@ COMMONS_FORMATS = {
 }
 
 
+def commons_file_pages(query, deadline, *, reference_only=False):
+    params = {"action": "query", "format": "json", "formatversion": 2, "generator": "search",
+              "gsrsearch": query, "gsrnamespace": 6, "gsrlimit": 12, "prop": "imageinfo",
+              "iiprop": "url|mime|size|extmetadata", "iiurlwidth": 1600}
+    if reference_only:
+        params = {**params, "gsrlimit": 8, "iiprop": "mime|extmetadata",
+                  "iiextmetadatafilter": "LicenseShortName|LicenseUrl|Artist|ImageDescription"}
+        del params["iiurlwidth"]
+    data = _request(ENDPOINT, params, deadline)
+    return sorted(data.get("query", {}).get("pages", []), key=lambda item: item.get("index", 0))
+
+
 def public_images(db, workspace_id, user_id, query, deadline, *, provider="commons", diagnostics=None, kind="image"):
     if not isinstance(query, str) or not query.strip() or len(query) > 250:
         raise ValueError("craft_material_query_invalid")
@@ -117,11 +129,8 @@ def public_images(db, workspace_id, user_id, query, deadline, *, provider="commo
     if kind not in COMMONS_FORMATS:
         raise ValueError("craft_material_commons_kind_unavailable")
     media = {"image": "", "video": " filetype:video", "sound_effect": " filetype:audio", "music": " filetype:audio"}
-    params = {"action": "query", "format": "json", "formatversion": 2, "generator": "search",
-              "gsrsearch": query + media[kind], "gsrnamespace": 6, "gsrlimit": 12, "prop": "imageinfo",
-              "iiprop": "url|mime|size|extmetadata", "iiurlwidth": 1600}
     try:
-        data = _request(ENDPOINT, params, deadline)
+        pages = commons_file_pages(query + media[kind], deadline)
     except ValueError as exc:
         if str(exc) != "craft_material_public_search_unavailable" or kind != "image":
             raise
@@ -130,7 +139,7 @@ def public_images(db, workspace_id, user_id, query, deadline, *, provider="commo
                 "fallback": "nasa_metadata_only", "alternative": "Choose provider=openverse to search a different index; do not infer that urban materials do not exist."})
         return _nasa_images(db, workspace_id, user_id, query, deadline)
     result = []
-    for page in sorted(data.get("query", {}).get("pages", []), key=lambda item: item.get("index", 0)):
+    for page in pages:
         info = next(iter(page.get("imageinfo", [])), {})
         # Only formats verified by the current native media importer are eligible.
         if info.get("mime") not in COMMONS_FORMATS[kind]:
