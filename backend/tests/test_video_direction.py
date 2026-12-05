@@ -139,6 +139,49 @@ def test_real_preview_mix_and_revision_history(monkeypatch, tmp_path):
         assert client.get(positions_path, headers=auth).json()[card["id"]] == {
             "status": "cut", "startMs": 1234, "endMs": 1345,
         }
+        reviews_path = f"{root}/direction/scene-cards/{card['id']}/reviews"
+        review = {"id": str(uuid4()), "expectedRevision": doc["revision"], "clock": "cut", "evidence": evidence,
+                  "decision": "preserve", "observation": "A imagem sustenta a comparação.",
+                  "screenText": [{"startMs": 1234, "endMs": 1300, "text": "Resultado"}]}
+        assert client.post(reviews_path, headers=auth, json={
+            **review, "screenText": [{"startMs": 1233, "endMs": 1300, "text": "Fora da janela"}],
+        }).status_code == 422
+        saved_review = client.post(reviews_path, headers=auth, json=review)
+        assert saved_review.status_code == 200, saved_review.text
+        assert client.post(reviews_path, headers=auth, json=review).json()["id"] == saved_review.json()["id"]
+        assert client.post(reviews_path, headers=auth, json={**review, "observation": "Outra"}).status_code == 409
+        current_notes = client.get(reviews_path, headers=auth, params={"current_only": True}).json()["items"]
+        assert current_notes == [saved_review.json()]
+        assert current_notes[0]["status"] == "current" and current_notes[0]["evidence"] == evidence
+        assert client.get(reviews_path, headers=headers(module="create-video", client="foreign")).status_code == 404
+        with SessionLocal() as db:
+            asset = db.get(LibraryAsset, video_id)
+            asset.checksum_sha256 = "0" * 64
+            db.commit()
+        assert client.get(positions_path, headers=auth).json()[card["id"]]["reviewStatus"] == "material_changed"
+        assert client.post(reviews_path, headers=auth, json=review).status_code == 409
+        with SessionLocal() as db:
+            asset = db.get(LibraryAsset, video_id)
+            asset.checksum_sha256 = evidence["checksum"]
+            before_metadata = asset.object_metadata
+            asset.object_metadata = {**before_metadata, "usageRole": "reference_only"}
+            db.commit()
+        unavailable = client.get(reviews_path, headers=auth).json()["items"]
+        assert unavailable[0]["status"] == "unavailable" and unavailable[0]["screenText"] == review["screenText"]
+        with SessionLocal() as db:
+            asset = db.get(LibraryAsset, video_id)
+            asset.object_metadata = before_metadata
+            db.commit()
+        response = client.put(card_path, headers=auth, json={
+            "expectedRevision": doc["revision"], "card": {**card, "evidenceClock": "cut",
+                                                           "evidence": {**card["evidence"], "endMs": 1360}},
+        })
+        assert response.status_code == 200, response.text
+        doc = response.json()
+        assert client.get(positions_path, headers=auth).json()[card["id"]]["reviewStatus"] == "window_changed"
+        assert client.get(reviews_path, headers=auth, params={"current_only": True}).json()["items"] == []
+        original = client.get(reviews_path, headers=auth).json()["items"][0]
+        assert original["id"] == saved_review.json()["id"] and original["evidence"]["endMs"] == 1345
         card.pop("script")
         assembly = {"aspect": "1:1", "clips": [
             {"assetId": video_id, "startFrame": 0, "durationFrames": 150},

@@ -3,6 +3,8 @@ import { apiFetch } from "../../api";
 import type { StudioDocumentRecord } from "../../api/productApi";
 import { editorialRoles, SceneMaterialSearch, type EditorialRole, type SceneMaterial } from "./SceneMaterialSearch";
 import { SceneScriptEditor, type ScriptExcerpt } from "./SceneScriptEditor";
+import { SceneReviewHistory } from "./SceneReviewHistory";
+import { reviewStatusLabel, type ReviewStatus, type SceneReviewContext } from "./sceneReviewModel";
 
 export type SceneEvidence = {
   assetId: string;
@@ -25,9 +27,10 @@ type SceneCard = {
 };
 
 type FrameRange = { clipIndex: number; startFrame: number; endFrame: number; sourceStartFrame: number; sourceEndFrame: number };
-type Position = { status: "no_evidence" | "no_plan" | "no_match" | "stale_media" | "stale_plan" }
+type Position = ({ status: "no_evidence" | "no_plan" | "no_match" | "stale_media" | "stale_plan" }
   | { status: "cut"; startMs: number; endMs: number }
-  | { status: "mapped"; fps: number; occurrences: (FrameRange & { overlaps: FrameRange[] })[] };
+  | { status: "mapped"; fps: number; occurrences: (FrameRange & { overlaps: FrameRange[] })[] })
+  & { reviewStatus?: ReviewStatus };
 
 const seconds = (ms: number) => (ms / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 const ms = (text: string) => text.trim() ? Math.round(Number(text) * 1000) : NaN;
@@ -45,13 +48,14 @@ const errors: Record<string, string> = {
   scene_script_changed: "O trecho de roteiro mudou. Selecione a versão atual e salve novamente.",
 };
 
-export function VideoSceneCards({ root, document, videos, disabled, onSaved, onReview }: {
+export function VideoSceneCards({ root, document, videos, disabled, onSaved, onReview, reviewRefresh }: {
   root: string;
   document: StudioDocumentRecord;
   videos: { assetId: string; title: string }[];
   disabled: boolean;
   onSaved: (document: StudioDocumentRecord) => void;
-  onReview: (range: SceneEvidence) => void;
+  onReview: (range: SceneEvidence, scene: SceneReviewContext) => void;
+  reviewRefresh: number;
 }) {
   const stored = document.composition.narrative?.sceneCards as { schemaVersion?: number; items?: SceneCard[] } | undefined;
   const script = document.composition.narrative?.sceneScript as { schemaVersion?: number; items?: ScriptExcerpt[] } | undefined;
@@ -82,7 +86,7 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
       .then(items => { if (!controller.signal.aborted) setPositions({ revision, items }); })
       .catch(() => { if (!controller.signal.aborted) setPositionError("Não foi possível consultar as posições."); });
     return () => controller.abort();
-  }, [root, document.revision, cards.length]);
+  }, [root, document.revision, cards.length, reviewRefresh]);
 
   function load(card: SceneCard) {
     setDraft(card);
@@ -144,7 +148,8 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
         const evidence = card.evidence;
         const video = videos.find(item => item.assetId === evidence?.assetId);
         const latest = excerpts.find(item => item.id === card.script?.id);
-        const position = positions?.revision === document.revision ? positions.items[card.id] : undefined;
+        const previousPosition = positions?.items[card.id];
+        const position = positions?.revision === document.revision ? previousPosition : undefined;
         return <li key={card.id} className="space-y-1 rounded border border-current/20 p-2">
           <div className="flex flex-wrap items-center gap-2">
             <strong>{card.title}</strong>
@@ -153,12 +158,18 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
             </span>}
             <button type="button" className="underline" disabled={busy} onClick={() => load(card)}
               aria-label={`Editar ficha: ${card.title}`}>Editar</button>
-            {evidence && video && <button type="button" className="underline" onClick={() => onReview(evidence)}
+            {evidence && video && <button type="button" className="underline"
+              onClick={() => onReview(evidence, { id: card.id, title: card.title, clock: card.evidenceClock ?? "source" })}
               aria-label={`Revisar trecho: ${card.title}`}>Revisar trecho</button>}
           </div>
           {card.script && <p className="text-sm">Roteiro · {card.script.title} · v{card.script.version}
             {latest && latest.version !== card.script.version && ` · v${latest.version} disponível para revisar o vínculo`}</p>}
           {position && <ScenePosition position={position} />}
+          {position?.reviewStatus && position.reviewStatus !== "current" &&
+            <p role="status" className="font-medium">{reviewStatusLabel[position.reviewStatus]}</p>}
+          {previousPosition?.reviewStatus &&
+            <SceneReviewHistory root={root} cardId={card.id} revision={document.revision} refresh={reviewRefresh} />
+          }
         </li>;
       })}
     </ul>}

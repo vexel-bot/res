@@ -3,6 +3,7 @@ import { apiFetch, apiFetchBlob } from "../../api";
 import { saveDownload } from "../shared/ProjectFiles";
 import { VideoSequenceReview } from "./VideoSequenceReview";
 import { VideoSceneCards, type SceneEvidence } from "./VideoSceneCards";
+import type { SceneReviewContext } from "./sceneReviewModel";
 import type { StudioDocumentRecord } from "../../api/productApi";
 
 type Cue = { clipIndex: number; kind: "voice" | "reading"; label: string; startFrame: number; endFrame: number; startMs?: number; endMs?: number };
@@ -86,7 +87,8 @@ export function VideoDirectionPanel({ document, plan, materials, reviewMaterials
   const { documentId, revision } = document;
   const root = `/api/v1/studios/v1/video/documents/${encodeURIComponent(documentId)}/direction`;
   const [history, setHistory] = React.useState<History>();
-  const [review, setReview] = React.useState<{ count: number; range: SceneEvidence }>();
+  const [review, setReview] = React.useState<{ count: number; range: SceneEvidence; scene: SceneReviewContext }>();
+  const [reviewRefresh, setReviewRefresh] = React.useState(0);
   const [older, setOlder] = React.useState<Revision[]>([]);
   const [cursor, setCursor] = React.useState<string>();
   const [cues, setCues] = React.useState<Cue[]>([]);
@@ -179,8 +181,11 @@ export function VideoDirectionPanel({ document, plan, materials, reviewMaterials
       onDocument(saved);
       if (saved.assets.length !== document.assets.length) onMaterial();
     }}
-      onReview={range => setReview(previous => ({ count: (previous?.count ?? 0) + 1, range }))} />
-    <VideoSequenceReview key={review?.count ?? 0} root={root} videos={reviewMaterials} initialRange={review?.range} />
+      reviewRefresh={reviewRefresh}
+      onReview={(range, scene) => setReview(previous => ({ count: (previous?.count ?? 0) + 1, range, scene }))} />
+    <VideoSequenceReview key={review?.count ?? 0} root={root} videos={reviewMaterials}
+      initialRange={review?.range} scene={review?.scene} revision={revision}
+      onSaved={() => setReviewRefresh(value => value + 1)} />
     {error && <p role="alert">{error}</p>}
     <div className="flex flex-wrap items-end gap-3">
       <label className="grid gap-1">Material para analisar

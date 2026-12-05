@@ -71,3 +71,7 @@ No Chrome, três consultas recuperaram o intervalo esperado em primeiro lugar. E
 No Chrome, os dois cortes de Startups e o Volta foram ligados a trechos de roteiro e reabertos nos intervalos 12–24 s, 13–23 s e 11–33 s dos MP4 existentes. A releitura foi conferida aos 15,50 s, 17,50 s e 18,50 s. A revisão do trecho de roteiro criou a versão 2. A ficha permaneceu vinculada à versão 1 até a seleção explícita da versão 2.
 
 No rascunho, a evidência de 13–23 s da releitura ocupou os quadros 105–405, com sobreposição do plano anterior entre 105 e 120. Após a reordenação, a mesma evidência passou a 0–300. A posição recalculada e o roteiro vinculado reabriram no projeto. A validação usou os arquivos existentes e um plano salvo em JSON, sem processamento de montagem. Custo de API de US$ 0.
+
+### Validação das observações da revisão
+
+Os registros de Startups inicial (12–24 s), Startups releitura (13–23 s) e Volta (11–33 s) reabriram depois de recarregar o projeto. Cada registro guardou a ficha, o SHA-256 do MP4, o parecer e as marcações de texto. Ao vincular o corte inicial no mesmo intervalo de 13–23 s da releitura, o Estúdio mostrou o aviso de mudança e abriu uma revisão separada, com a anterior preservada no histórico. O ensaio conferiu os originais e usou US$ 0 de API. A pesquisa de fontes externas permanece aberta.

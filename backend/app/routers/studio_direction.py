@@ -5,14 +5,16 @@ from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query
 from fastapi.responses import Response
+from pydantic import UUID4
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..database import get_db
 from ..domain.studios.contracts import AssetReferenceV1, CreativeDocumentV1, ReplaceStudioDocumentRequest, SHA256_PATTERN
 from ..domain.studios.scene_cards import (
-    AssemblyDraft, EditorialRole, SaveAssemblyDraft, SaveSceneCard, SaveScriptExcerpt, SceneCard, SceneCards,
+    AssemblyDraft, EditorialRole, SaveAssemblyDraft, SaveSceneCard, SaveSceneReview, SaveScriptExcerpt, SceneCard, SceneCards,
     SceneEvidence, SceneScript, ScriptExcerpt, VideoPlanningPatch,
 )
 from ..domain.studios.video_direction import DirectionRequest
@@ -21,7 +23,7 @@ from ..providers.studios import direction_scene, direction_templates, sequence_r
 from ..providers.studios.media_runtime import resolve_tool
 from ..security import get_current_user
 from ..services.studios import video_direction as direction
-from ..services.studios import scene_materials, scene_positions
+from ..services.studios import scene_materials, scene_positions, scene_review_records
 from ..services.studios.compatibility import record_to_contract
 from ..services.studios.kernel import replace_document
 from ..services.object_storage import get_object_storage, sha256_file
@@ -185,11 +187,106 @@ def save_assembly_draft(document_id: str, data: SaveAssemblyDraft,
 @router.get("/scene-positions")
 def read_scene_positions(document_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     record = owned_document(db, user.id, document_id)
-    narrative = record_to_contract(record).composition.narrative
+    contract = record_to_contract(record)
+    narrative = contract.composition.narrative
     cards = SceneCards.model_validate(narrative.get("sceneCards", {}))
     draft = AssemblyDraft.model_validate(narrative["assemblyDraft"]) if narrative.get("assemblyDraft") else None
-    checksums = {key: asset.checksum_sha256 for key, asset in direction.project_assets(db, record).items()}
-    return {str(card.id): scene_positions.positions(card, draft, checksums) for card in cards.items}
+    assets = direction.project_assets(db, record)
+    checksums = {key: asset.checksum_sha256 for key, asset in assets.items()}
+    latest = scene_review_records.latest(db, document_id)
+    restricted = scene_materials.restricted_asset_ids(contract)
+    positions = {}
+    for card in cards.items:
+        key = str(card.id)
+        positions[key] = scene_positions.positions(card, draft, checksums)
+        if key in latest:
+            positions[key]["reviewStatus"] = scene_review_records.status(latest[key], card, assets, restricted)
+    return positions
+
+
+@router.get("/scene-cards/{card_id}/reviews")
+def list_scene_reviews(document_id: str, card_id: UUID4, before: str | None = None, current_only: bool = False,
+                       db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    record = owned_document(db, user.id, document_id)
+    contract = record_to_contract(record)
+    card = next((item for item in SceneCards.model_validate(contract.composition.narrative.get("sceneCards", {})).items
+                 if item.id == card_id), None)
+    statement = scene_review_records.reviews(document_id).where(scene_review_records.CARD_ID == str(card_id))
+    if current_only:
+        if not card or not card.evidence:
+            return {"items": [], "next": None}
+        saved_evidence = VideoDirectionRevision.input_snapshot["evidence"]
+        statement = statement.where(
+            saved_evidence["assetId"].as_string() == card.evidence.asset_id,
+            saved_evidence["checksum"].as_string() == card.evidence.checksum,
+            saved_evidence["startMs"].as_integer() == card.evidence.start_ms,
+            saved_evidence["endMs"].as_integer() == card.evidence.end_ms,
+            VideoDirectionRevision.input_snapshot["clock"].as_string() == card.evidence_clock,
+        )
+    if before:
+        cursor = db.scalar(statement.where(VideoDirectionRevision.id == before))
+        if not cursor:
+            raise HTTPException(404, detail={"code": "scene_review_not_found"})
+        statement = statement.where((VideoDirectionRevision.created_at < cursor.created_at) | (
+            (VideoDirectionRevision.created_at == cursor.created_at) & (VideoDirectionRevision.id < cursor.id)
+        ))
+    rows = db.scalars(statement.order_by(VideoDirectionRevision.created_at.desc(), VideoDirectionRevision.id.desc()).limit(31)).all()
+    assets = direction.project_assets(db, record)
+    restricted = scene_materials.restricted_asset_ids(contract)
+    return {"items": [scene_review_records.view(row, card, assets, restricted) for row in rows[:30]],
+            "next": rows[29].id if len(rows) > 30 else None}
+
+
+@router.post("/scene-cards/{card_id}/reviews")
+def save_scene_review(document_id: str, card_id: UUID4, data: SaveSceneReview,
+                      db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    record, current = planning_document(db, user, document_id, data.expected_revision)
+    cards = SceneCards.model_validate(current.composition.narrative.get("sceneCards", {}))
+    card = next((item for item in cards.items if item.id == card_id), None)
+    if not card or card.evidence != data.evidence or card.evidence_clock != data.clock:
+        raise HTTPException(409, detail={"code": "scene_review_evidence_changed"})
+    assets = direction.project_assets(db, record)
+    restricted = scene_materials.restricted_asset_ids(current)
+    asset = assets.get(data.evidence.asset_id)
+    if not asset or scene_materials.video_access(asset, assets, restricted) != "linked":
+        raise HTTPException(409, detail={"code": "scene_review_material_unavailable"})
+    try:
+        with get_object_storage(asset.storage_backend).materialize(asset.storage_key) as source:
+            if asset.checksum_sha256 != data.evidence.checksum or sha256_file(source) != data.evidence.checksum:
+                raise HTTPException(409, detail={"code": "direction_material_changed"})
+    except (OSError, ValueError) as error:
+        raise HTTPException(409, detail={"code": "scene_review_material_unavailable"}) from error
+
+    db.refresh(record, with_for_update=True)
+    if record.revision != data.expected_revision:
+        raise HTTPException(409, detail={"code": "studio_document_conflict"})
+    db.refresh(asset)
+    if asset.lifecycle_status != "active" or not asset.storage_key or scene_materials.video_access(asset, assets, restricted) != "linked":
+        raise HTTPException(409, detail={"code": "scene_review_material_unavailable"})
+    if asset.checksum_sha256 != data.evidence.checksum:
+        raise HTTPException(409, detail={"code": "direction_material_changed"})
+
+    snapshot = {"cardId": str(card_id), "evidence": data.evidence.model_dump(by_alias=True),
+                "clock": card.evidence_clock, "materialTitle": asset.title}
+    result = data.model_dump(by_alias=True, exclude={"id", "expected_revision", "evidence", "clock"})
+    request_key = "scene-review:" + str(data.id)
+    statement = scene_review_records.reviews(document_id).where(VideoDirectionRevision.request_key == request_key)
+    row = db.scalar(statement)
+    if not row:
+        row = VideoDirectionRevision(document_id=document_id, document_revision=record.revision,
+            request_key=request_key, operation=scene_review_records.OPERATION, status="succeeded",
+            input_snapshot=snapshot, result=result)
+        db.add(row)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            row = db.scalar(statement)
+            if not row:
+                raise
+    if any(row.input_snapshot[key] != snapshot[key] for key in ("cardId", "evidence", "clock")) or row.result != result:
+        raise HTTPException(409, detail={"code": "scene_review_request_conflict"})
+    return scene_review_records.view(row, card, assets, restricted)
 
 
 @router.get("/scene-materials")
@@ -216,7 +313,8 @@ def revision_for(db, document, revision_id):
 @router.get("")
 def history(document_id: str, before: str | None = None, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     document = owned_document(db, user.id, document_id)
-    query = select(VideoDirectionRevision).where(VideoDirectionRevision.document_id == document_id)
+    query = select(VideoDirectionRevision).where(VideoDirectionRevision.document_id == document_id,
+                                                VideoDirectionRevision.operation != scene_review_records.OPERATION)
     if before:
         cursor = revision_for(db, document, before)
         query = query.where((VideoDirectionRevision.created_at < cursor.created_at) | (

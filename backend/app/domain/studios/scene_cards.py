@@ -8,6 +8,7 @@ from .video_direction import SceneCue
 
 EditorialRole = Literal["contexto", "acao", "comparacao", "consequencia", "revelacao", "retorno"]
 EvidenceClock = Literal["source", "cut"]
+ReviewDecision = Literal["preserve", "reconsider", "insufficient"]
 
 
 class SceneEvidenceWindow(StudioContract):
@@ -95,6 +96,31 @@ class SaveSceneCard(StudioContract):
     card: SceneCardInput
     attach_from_library: bool = False
     candidate_checksum: str | None = Field(default=None, pattern=SHA256_PATTERN)
+
+
+class SceneScreenText(StudioContract):
+    start_ms: int = Field(ge=0)
+    end_ms: int = Field(gt=0)
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+class SaveSceneReview(StudioContract):
+    id: UUID4
+    expected_revision: int = Field(ge=1)
+    evidence: SceneEvidence
+    clock: EvidenceClock = "source"
+    screen_text: list[SceneScreenText] = Field(default_factory=list, max_length=100)
+    observation: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] = ""
+    decision: ReviewDecision | None = None
+
+    @model_validator(mode="after")
+    def validate_review(self):
+        if not self.screen_text and not self.observation and self.decision is None:
+            raise ValueError("scene_review_empty")
+        if any(not self.evidence.start_ms <= note.start_ms < note.end_ms <= self.evidence.end_ms
+               for note in self.screen_text):
+            raise ValueError("scene_review_annotation_outside_window")
+        return self
 
 
 class VideoPlanningPatch(StudioContract):

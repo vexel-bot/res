@@ -2,6 +2,10 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 05/12/2026 · Observações da revisão por versão do material
+
+A ficha guarda parecer, comentário e textos em cena com a versão do arquivo e o intervalo usado na revisão. No Chrome, os dois cortes de Startups e o Volta recuperaram as observações depois de reabrir o projeto. Ao substituir a releitura pelo corte inicial nos mesmos 13–23 s, o Estúdio avisou sobre a mudança, manteve a observação anterior no histórico e abriu a nova revisão com os campos vazios. As duas observações permaneceram acessíveis após salvar. Gasto de API de US$ 0. Veja [[Estúdio de Vídeo]].
+
 ## 05/12/2026 · Roteiro e posições da ficha na montagem
 
 A ficha guarda o ID, a versão e o texto do trecho de roteiro vinculado. Alterar o trecho sinaliza uma versão nova sem substituir a leitura anterior da ficha. O Estúdio localizou os dois cortes de Startups e o Volta pelos tempos de seus MP4 e conferiu a projeção de um rascunho de montagem com recorte, fusão e reordenação. O rascunho reabriu no projeto. Gasto de API de US$ 0. Veja [[Estúdio de Vídeo]].

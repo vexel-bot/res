@@ -2,8 +2,11 @@ import React from "react";
 import { apiFetch, apiFetchBlob } from "../../api";
 import { saveDownload } from "../shared/ProjectFiles";
 import type { SceneEvidence } from "./VideoSceneCards";
+import {
+  decisionLabel, sameEvidence, type ReviewDecision, type ReviewText, type SceneReview,
+  type SceneReviewContext, type SceneReviewHistoryPage,
+} from "./sceneReviewModel";
 
-type TextCue = { startMs: number; endMs: number; text: string };
 type Level = { startMs: number; endMs: number; rmsDbfs: number };
 type Report = {
   assetId: string;
@@ -12,26 +15,29 @@ type Report = {
   endMs: number;
   hasAudio: boolean;
   levels: Level[];
-  analysis: { words: TextCue[]; speechStatus: string } | null;
+  analysis: { words: ReviewText[]; speechStatus: string } | null;
 };
 
 const time = (ms: number) => (ms / 1000).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const milliseconds = (seconds: string) => seconds.trim() ? Math.round(Number(seconds) * 1000) : NaN;
 const contains = (range: { startMs: number; endMs: number }, ms: number) => range.startMs <= ms && ms < range.endMs;
 
-export function VideoSequenceReview({ root, videos, initialRange }: {
+export function VideoSequenceReview({ root, videos, initialRange, scene, revision, onSaved }: {
   root: string; videos: { assetId: string; title: string }[]; initialRange?: SceneEvidence;
+  scene?: SceneReviewContext; revision: number; onSaved: () => void;
 }) {
   const [assetId, setAssetId] = React.useState(initialRange?.assetId ?? "");
   const [start, setStart] = React.useState(String((initialRange?.startMs ?? 0) / 1000));
   const [end, setEnd] = React.useState(String((initialRange?.endMs ?? 10_000) / 1000));
   const [report, setReport] = React.useState<Report>();
+  const [savedReview, setSavedReview] = React.useState<SceneReview>();
   const [error, setError] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const summary = React.useRef<HTMLElement>(null);
   const startMs = milliseconds(start);
   const endMs = milliseconds(end);
   const current = report?.assetId === assetId && report.startMs === startMs && report.endMs === endMs;
+  const reviewPath = scene ? `${root}/scene-cards/${encodeURIComponent(scene.id)}/reviews` : undefined;
 
   const load = React.useCallback(async (range: Omit<SceneEvidence, "checksum"> & { checksum?: string }, signal?: AbortSignal) => {
     setBusy(true);
@@ -39,10 +45,20 @@ export function VideoSequenceReview({ root, videos, initialRange }: {
     const query = new URLSearchParams({ asset_id: range.assetId, start_ms: String(range.startMs), end_ms: String(range.endMs) });
     if (range.checksum) query.set("expected_checksum", range.checksum);
     try {
-      setReport(await apiFetch<Report>(root + "/sequence-review?" + query, { signal }));
+      const evidence = await apiFetch<Report>(root + "/sequence-review?" + query, { signal });
+      const history = reviewPath && initialRange && sameEvidence(initialRange, evidence)
+        ? await apiFetch<SceneReviewHistoryPage>(reviewPath + "?current_only=true", { signal }) : undefined;
+      if (!signal?.aborted) {
+        setSavedReview(history?.items.find(item => item.status === "current" && sameEvidence(item.evidence, evidence)));
+        setReport(evidence);
+      }
     } catch (cause) {
       if (signal?.aborted) return;
       const code = cause instanceof Error ? cause.message : "";
+      if (code === "direction_material_changed") {
+        setReport(undefined);
+        setSavedReview(undefined);
+      }
       setError(code === "sequence_invalid_window"
         ? "Escolha um trecho de até 30 segundos dentro da duração do vídeo."
         : code === "direction_material_changed" ? "O arquivo mudou desde que o trecho foi vinculado à ficha."
@@ -50,7 +66,7 @@ export function VideoSequenceReview({ root, videos, initialRange }: {
     } finally {
       if (!signal?.aborted) setBusy(false);
     }
-  }, [root]);
+  }, [root, reviewPath, initialRange]);
 
   React.useEffect(() => {
     if (!initialRange) return;
@@ -83,11 +99,16 @@ export function VideoSequenceReview({ root, videos, initialRange }: {
       </button>
     </form>
     {error && <p role="alert">{error}</p>}
-    {current && <SequencePlayback key={[assetId, startMs, endMs].join(":")} report={report} />}
+    {current && <SequencePlayback key={[assetId, startMs, endMs, report.checksum, savedReview?.id].join(":")} report={report}
+      initialReview={savedReview} scene={scene && initialRange && sameEvidence(initialRange, report) ? scene : undefined}
+      reviewPath={reviewPath} revision={revision} onSaved={onSaved} />}
   </details>;
 }
 
-function SequencePlayback({ report }: { report: Report }) {
+function SequencePlayback({ report, initialReview, scene, reviewPath, revision, onSaved }: {
+  report: Report; initialReview?: SceneReview; scene?: SceneReviewContext; reviewPath?: string;
+  revision: number; onSaved: () => void;
+}) {
   const { assetId, startMs, endMs } = report;
   const player = React.useRef<HTMLVideoElement>(null);
   const [url, setUrl] = React.useState("");
@@ -95,7 +116,16 @@ function SequencePlayback({ report }: { report: Report }) {
   const [playing, setPlaying] = React.useState(false);
   const [position, setPosition] = React.useState(startMs);
   const [error, setError] = React.useState("");
-  const [notes, setNotes] = React.useState<TextCue[]>([]);
+  const [notes, setNotes] = React.useState<ReviewText[]>(initialReview?.screenText ?? []);
+  const [observation, setObservation] = React.useState(initialReview?.observation ?? "");
+  const [decision, setDecision] = React.useState<ReviewDecision | "">(initialReview?.decision ?? "");
+  const [saved, setSaved] = React.useState(initialReview ? JSON.stringify({
+    screenText: initialReview.screenText, observation: initialReview.observation, decision: initialReview.decision,
+  }) : "");
+  const [reviewMessage, setReviewMessage] = React.useState("");
+  const [reviewError, setReviewError] = React.useState("");
+  const [saving, setSaving] = React.useState(false);
+  const attempt = React.useRef<{ id: string; signature: string } | undefined>(undefined);
   const [noteStart, setNoteStart] = React.useState(String(startMs / 1000));
   const [noteEnd, setNoteEnd] = React.useState(String(endMs / 1000));
   const [text, setText] = React.useState("");
@@ -147,16 +177,46 @@ function SequencePlayback({ report }: { report: Report }) {
   function addNote(event: React.FormEvent) {
     event.preventDefault();
     const cue = { startMs: milliseconds(noteStart), endMs: milliseconds(noteEnd), text: text.trim() };
-    if (cue.text && cue.startMs >= startMs && cue.endMs > cue.startMs && cue.endMs <= endMs) {
+    if (notes.length < 100 && cue.text && cue.startMs >= startMs && cue.endMs > cue.startMs && cue.endMs <= endMs) {
       setNotes(items => [...items, cue].sort((a, b) => a.startMs - b.startMs));
       setText("");
+    }
+  }
+
+  const observations = { screenText: notes, observation: observation.trim(), decision: decision || null };
+  const signature = JSON.stringify(observations);
+  async function saveObservations(event: React.FormEvent) {
+    event.preventDefault();
+    if (!scene || !reviewPath || saving || saved === signature) return;
+    setSaving(true);
+    setReviewError("");
+    setReviewMessage("");
+    if (attempt.current?.signature !== signature) attempt.current = { id: crypto.randomUUID(), signature };
+    try {
+      await apiFetch<SceneReview>(reviewPath, { method: "POST", body: JSON.stringify({
+        id: attempt.current.id, expectedRevision: revision, clock: scene.clock,
+        evidence: { assetId, startMs, endMs, checksum: report.checksum }, ...observations,
+      }) });
+      setSaved(signature);
+      attempt.current = undefined;
+      setReviewMessage("Observações salvas na ficha.");
+      onSaved();
+    } catch (cause) {
+      const code = cause instanceof Error ? cause.message : "";
+      setReviewError(code === "direction_material_changed" || code === "scene_review_evidence_changed"
+        ? "O material ou o intervalo mudou. Abra novamente a revisão pela ficha."
+        : code === "scene_review_material_unavailable" ? "O material da ficha está indisponível para revisão."
+          : code === "studio_document_conflict" ? "O projeto mudou. Reabra a ficha atual antes de salvar."
+            : "Não foi possível salvar as observações.");
+    } finally {
+      setSaving(false);
     }
   }
 
   const level = report.levels.find(item => contains(item, position));
   const words = report.analysis?.words.filter(word => contains(word, position)) ?? [];
   const visible = notes.filter(note => contains(note, position));
-  const canAdd = text.trim() && milliseconds(noteStart) >= startMs && milliseconds(noteEnd) <= endMs
+  const canAdd = notes.length < 100 && text.trim() && milliseconds(noteStart) >= startMs && milliseconds(noteEnd) <= endMs
     && milliseconds(noteEnd) > milliseconds(noteStart);
   return <section aria-label="Imagem, texto e som da sequência" className="space-y-3">
     {error && <p role="alert">{error}</p>}
@@ -203,6 +263,7 @@ function SequencePlayback({ report }: { report: Report }) {
       </label>
       <button type="submit" disabled={!canAdd}>Anotar texto</button>
     </form>
+    {notes.length === 100 && <p role="status">Limite de 100 anotações nesta revisão.</p>}
     {notes.length > 0 && <ul className="space-y-1">{notes.map((note, index) =>
       <li key={index} className="flex gap-3">
         <button type="button" disabled={!ready} className="underline" onClick={() => seek(note.startMs)}>
@@ -212,7 +273,27 @@ function SequencePlayback({ report }: { report: Report }) {
         <button type="button" aria-label={`Remover texto: ${note.text}`}
           onClick={() => setNotes(items => items.filter((_, i) => i !== index))}>Remover</button>
       </li>)}</ul>}
-    <button type="button" onClick={() => saveDownload(new Blob([JSON.stringify({ ...report, screenText: notes }, null, 2)],
+    {scene && <form className="grid max-w-2xl gap-2 border-t border-current/20 pt-3" onSubmit={event => void saveObservations(event)}>
+      <p className="text-sm">Ficha · {scene.title}</p>
+      <label className="grid gap-1">Observação editorial
+        <textarea rows={3} maxLength={2000} value={observation} onChange={event => setObservation(event.target.value)} />
+      </label>
+      <label className="grid gap-1">Parecer da revisão
+        <select aria-label="Parecer da revisão" value={decision} onChange={event => setDecision(event.target.value as ReviewDecision | "")}>
+          <option value="">A definir</option>
+          {Object.entries(decisionLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </label>
+      <button type="submit" className="justify-self-start" disabled={saving || saved === signature || !ready
+        || !(observations.observation || decision || notes.length)}>
+        {saving ? "Salvando observações…" : "Salvar observações na ficha"}
+      </button>
+      {reviewMessage && <p role="status">{reviewMessage}</p>}
+      {reviewError && <p role="alert">{reviewError}</p>}
+    </form>}
+    <button type="button" onClick={() => saveDownload(new Blob([JSON.stringify({ ...report, ...observations,
+      ...(scene ? { cardId: scene.id, clock: scene.clock } : {}),
+    }, null, 2)],
       { type: "application/json" }), "revisao-de-sequencia.json")}>Baixar revisão em JSON</button>
   </section>;
 }
