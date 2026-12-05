@@ -20,3 +20,7 @@ timeline interchange and shot-boundary evidence without copying any of them into
 ## Busca de materiais por função editorial
 
 `scene-material-search-pt-br.v1.json` guarda seis anotações de trechos observados em Sol, Startups e Volta e dez consultas com gabarito editorial. Um acerto exige que pelo menos um dos trechos úteis apareça entre os cinco primeiros, com minutagem e condição de vínculo. As consultas sem material mostram quando a busca deixa a lacuna aberta. O teste `test_labeled_scene_material_search_keeps_useful_timed_results` exercita a API com as mesmas anotações, sem precisar dos arquivos de mídia.
+
+## Primeira exibição
+
+[O protocolo de Startups e Volta](primeira-exibicao.md) descreve a coleta, o mapa das quatro ordens e os critérios para ler as respostas. [A página local](primeira-exibicao.html) recebe os três MP4 originais em `media/` com os nomes que constam do protocolo. Ela registra o relato espontâneo antes das perguntas sobre a evidência e exporta as respostas em JSON. Os arquivos de vídeo e as respostas ficam fora do repositório.

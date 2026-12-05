@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Primeira exibição</title>
+  <style>
+    :root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; background: #111518; color: #f8f6ef; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(100% - 2rem, 42rem); margin: clamp(2rem, 9vh, 6rem) auto; }
+    h1, h2 { line-height: 1.13; }
+    h1 { font-size: clamp(2rem, 6vw, 3.2rem); margin: 0 0 1.25rem; }
+    p { margin: 0 0 1.25rem; }
+    label { display: grid; gap: .4rem; margin-bottom: 1rem; }
+    button, select, textarea { font: inherit; border-radius: .45rem; }
+    textarea, select { color: inherit; background: #191f23; border: 1px solid #656f75; padding: .65rem; }
+    textarea { width: 100%; resize: vertical; }
+    button { background: #eff9bf; color: #162009; border: 0; font-weight: 650; padding: .65rem 1.1rem; cursor: pointer; }
+    button:disabled { opacity: .55; cursor: default; }
+    :focus-visible { outline: 3px solid #bce7ff; outline-offset: 3px; }
+    video { display: block; height: min(61vh, 43rem); max-width: 100%; background: #090c0e; margin: .8rem auto; border-radius: .5rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+    .muted { color: #ccd1cc; }
+    .error { color: #ffd0c6; margin-top: .75rem; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<main>
+  <h1 id="title" tabindex="-1">Primeira exibição</h1>
+  <form id="setup">
+    <p>Você verá dois vídeos curtos. Assista com som e responda com suas palavras logo após cada um. Se algo ficou em aberto, conte o que faltou.</p>
+    <label for="session">Código da sessão
+      <select id="session" aria-label="Código da sessão" required>
+        <option value="">Selecione o código informado pela equipe</option>
+        <option>01</option><option>02</option><option>03</option><option>04</option>
+      </select>
+    </label>
+    <p class="muted">As respostas ficam neste navegador durante a sessão. Ao terminar, você pode baixar o arquivo para entregar à equipe.</p>
+    <button>Começar</button>
+  </form>
+  <section id="presentation" hidden aria-labelledby="title">
+    <p id="prompt" class="muted">Assista com som. As perguntas aparecem ao final.</p>
+    <video id="player" playsinline preload="metadata" disablepictureinpicture aria-label="Vídeo desta etapa"></video>
+    <div class="actions">
+      <button id="play" type="button">Reproduzir</button>
+      <button id="pause" type="button" hidden>Pausar</button>
+    </div>
+    <p id="playerError" class="error" role="alert" hidden></p>
+  </section>
+  <form id="recall" hidden>
+    <label>Como você contaria o que aconteceu neste vídeo para alguém que acabou de chegar?
+      <textarea id="spontaneous" rows="5" maxlength="1200" required></textarea>
+    </label>
+    <button>Continuar</button>
+  </form>
+  <form id="detail" hidden>
+    <label><span id="detailQuestion"></span><textarea id="answer" rows="3" maxlength="1200" required></textarea></label>
+    <label>Que imagem, texto ou momento fez você chegar a essa leitura?
+      <textarea id="evidence" rows="3" maxlength="1200" required></textarea>
+    </label>
+    <label for="seen">Você já tinha visto este corte antes da sessão?
+      <select id="seen" aria-label="Você já tinha visto este corte antes da sessão?" required>
+        <option value="">Selecione</option><option value="no">Não</option><option value="yes">Sim</option>
+        <option value="uncertain">Não tenho certeza</option>
+      </select>
+    </label>
+    <button>Salvar resposta</button>
+  </form>
+  <section id="done" hidden>
+    <p>As duas respostas estão prontas. Baixe o arquivo e entregue à pessoa responsável pela sessão.</p>
+    <button id="download" type="button">Baixar minhas respostas</button>
+  </section>
+</main>
+<script>
+  const sequences = { "01": ["x1", "x3"], "02": ["x3", "x2"], "03": ["x2", "x3"], "04": ["x3", "x1"] };
+  const get = id => document.getElementById(id);
+  const video = get("player");
+  const testMode = new URLSearchParams(location.search).get("ensaio") === "1";
+  const experiment = { schemaVersion: 1, mode: testMode ? "ensaio_tecnico" : "participante", sessionId: crypto.randomUUID(), session: "", answers: [] };
+  const pages = ["setup", "presentation", "recall", "detail", "done"];
+  let stimulus;
+  let playback;
+
+  function show(id, title) {
+    for (const page of pages) get(page).hidden = page !== id;
+    get("title").textContent = title;
+    get("title").focus();
+  }
+
+  function showClip() {
+    const index = experiment.answers.length;
+    stimulus = sequences[experiment.session][index];
+    playback = { pauses: 0, durationMs: 0, spontaneous: "" };
+    get("recall").reset();
+    get("detail").reset();
+    get("playerError").hidden = true;
+    get("play").disabled = false;
+    get("play").hidden = false;
+    get("play").textContent = "Reproduzir";
+    get("pause").hidden = true;
+    video.src = `media/${stimulus}.mp4`;
+    show("presentation", `Vídeo ${index + 1} de 2`);
+  }
+
+  get("setup").addEventListener("submit", event => {
+    event.preventDefault();
+    experiment.session = get("session").value;
+    showClip();
+  });
+
+  function revealError() {
+    get("playerError").textContent = "Não foi possível reproduzir. Confira se a pasta media está ao lado desta página e tente de novo.";
+    get("playerError").hidden = false;
+    get("play").disabled = false;
+  }
+
+  get("play").addEventListener("click", async () => {
+    get("play").disabled = true;
+    get("playerError").hidden = true;
+    try {
+      if (video.error) video.load();
+      await video.play();
+      get("play").hidden = true;
+      get("pause").hidden = false;
+      get("pause").focus();
+    } catch {
+      revealError();
+    }
+  });
+  get("pause").addEventListener("click", () => video.pause());
+  video.addEventListener("error", revealError);
+  video.addEventListener("pause", () => {
+    if (get("presentation").hidden || video.ended || get("pause").hidden) return;
+    playback.pauses += 1;
+    get("pause").hidden = true;
+    get("play").disabled = false;
+    get("play").hidden = false;
+    get("play").textContent = "Retomar";
+  });
+  video.addEventListener("ended", () => {
+    playback.durationMs = Math.round(video.duration * 1000);
+    show("recall", "O que você entendeu?");
+  });
+
+  function response(id) {
+    const field = get(id);
+    const answer = field.value.trim();
+    if (!answer) {
+      field.value = "";
+      field.reportValidity();
+    }
+    return answer;
+  }
+
+  get("recall").addEventListener("submit", event => {
+    event.preventDefault();
+    const answer = response("spontaneous");
+    if (!answer) return;
+    playback.spontaneous = answer;
+    get("detailQuestion").textContent = stimulus === "x3"
+      ? "O que a pessoa tentou fazer e o que aconteceu no final?"
+      : "Que diferenças você notou entre as tentativas? O que dá para concluir sobre o resultado?";
+    show("detail", "O que sustentou sua leitura?");
+  });
+
+  get("detail").addEventListener("submit", event => {
+    event.preventDefault();
+    const detail = response("answer");
+    const evidence = response("evidence");
+    if (!detail || !evidence) return;
+    experiment.answers.push({ stimulus, ...playback, detail, evidence, seenBefore: get("seen").value });
+    if (experiment.answers.length < 2) showClip();
+    else show("done", "Sessão concluída");
+  });
+
+  get("download").addEventListener("click", () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(experiment, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${experiment.mode}-${experiment.sessionId}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+</script>
+</body>
+</html>

@@ -105,3 +105,7 @@ A ordem dos planos de Startups foi alterada pelo backend e voltou a aparecer no 
 As mesmas dez consultas foram executadas antes e depois do ajuste, com seis anotações manuais sobre os originais. Um resultado contou como útil quando apresentou um intervalo previsto no gabarito e disponível para vínculo. A busca passou de 5/8 para 8/8 nos cinco primeiros resultados. Os oito acertos finais apareceram na primeira posição. Os ganhos foram nas consultas por perguntas e hipóteses, orçamentos vazios e envelope acumulado. Dos dois casos sem material, um retornou vazio e o outro trouxe o documento de Volta ao pedir uma assinatura eletrônica. Esse falso positivo ficou registrado para avaliar a busca em amostra maior. Nenhum resultado entre os cinco primeiros veio sem intervalo nesta rodada. [Consultas e gabarito](../../benchmarks/studios/editing/scene-material-search-pt-br.v1.json).
 
 O Estúdio deixou de exibir a consulta dos planos. O backend de direção continuou devolvendo os três planos de Startups com suas posições. O ensaio usou os MP4 existentes e custou US$ 0 de API.
+
+### Preparação da primeira exibição
+
+O [protocolo de coleta](../../benchmarks/studios/editing/primeira-exibicao.md) alterna a ordem de uma versão de Startups e de Volta para cada sessão. A página local pede primeiro o relato espontâneo e depois a evidência que sustentou a leitura. As quatro ordens foram conferidas no Chrome com os MP4 originais e exportação de JSON. A coleta com espectadores e a interpretação das respostas permanecem abertas. Custo de API de US$ 0.

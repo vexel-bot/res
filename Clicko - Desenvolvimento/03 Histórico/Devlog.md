@@ -2,6 +2,10 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 05/12/2026 · Coleta de primeira exibição
+
+O ensaio alterna uma versão de Startups e o Volta em quatro ordens. A página local exibe os MP4 completos e coleta o relato espontâneo antes de perguntar pela evidência. O Chrome conferiu as quatro ordens e a exportação em JSON. As respostas usadas no teste técnico são identificadas à parte. A leitura do público aguarda a coleta humana. Gasto de API de US$ 0. Veja [[Estúdio de Vídeo]].
+
 ## 05/12/2026 · Decupagem no backend e avaliação da busca
 
 A consulta dos planos saiu do Estúdio. A direção tem acesso aos planos e posições pelo backend e pela ferramenta `ler_decupagem`. A busca no acervo reconhece plurais regulares. Na amostra de dez consultas com os originais de Sol, Startups e Volta, 8 de 8 consultas com trecho útil o recuperaram no primeiro resultado, ante 5 de 8. A busca por assinatura retornou um documento sem a ação pedida. Gasto de API de US$ 0. Veja [[Estúdio de Vídeo]].

@@ -81,6 +81,8 @@ Ao abrir **Revisar trecho** pela ficha, use **Salvar observações na ficha** pa
 
 Em **Momentos da cena**, marque a pista, a prova visual, a virada ou o retorno no tempo atual do player. Também é possível digitar o instante exato. A lista ordena os momentos, mostra o tempo entre marcas e leva ao quadro correspondente. Salve as observações para registrar os momentos com a versão do arquivo. Eles também aparecem no histórico da ficha e no JSON da revisão.
 
+O [ensaio de primeira exibição](../../benchmarks/studios/editing/primeira-exibicao.md) usa um formulário local à parte do Estúdio. O participante vê os cortes completos, relata o que entendeu e depois aponta o que sustentou sua leitura. O formulário exporta respostas por sessão. A classificação editorial fica com a equipe.
+
 - O Claude escolhe se a emenda usa corte seco, fusão ou passagem pelo preto. A duração da transição fica no clipe que entra e é descontada do tempo final. Ajuste a mixagem a esse tempo.
 - As legendas usam tempos do corte final, cor de fundo derivada da marca e fonte WOFF2 opcional do projeto. O Claude pode consultar as palavras corrigidas e receber sugestões de legendas para um clipe. Pode aceitar, reescrever ou reposicionar o texto.
 - Com mixagem, o plano pode pedir alvo social de −16 LUFS, YouTube de −14 LUFS ou broadcast de −23 LUFS. O motor mede o MP4 entregue com tolerância de ±1 LU e teto de −1 dBTP. Os perfis são predefinições da Clicko.
