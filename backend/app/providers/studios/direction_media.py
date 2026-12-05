@@ -46,13 +46,18 @@ def preview(assembly, index, radius, paths, directory, *, before=None, after=Non
 
 
 def mix(assembly, layers, paths, directory, ducking=None):
-    samples = assembly.duration_frames * 1600
-    inputs, filters = [], []
+    samples_per_frame = 1600
+    samples = assembly.duration_frames * samples_per_frame
+    inputs = ["-filter_complex_threads", "1"] if ducking else []
+    filters = []
+    # Both inputs of the sidechain must reach it with matching PCM blocks and timestamps.
+    aligned = f",apad,atrim=end_sample={samples},asetnsamples=n={samples_per_frame}:p=0,asetpts=N/SR/TB"
     for index, layer in enumerate(layers):
         inputs.extend(["-protocol_whitelist", "file,pipe", "-i", str(paths[layer.asset_id])])
         filters.append(
             f"[{index}:a:0]aformat=sample_rates=48000:channel_layouts=stereo,"
-            f"volume={layer.gain_db}dB,adelay={layer.offset_frames * 1600}S:all=1[a{index}]"
+            f"volume={layer.gain_db}dB,adelay={layer.offset_frames * samples_per_frame}S:all=1"
+            f"{aligned if ducking else ''}[a{index}]"
         )
     labels = [f"a{index}" for index in range(len(layers))]
     if ducking:
@@ -60,7 +65,7 @@ def mix(assembly, layers, paths, directory, ducking=None):
         for role in ("voice", "music"):
             sources = [labels[index] for index, layer in enumerate(layers) if layer.role == role]
             named = "".join(f"[{label}]" for label in sources)
-            filters.append(f"{named}amix=inputs={len(sources)}:normalize=0,apad,atrim=end_sample={samples}[{role}]")
+            filters.append(f"{named}amix=inputs={len(sources)}:normalize=0[{role}]")
         filters.extend([
             "[voice]asplit=2[dialogue][control]",
             f"[music][control]sidechaincompress=threshold={10 ** (ducking.threshold_db / 20):.8f}:"
