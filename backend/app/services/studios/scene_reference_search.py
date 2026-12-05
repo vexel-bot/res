@@ -42,6 +42,12 @@ def license_link(value):
         return None
 
 
+def declared_origin(info):
+    metadata = info.get("extmetadata", {})
+    return SceneReferenceOrigin(author=metadata_text(metadata, "Artist")[:200], license=metadata_text(metadata, "LicenseShortName")[:120],
+                                license_url=license_link(metadata_text(metadata, "LicenseUrl")))
+
+
 def search(request):
     gap_words = words(request.gap)
     terms = words(request.terms) if request.terms else gap_words[:7]
@@ -64,15 +70,13 @@ def search(request):
             continue
         role_words = ROLE_TERMS.get(request.role, set()) & indexed_words
         score = 4 * len(set(matched) & title_words) + 2 * len(matched) + len(set(gap_words) & indexed_words) + len(role_words)
-        license_name = metadata_text(metadata, "LicenseShortName")[:120]
-        origin = SceneReferenceOrigin(author=metadata_text(metadata, "Artist")[:200], license=license_name,
-                                      license_url=license_link(metadata_text(metadata, "LicenseUrl")))
+        origin = declared_origin(info)
         ranked.append((score, {
             "title": title[:160], "url": f"https://commons.wikimedia.org/?curid={page['pageid']}",
             "kind": "video" if info["mime"].startswith("video/") else "image",
             "description": description, "matchedTerms": matched,
-            "usage": "pending" if license_name else "reference_only",
-            "usageNote": "Conferir os termos na página de origem antes de usar." if license_name else "O catálogo não informou licença para o arquivo.",
+            "usage": "pending" if origin.license else "reference_only",
+            "usageNote": "Conferir os termos na página de origem antes de usar." if origin.license else "O catálogo não informou licença para o arquivo.",
             "origin": origin.model_dump(mode="json", by_alias=True),
         }))
     ranked.sort(key=lambda item: item[0], reverse=True)

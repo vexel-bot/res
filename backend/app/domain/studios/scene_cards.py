@@ -150,6 +150,21 @@ class SaveSceneShot(SceneShotInput):
     expected_clock: EvidenceClock
 
 
+class SaveSceneCoverage(StudioContract):
+    expected_revision: int = Field(ge=1)
+    shots: list[SaveSceneShot] = Field(default_factory=list, max_length=12)
+
+    @model_validator(mode="after")
+    def validate_shots(self):
+        if len({shot.id for shot in self.shots}) != len(self.shots):
+            raise ValueError("scene_shot_duplicate_id")
+        return self
+
+
+class ImportSceneReference(StudioContract):
+    expected_revision: int = Field(ge=1)
+
+
 class SceneCardDraft(StudioContract):
     id: UUID4
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -173,14 +188,11 @@ class SceneCardInput(SceneCardDraft):
     evidence: SceneEvidenceWindow | None = None
     script: ScriptExcerptRef | None = None
     alternatives: list[SceneAlternativeInput] = Field(default_factory=list, max_length=6)
-    shots: list[SaveSceneShot] = Field(default_factory=list, max_length=12)
 
     @model_validator(mode="after")
     def validate_alternatives(self):
         if len({item.id for item in self.alternatives}) != len(self.alternatives):
             raise ValueError("scene_alternative_duplicate_id")
-        if len({shot.id for shot in self.shots}) != len(self.shots):
-            raise ValueError("scene_shot_duplicate_id")
         return self
 
 

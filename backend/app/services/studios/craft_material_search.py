@@ -113,6 +113,16 @@ def commons_file_pages(query, deadline, *, reference_only=False):
     return sorted(data.get("query", {}).get("pages", []), key=lambda item: item.get("index", 0))
 
 
+def commons_file_info(page_id, deadline):
+    data = _request(ENDPOINT, {"action": "query", "format": "json", "formatversion": 2, "pageids": page_id,
+        "prop": "imageinfo", "iiprop": "url|mime|size|sha1|extmetadata",
+        "iiextmetadatafilter": "LicenseShortName|LicenseUrl|Artist"}, deadline)
+    page = next(iter(data.get("query", {}).get("pages", [])), {})
+    if page.get("ns") != 6:
+        return None
+    return next(iter(page.get("imageinfo", [])), None)
+
+
 def public_images(db, workspace_id, user_id, query, deadline, *, provider="commons", diagnostics=None, kind="image"):
     if not isinstance(query, str) or not query.strip() or len(query) > 250:
         raise ValueError("craft_material_query_invalid")

@@ -9,6 +9,7 @@ from ...domain.studios.scene_cards import SceneAlternative, SceneCards
 from ...models import CreativeDocument, LibraryAsset
 from .asset_read_projection import project_assets
 from .editing_resources import analysis_only, resource_tokens
+from .scene_reference_intake import BINDING, current_binding
 
 ROLE_TERMS = {
     "contexto": {"contexto", "situacao", "ambiente"},
@@ -37,7 +38,8 @@ def resource_metadata(asset):
 
 def video_access(asset, project_ids, restricted_ids):
     metadata = asset.object_metadata or {}
-    if asset.id in restricted_ids or metadata.get("rightsStatus") == "restricted" or analysis_only(asset):
+    if (asset.id in restricted_ids or metadata.get("rightsStatus") == "restricted" or analysis_only(asset)
+            or metadata.get(BINDING) and asset.id not in project_ids):
         return "reference"
     if metadata.get("derivation") and metadata.get("visualReview") != "passed":
         return "review_required"
@@ -49,7 +51,8 @@ def video_access(asset, project_ids, restricted_ids):
 
 
 def restricted_asset_ids(contract):
-    return {asset.id for asset in contract.assets if asset.rights_status == "restricted"}
+    return {asset.id for asset in contract.assets if asset.rights_status == "restricted"
+            or asset.provenance.get(BINDING) and not current_binding(contract, asset.provenance[BINDING])}
 
 
 def comparison_assets(db, workspace_id, alternatives):
@@ -103,7 +106,7 @@ def search(db, document, project_ids, restricted_ids, query, role, exclude_card,
         statement = statement.where(LibraryAsset.id.in_(project_ids))
     projection = project_assets(db, statement, [
         ("editingResource",), ("usageRole",), ("craftReferenceEvidence",), ("rightsStatus",),
-        ("derivation",), ("visualReview",),
+        ("derivation",), ("visualReview",), (BINDING,),
     ])
     items = projection if projection is not None else db.scalars(statement).yield_per(100)
     assets = {asset.id: asset for asset in items if asset.checksum_sha256}

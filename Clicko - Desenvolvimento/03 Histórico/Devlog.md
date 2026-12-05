@@ -2,6 +2,10 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 05/12/2026 · Decupagem para consulta e entrada de originais externos
+
+A edição dos planos passou para uma rota própria da direção. No Chrome, a ficha de Startups mostrou a sequência, e salvar a ficha pela interface preservou os planos. Em Volta, um WebM real do Wikimedia Commons foi vinculado com autoria, licença, condição de uso e checksum. A repetição reutilizou o arquivo. O rascunho aceitou a fonte autorizada e recusou a condição **Somente referência**. O ensaio custou US$ 0 de API. Veja [[Estúdio de Vídeo]].
+
 ## 05/12/2026 · Decupagem com vários planos por ficha
 
 As alternativas alimentam uma sequência editorial ordenada com versão, recorte, função, estado visível e janela de leitura. No Chrome, três planos com material dos dois cortes de Startups foram reordenados e projetados em um rascunho com sobreposição. Três planos de Volta reabriram na minutagem do MP4. A prévia abriu diretamente no trecho. O ensaio usou US$ 0 de API. Veja [[Estúdio de Vídeo]].

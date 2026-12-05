@@ -1,5 +1,6 @@
 """Direction reviews through the normal API, including a simulated Claude tool call."""
 
+import hashlib
 import json
 from pathlib import Path
 from uuid import uuid4
@@ -10,11 +11,11 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app.database import SessionLocal
-from app.domain.studios.scene_cards import AssemblyDraft, SaveSceneReview, SaveSceneShot, SceneEvidence
+from app.domain.studios.scene_cards import AssemblyDraft, SaveSceneReview, SaveSceneShot, SceneEvidence, SceneExternalReference
 from app.models import LibraryAsset
 from app.providers.studios import assembly_ffmpeg
 from app.providers.studios.timeline_ffmpeg import probe
-from app.services.studios import scene_positions, scene_reference_search, video_direction
+from app.services.studios import scene_positions, scene_reference_intake, scene_reference_search, video_direction
 from app.services.studios.video_repertoire import lookup_catalog, read_card
 from app.studio_app import app
 from test_clicko_studio_bridge import headers
@@ -107,6 +108,37 @@ def test_shot_reading_window_and_assembly_position():
     assert scene_positions.positions(reading, "source", plan, {**plan.checksums, "source": "3" * 64}) == {"status": "stale_media"}
 
 
+def test_scene_reference_import_requires_exact_file_and_checked_usage(monkeypatch, tmp_path):
+    reference = SceneExternalReference(id=uuid4(), title="History", url="https://commons.wikimedia.org/?curid=42",
+        usage="permission_noted", usage_note="Uso do original com atribuição à autora.")
+    path = tmp_path / "original"
+    original = b"source file"
+    queries = []
+
+    def info(page_id, _deadline):
+        queries.append(page_id)
+        return {"mime": "video/webm", "size": len(original), "sha1": hashlib.sha1(original).hexdigest(),
+            "url": "https://upload.wikimedia.org/wikipedia/commons/example.webm",
+            "extmetadata": {"Artist": {"value": "Author"}, "LicenseShortName": {"value": "CC BY 4.0"}}}
+
+    def download(url, target, hosts, *, max_bytes):
+        assert hosts == ["upload.wikimedia.org"] and max_bytes == scene_reference_intake.MAX_BYTES
+        target.write_bytes(original)
+        return url
+
+    monkeypatch.setattr(scene_reference_intake, "commons_file_info", info)
+    monkeypatch.setattr(scene_reference_intake, "download_resource", download)
+    with pytest.raises(ValueError, match="scene_reference_permission_required"):
+        scene_reference_intake.prepare(reference.model_copy(update={"usage": "pending"}), path)
+    assert queries == []
+    metadata, source = scene_reference_intake.prepare(reference, path)
+    assert metadata.kind == "video" and "Author" in metadata.usage_evidence
+    assert source["pageUrl"] == str(reference.url) and source["sourceSha1"] == hashlib.sha1(original).hexdigest()
+    monkeypatch.setattr(scene_reference_intake, "download_resource", lambda _url, target, *_args, **_kwargs: target.write_bytes(b"wrong byte"))
+    with pytest.raises(ValueError, match="scene_reference_file_changed"):
+        scene_reference_intake.prepare(reference, path)
+
+
 def test_external_references_stay_on_the_scene_card(monkeypatch, tmp_path):
     auth = setup(monkeypatch, tmp_path)
     with TestClient(app) as client:
@@ -135,6 +167,9 @@ def test_external_references_stay_on_the_scene_card(monkeypatch, tmp_path):
         row = reopened["composition"]["narrative"]["sceneCards"]["items"][0]
         assert row.get("evidence") is None and row["materialGap"] == card["materialGap"]
         assert row["externalReferences"] == [{**reference, "usageNote": ""}]
+        import_path = f"{path}/{card['id']}/references/{reference['id']}/import"
+        blocked = client.post(import_path, headers=auth, json={"expectedRevision": saved["revision"]})
+        assert blocked.status_code == 409 and blocked.json()["detail"]["code"] == "scene_reference_permission_required"
         assert client.get(root + "/direction/scene-materials", headers=auth, params={"q": "composição"}).json()["items"] == []
 
         other = {"id": str(uuid4()), "title": "Outra cena"}

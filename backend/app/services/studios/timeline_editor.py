@@ -28,6 +28,7 @@ from .compatibility import composition_to_canvas, persist_contract, record_to_co
 from .media_storage import scoped_asset, workspace_files, write_asset
 from .kernel import emit_event
 from .review_binding import invalidate_linked_post_review
+from .scene_reference_intake import ensure_project_usage
 
 
 def editable(contract):
@@ -251,7 +252,7 @@ def validate_admission(db, request, *, capture_assembly_checksums=False):
         plan = VideoAssembly.model_validate(request.request.get("assembly"))
         if snapshot.content_type != "video" or snapshot.native_editor_state:
             raise ValueError("moneyprinterturbo_requires_new_video_project")
-        checksums = assembly_checksums(db, snapshot.workspace_id, plan)
+        checksums = assembly_checksums(db, snapshot, plan)
         if capture_assembly_checksums:
             request.request["assemblyChecksums"] = checksums
         elif checksums != request.request.get("assemblyChecksums"):
@@ -270,11 +271,12 @@ def validate_admission(db, request, *, capture_assembly_checksums=False):
         raise ValueError("timeline_runtime_unavailable")
 
 
-def assembly_checksums(db, workspace_id, plan):
+def assembly_checksums(db, contract, plan):
     checksums = {}
     total = 0
     for identifier in plan.asset_ids:
-        asset = scoped_asset(db, workspace_id, identifier)
+        asset = scoped_asset(db, contract.workspace_id, identifier)
+        ensure_project_usage(contract, asset)
         media_type = asset.media_type or ""
         if identifier == plan.caption_font_asset_id:
             permitted = media_type == "font/woff2"
@@ -344,8 +346,10 @@ def assembly_files(db, record, job, assembly):
     with TemporaryDirectory(prefix="clicko-assembly-") as directory, ExitStack() as stack:
         paths = {}
         checksums = job.request_payload["assemblyChecksums"]
+        contract = record_to_contract(record)
         for identifier in assembly.asset_ids:
             asset = scoped_asset(db, record.workspace_id, identifier, checksums[identifier])
+            ensure_project_usage(contract, asset)
             storage = get_object_storage(asset.storage_backend)
             path = stack.enter_context(storage.materialize(asset.storage_key))
             if sha256_file(path) != checksums[identifier]:

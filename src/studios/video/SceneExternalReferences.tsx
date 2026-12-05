@@ -42,16 +42,27 @@ export function referenceError(items: SceneExternalReference[]) {
   return "";
 }
 
-export function SceneExternalReferenceList({ items }: { items: SceneExternalReference[] }) {
+export type ReferenceIntakeReceipt = { pageUrl: string; usageNote: string; origin: SceneExternalReference["origin"] };
+
+export function SceneExternalReferenceList({ items, onImport, receipt, busy }: {
+  items: SceneExternalReference[];
+  onImport: (referenceId: string) => void;
+  receipt: (reference: SceneExternalReference) => ReferenceIntakeReceipt | undefined;
+  busy: boolean;
+}) {
   return <details className="text-sm">
     <summary className="cursor-pointer">Referências externas ({items.length})</summary>
     <ul className="mt-1 space-y-2">{items.map(item => {
       const href = webUrl(item.url);
+      const imported = receipt(item);
       return <li key={item.id}>
         {href ? <a className="underline" href={href} target="_blank" rel="noopener noreferrer">{item.title}</a> : item.title}
         <span> · {usageLabels[item.usage]}</span>
-        <ReferenceOrigin origin={item.origin} />
+        <ReferenceOrigin origin={imported?.origin ?? item.origin} />
         {item.usageNote && <p className="whitespace-pre-wrap">{item.usageNote}</p>}
+        {imported && <p>Arquivo no projeto</p>}
+        {!imported && item.usage === "permission_noted" && /^https:\/\/commons\.wikimedia\.org\/\?curid=[1-9]\d*$/.test(item.url)
+          && <button type="button" className="underline" disabled={busy} onClick={() => onImport(item.id)}>Importar original para o projeto</button>}
       </li>;
     })}</ul>
   </details>;

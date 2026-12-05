@@ -1,12 +1,14 @@
 """Direction tools for the active video assembly studio."""
 
 import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import UUID4
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -14,20 +16,20 @@ from ..config import get_settings
 from ..database import get_db
 from ..domain.studios.contracts import AssetReferenceV1, CreativeDocumentV1, ReplaceStudioDocumentRequest, SHA256_PATTERN
 from ..domain.studios.scene_cards import (
-    AssemblyDraft, EditorialRole, SaveAssemblyDraft, SaveSceneCard, SaveSceneReview, SaveScriptExcerpt, SceneCard, SceneCards,
+    AssemblyDraft, EditorialRole, ImportSceneReference, SaveAssemblyDraft, SaveSceneCard, SaveSceneCoverage, SaveSceneReview, SaveScriptExcerpt, SceneCard, SceneCards,
     SceneEvidence, SceneScript, SceneShot, SceneShotSource, ScriptExcerpt, SearchSceneReferences, VideoPlanningPatch,
 )
 from ..domain.studios.video_direction import DirectionRequest
-from ..models import LibraryAsset, User, VideoDirectionRevision
+from ..models import CreativeDocument, LibraryAsset, User, VideoDirectionRevision
 from ..providers.studios import direction_scene, direction_templates, sequence_review
 from ..providers.studios.media_runtime import resolve_tool
 from ..security import get_current_user
 from ..services.studios import video_direction as direction
-from ..services.studios import scene_materials, scene_positions, scene_reference_search, scene_review_records
+from ..services.studios import editing_resources, scene_materials, scene_positions, scene_reference_intake, scene_reference_search, scene_review_records
 from ..services.studios.compatibility import record_to_contract
 from ..services.studios.kernel import replace_document
 from ..services.object_storage import get_object_storage, sha256_file
-from .assets import download_asset
+from .assets import asset_out, download_asset
 from .studios import owned_document
 
 router = APIRouter(prefix="/studios/v1/video/documents/{document_id}/direction", tags=["video-direction"])
@@ -195,7 +197,7 @@ def save_scene_card(document_id: str, data: SaveSceneCard,
                 evidence = SceneEvidence(**window.model_dump(), checksum=asset.checksum_sha256)
                 if access == "attach":
                     current = current.model_copy(update={"assets": [*current.assets, scene_asset_reference(asset)]})
-        draft = data.card.model_dump(exclude={"evidence", "script", "alternatives", "shots"})
+        draft = data.card.model_dump(exclude={"evidence", "script", "alternatives"})
         if previous:
             for field in ("external_references", "visual_anchor"):
                 if field not in data.card.model_fields_set:
@@ -203,12 +205,7 @@ def save_scene_card(document_id: str, data: SaveSceneCard,
         alternatives = previous.alternatives if previous else []
         if "alternatives" in data.card.model_fields_set:
             alternatives = save_scene_alternatives(db, record, data.card.alternatives, alternatives)
-        shots = previous.shots if previous else []
-        if "shots" in data.card.model_fields_set:
-            shots, attachments = save_scene_shots(db, record, current, data.card.shots, alternatives, shots)
-            if attachments:
-                current = current.model_copy(update={"assets": [*current.assets, *attachments]})
-        card = SceneCard(**draft, evidence=evidence, script=script, alternatives=alternatives, shots=shots)
+        card = SceneCard(**draft, evidence=evidence, script=script, alternatives=alternatives, shots=previous.shots if previous else [])
         if by_id.get(card.id) == card:
             return current
         by_id[card.id] = card
@@ -226,6 +223,22 @@ def save_scene_card(document_id: str, data: SaveSceneCard,
         raise HTTPException(422, detail={"code": "sequence_unavailable"}) from error
 
 
+@router.put("/scene-cards/{card_id}/shots", response_model=CreativeDocumentV1)
+def plan_scene_coverage(document_id: str, card_id: UUID4, data: SaveSceneCoverage,
+                        db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    record, current = planning_document(db, user, document_id, data.expected_revision)
+    cards = SceneCards.model_validate(current.composition.narrative.get("sceneCards", {}))
+    card = next((item for item in cards.items if item.id == card_id), None)
+    if not card:
+        raise HTTPException(404, detail={"code": "scene_card_not_found"})
+    shots, attachments = save_scene_shots(db, record, current, data.shots, card.alternatives, card.shots)
+    if shots == card.shots and not attachments:
+        return current
+    updated = [item.model_copy(update={"shots": shots}) if item.id == card_id else item for item in cards.items]
+    current = current.model_copy(update={"assets": [*current.assets, *attachments]})
+    return persist_planning(db, record, current, user, VideoPlanningPatch(scene_cards=SceneCards(items=updated)))
+
+
 @router.put("/scene-script", response_model=CreativeDocumentV1)
 def save_scene_script(document_id: str, data: SaveScriptExcerpt,
                       db: Session = Depends(get_db), user: User = Depends(get_current_user)):
@@ -241,6 +254,92 @@ def save_scene_script(document_id: str, data: SaveScriptExcerpt,
     return persist_planning(db, record, current, user, VideoPlanningPatch(scene_script=SceneScript(items=list(entries.values()))))
 
 
+@router.post("/scene-cards/{card_id}/references/{reference_id}/import")
+def import_scene_reference(document_id: str, card_id: UUID4, reference_id: UUID4, data: ImportSceneReference,
+                           db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    record = owned_document(db, user.id, document_id)
+
+    def read_reference(contract):
+        if (contract.content_type != "video" or contract.native_editor_state
+                or contract.composition.narrative.get("assemblyEngine") != "moneyprinterturbo"):
+            raise HTTPException(422, detail={"code": "sequence_scene_cards_unavailable"})
+        cards = SceneCards.model_validate(contract.composition.narrative.get("sceneCards", {}))
+        for card in cards.items:
+            if card.id == card_id:
+                for reference in card.external_references:
+                    if reference.id == reference_id:
+                        return reference
+        raise HTTPException(404, detail={"code": "scene_reference_not_found"})
+
+    def existing_import(contract, binding):
+        for link in contract.assets:
+            if link.provenance.get(scene_reference_intake.BINDING) != binding:
+                continue
+            asset = db.get(LibraryAsset, link.id)
+            if (asset and asset.workspace_id == record.workspace_id and asset.lifecycle_status == "active"
+                    and asset.checksum_sha256 == link.checksum and asset.storage_key
+                    and (asset.object_metadata or {}).get(scene_reference_intake.BINDING) == binding):
+                return {"asset": asset_out(asset), "document": contract, "reused": True}
+        return None
+
+    current = record_to_contract(record)
+    reference = read_reference(current)
+    if reference.usage != "permission_noted":
+        raise HTTPException(409, detail={"code": "scene_reference_permission_required"})
+    binding = scene_reference_intake.binding(document_id, card_id, reference)
+    previous = existing_import(current, binding)
+    if previous:
+        return previous
+    if current.revision != data.expected_revision:
+        raise HTTPException(409, detail={"code": "studio_document_conflict"})
+
+    workspace_id = record.workspace_id
+    actor_id = user.id
+    db.rollback()  # Do not hold a read transaction during external I/O.
+    asset = None
+    try:
+        with TemporaryDirectory(prefix="clicko-scene-reference-") as directory:
+            path = Path(directory) / "original"
+            metadata, source = scene_reference_intake.prepare(reference, path)
+            db.execute(update(CreativeDocument).where(CreativeDocument.id == document_id)
+                       .values(revision=CreativeDocument.revision))
+            db.refresh(record)
+            current = record_to_contract(record)
+            if not scene_reference_intake.current_binding(current, binding):
+                raise HTTPException(409, detail={"code": "scene_reference_permission_required"})
+            previous = existing_import(current, binding)
+            if previous:
+                db.rollback()
+                return previous
+            if current.revision != data.expected_revision:
+                raise HTTPException(409, detail={"code": "studio_document_conflict"})
+            provenance = {scene_reference_intake.BINDING: binding, "sceneReferenceSource": source}
+            asset = editing_resources.store_resource(db, workspace_id, reference.title, path, metadata, actor_id, provenance=provenance)
+            link = scene_asset_reference(asset)
+            link = link.model_copy(update={"provenance": {**link.provenance, **provenance}})
+            current = current.model_copy(update={"assets": [*current.assets, link]})
+            updated = replace_document(db, record, ReplaceStudioDocumentRequest(expected_revision=current.revision, document=current),
+                                       user, commit=False)
+            result = {"asset": asset_out(asset), "document": record_to_contract(updated), "reused": False}
+            db.commit()
+            return result
+    except Exception as error:
+        stored = (asset.id, asset.storage_backend, asset.storage_key) if asset else None
+        db.rollback()
+        if stored and not db.get(LibraryAsset, stored[0]):
+            get_object_storage(stored[1]).delete(stored[2])
+        if isinstance(error, ValueError):
+            code = str(error)
+            status = 503 if code == "scene_reference_provider_unavailable" else 409 if code in {
+                "scene_reference_license_changed", "scene_reference_file_changed", "studio_document_conflict",
+            } else 422
+            raise HTTPException(status, detail={"code": code if code.startswith(("scene_reference_", "resource_", "studio_"))
+                                                else "scene_reference_import_invalid"}) from error
+        if isinstance(error, (OSError, subprocess.SubprocessError)):
+            raise HTTPException(503, detail={"code": "scene_reference_provider_unavailable"}) from error
+        raise
+
+
 @router.put("/assembly-draft", response_model=CreativeDocumentV1)
 def save_assembly_draft(document_id: str, data: SaveAssemblyDraft,
                         db: Session = Depends(get_db), user: User = Depends(get_current_user)):
@@ -250,6 +349,11 @@ def save_assembly_draft(document_id: str, data: SaveAssemblyDraft,
         raise HTTPException(422, detail={"code": "sequence_draft_material_not_found"})
     if any(not (assets[clip.asset_id].media_type or "").startswith("video/") for clip in data.assembly.clips):
         raise HTTPException(422, detail={"code": "sequence_draft_video_required"})
+    try:
+        for key in data.assembly.asset_ids:
+            scene_reference_intake.ensure_project_usage(current, assets[key])
+    except ValueError as error:
+        raise HTTPException(409, detail={"code": str(error)}) from error
     checksums = {key: assets[key].checksum_sha256 for key in sorted(data.assembly.asset_ids)}
     draft = AssemblyDraft(assembly=data.assembly, cues=data.cues, checksums=checksums)
     if draft.model_dump(mode="json", by_alias=True) == current.composition.narrative.get("assemblyDraft"):

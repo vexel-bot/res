@@ -2,11 +2,11 @@ import React from "react";
 import { apiFetch } from "../../api";
 import type { StudioDocumentRecord } from "../../api/productApi";
 import {
-  referenceError, SceneExternalReferenceFields, SceneExternalReferenceList, type SceneExternalReference,
+  referenceError, SceneExternalReferenceFields, SceneExternalReferenceList, type ReferenceIntakeReceipt, type SceneExternalReference,
 } from "./SceneExternalReferences";
 import { editorialRoles, SceneMaterialSearch, type EditorialRole, type MaterialAccess, type SceneMaterial } from "./SceneMaterialSearch";
 import { SceneMaterialComparison, validAlternative, type SceneAlternative } from "./SceneMaterialComparison";
-import { SceneCoverage, validShot, type SceneShot } from "./SceneCoverage";
+import { SceneCoverage, type SceneShot } from "./SceneCoverage";
 import { SceneScriptEditor, type ScriptExcerpt } from "./SceneScriptEditor";
 import { SceneReviewHistory } from "./SceneReviewHistory";
 import { SceneReferenceSearch } from "./SceneReferenceSearch";
@@ -56,14 +56,16 @@ const errors: Record<string, string> = {
   sequence_video_not_found: "O vídeo selecionado não está disponível no projeto.",
   direction_material_changed: "O arquivo mudou. Confira o material e o trecho antes de salvar.",
   scene_alternative_unavailable: "Uma das alternativas deixou de estar disponível no acervo.",
-  scene_shot_alternative_invalid: "Escolha um trecho da comparação para adicionar o plano.",
-  scene_shot_material_unavailable: "Uma das fontes dos novos planos mudou ou ficou indisponível para uso.",
-  scene_shot_outside_source: "O plano precisa estar dentro dos limites do trecho escolhido.",
-  scene_shot_source_changed: "Uma alternativa mudou após entrar na decupagem. Remova o novo plano e adicione o trecho atualizado.",
   scene_material_reference: "Este vídeo está disponível apenas para referência.",
   scene_material_review_required: "O vídeo ainda precisa de revisão visual.",
   scene_material_usage_required: "Confirme as condições de uso antes de vincular o vídeo.",
   scene_script_changed: "O trecho de roteiro mudou. Selecione a versão atual e salve novamente.",
+  scene_reference_format_unsupported: "O arquivo está em um formato que este fluxo de importação ainda não aceita.",
+  scene_reference_file_size_invalid: "O tamanho do original não permite a importação.",
+  scene_reference_permission_required: "Confirme a permissão de uso na ficha e salve antes de importar.",
+  scene_reference_provider_unavailable: "O original está temporariamente indisponível no Wikimedia Commons.",
+  scene_reference_file_changed: "O arquivo original mudou durante a importação. Consulte a página de origem.",
+  scene_reference_license_changed: "O catálogo informou condições diferentes. Confira a fonte antes de importar.",
 };
 
 export function VideoSceneCards({ root, document, videos, disabled, onSaved, onReview, reviewRefresh }: {
@@ -95,8 +97,6 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
   const valid = !assetId || (startMs >= 0 && endMs > startMs && endMs - startMs <= 30_000);
   const alternatives = draft.alternatives ?? [];
   const validAlternatives = alternatives.every(item => validAlternative(item.evidence));
-  const shots = draft.shots ?? [];
-  const validShots = shots.every(shot => validShot(shot));
   const selectionChecksum = selected?.assetId === assetId ? selected.checksum : draft.evidence?.assetId === assetId ? draft.evidence.checksum : undefined;
   const currentEvidence = assetId && valid && selectionChecksum ? { assetId, startMs, endMs, checksum: selectionChecksum } : undefined;
   const comparisonsAccess = positions?.revision === document.revision ? positions.items[draft.id]?.alternativeAccess : undefined;
@@ -155,21 +155,6 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
     setError("");
   }
 
-  function addShot(item: SceneAlternative) {
-    if (shots.length >= 12) {
-      setMessage("A ficha comporta até doze planos.");
-      return;
-    }
-    const { startMs, endMs } = item.evidence;
-    setDraft(value => ({ ...value, shots: [...(value.shots ?? []), {
-      id: crypto.randomUUID(), alternativeId: item.id, startMs, endMs, role: item.role ?? value.editorialRole ?? "contexto",
-      source: { title: item.title, evidence: item.evidence, clock: item.clock },
-      visibleState: item.shows, readingWindow: null, cue: "",
-    }] }));
-    setError("");
-    setMessage("Plano adicionado. Ajuste os tempos e salve a ficha.");
-  }
-
   async function save(event: React.FormEvent) {
     event.preventDefault();
     const invalidReference = referenceError(draft.externalReferences ?? []);
@@ -190,12 +175,11 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
           attachFromLibrary,
           candidateChecksum: selected?.assetId === assetId ? selected.checksum : undefined,
           card: {
-            ...draft, title: draft.title.trim(), evidence: assetId ? { assetId, startMs, endMs } : null,
+            id: draft.id, title: draft.title.trim(), discovery: draft.discovery, direction: draft.direction,
+            visualProof: draft.visualProof, visualAnchor: draft.visualAnchor, editorialRole: draft.editorialRole,
+            materialGap: draft.materialGap, evidenceClock: draft.evidenceClock, externalReferences: draft.externalReferences,
+            evidence: assetId ? { assetId, startMs, endMs } : null,
             alternatives: alternatives.map(({ id, evidence, clock, role, shows, missing }) => ({ id, evidence, clock, role, shows, missing })),
-            shots: shots.map(({ id, alternativeId, source, startMs, endMs, role, visibleState, readingWindow, cue }) => ({
-              id, alternativeId, startMs, endMs, role, visibleState, readingWindow, cue,
-              expectedEvidence: source.evidence, expectedClock: source.clock,
-            })),
             script: draft.script ? { id: draft.script.id, version: draft.script.version } : null,
           },
         }),
@@ -208,6 +192,24 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
       setMessage("Ficha de cena salva.");
     } catch (cause) {
       setError(errors[cause instanceof Error ? cause.message : ""] || "Não foi possível salvar a ficha de cena.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function importReference(cardId: string, referenceId: string) {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const { document: saved } = await apiFetch<{ document: StudioDocumentRecord }>(
+        `${root}/scene-cards/${encodeURIComponent(cardId)}/references/${encodeURIComponent(referenceId)}/import`,
+        { method: "POST", body: JSON.stringify({ expectedRevision: document.revision }) },
+      );
+      onSaved(saved);
+      setMessage("Original vinculado ao projeto com origem e condição de uso.");
+    } catch (cause) {
+      setError(errors[cause instanceof Error ? cause.message : ""] || "Não foi possível importar a referência.");
     } finally {
       setBusy(false);
     }
@@ -255,7 +257,18 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
             return !!projected && projected.range.status !== "stale_media";
           }} />}
           {card.materialGap?.trim() && <p className="text-sm">Material que falta · {card.materialGap}</p>}
-          {!!card.externalReferences?.length && <SceneExternalReferenceList items={card.externalReferences} />}
+          {!!card.externalReferences?.length && <SceneExternalReferenceList items={card.externalReferences} busy={busy || disabled}
+            onImport={id => void importReference(card.id, id)} receipt={ref => {
+              if (ref.usage !== "permission_noted") return undefined;
+              for (const asset of document.assets) {
+                const bound = asset.provenance?.sceneReferenceBinding as { cardId?: string; referenceId?: string } | undefined;
+                const source = asset.provenance?.sceneReferenceSource as ReferenceIntakeReceipt | undefined;
+                if (bound?.cardId === card.id && bound.referenceId === ref.id && source?.pageUrl === ref.url && source.usageNote === ref.usageNote) {
+                  return source;
+                }
+              }
+              return undefined;
+            }} />}
           {position?.reviewStatus && position.reviewStatus !== "current" &&
             <p role="status" className="font-medium">{reviewStatusLabel[position.reviewStatus]}</p>}
           {previousPosition?.reviewStatus &&
@@ -311,11 +324,8 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
           }} />
         {alternatives.length > 0 && <SceneMaterialComparison key={`comparacao-${draft.id}`} items={alternatives} evidence={currentEvidence}
           clock={draft.evidenceClock} access={comparisonsAccess} onChange={items => setDraft(value => ({ ...value, alternatives: items }))}
-          onAddShot={addShot}
           onUse={(item, access) => useMaterial({ assetId: item.evidence.assetId, checksum: item.evidence.checksum,
             title: item.title, window: item.evidence, evidenceClock: item.clock, access })} />}
-        {shots.length > 0 && <SceneCoverage key={`decupagem-${draft.id}`} shots={shots}
-          onChange={items => setDraft(value => ({ ...value, shots: items }))} />}
         <label className="grid gap-1">Material que falta
           <input value={draft.materialGap ?? ""} maxLength={500}
             onChange={e => setDraft({ ...draft, materialGap: e.target.value })} />
@@ -358,7 +368,7 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
         </div>
         {!valid && <p role="status">Informe um intervalo de até 30 segundos, com o fim após o início.</p>}
         <div className="flex gap-3">
-          <button type="submit" disabled={!draft.title.trim() || !valid || !validAlternatives || !validShots}>{busy ? "Salvando…" : "Salvar ficha de cena"}</button>
+          <button type="submit" disabled={!draft.title.trim() || !valid || !validAlternatives}>{busy ? "Salvando…" : "Salvar ficha de cena"}</button>
           <button type="button" onClick={() => load(emptyCard())}>Nova ficha</button>
         </div>
       </fieldset>

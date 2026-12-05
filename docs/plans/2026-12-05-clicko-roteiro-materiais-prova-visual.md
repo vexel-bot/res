@@ -95,3 +95,7 @@ Os dois cortes de Startups foram salvos na mesma ficha com suas evidências e la
 ### Validação da decupagem com vários planos
 
 Os três planos de Startups colocaram em sequência a grade do corte inicial, a pergunta no preto e o retorno dos cartões da releitura. No rascunho salvo ficaram nos quadros 0–60, 54–84 e 84–144, com sobreposição de seis quadros. A janela de leitura da grade foi projetada nos quadros 15–53. Volta conservou três intervalos do MP4, 11–14 s, 26–30 s e 32–33 s, para tratar o campo vazio, o conteúdo disponível e a volta da pilha. Os seis planos reabriram com suas funções e janelas. O ensaio salvou apenas dados de decupagem e um rascunho de montagem. Custo de API de US$ 0.
+
+### Decisão de direção e uso de material externo
+
+A ordem dos planos de Startups foi alterada pelo backend e voltou a aparecer no Estúdio em modo de consulta. Salvar a ficha na interface conservou a sequência. Em Volta, o WebM de demonstração de histórico do Wikimedia Commons foi importado após registro das condições de uso. Os bytes entregues coincidiram com a versão publicada. O mesmo vínculo em uma repetição conservou o ID do arquivo. O plano de ensaio aceitou o vídeo, depois recusou o uso quando a condição passou a somente referência. Nenhum vídeo novo foi gerado. Custo de API de US$ 0.
