@@ -1,7 +1,63 @@
 {
-  "version": "0.13.0",
-  "lastSha": "a3c856faef590b3bba6ff040e95df039902ef5bb",
+  "version": "0.14.0",
+  "lastSha": "2964fd8e031958c00c326f04955bf2c430a69582",
   "entries": [
+    {
+      "sha": "2964fd8e031958c00c326f04955bf2c430a69582",
+      "version": "0.14.0",
+      "previousVersion": "0.13.0",
+      "date": "2026-12-05T12:58:41-03:00",
+      "author": "Codex",
+      "login": "codex",
+      "type": "feat",
+      "scope": "video",
+      "breaking": false,
+      "subject": "cadastra referências externas nas fichas de cena",
+      "body": "",
+      "fileCount": 10,
+      "files": [
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/01 Produto/Est\\303\\272dio de V\\303\\255deo.md\""
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "backend/app/domain/studios/scene_cards.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/routers/studio_direction.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/tests/test_video_direction.py"
+        },
+        {
+          "status": "M",
+          "path": "docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md"
+        },
+        {
+          "status": "A",
+          "path": "src/studios/video/SceneExternalReferences.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/studios/video/SceneMaterialSearch.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/studios/video/VideoSceneCards.tsx"
+        }
+      ]
+    },
     {
       "sha": "a3c856faef590b3bba6ff040e95df039902ef5bb",
       "version": "0.13.0",
