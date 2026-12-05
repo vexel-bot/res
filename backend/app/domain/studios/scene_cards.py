@@ -4,6 +4,8 @@ from pydantic import UUID4, Field, StringConstraints, model_validator
 
 from .contracts import SHA256_PATTERN, StudioContract
 
+EditorialRole = Literal["contexto", "acao", "comparacao", "consequencia", "revelacao", "retorno"]
+
 
 class SceneEvidenceWindow(StudioContract):
     asset_id: str = Field(min_length=1, max_length=128)
@@ -27,6 +29,8 @@ class SceneCardDraft(StudioContract):
     discovery: str = Field(default="", max_length=1000)
     visual_proof: str = Field(default="", max_length=1000)
     direction: str = Field(default="", max_length=1000)
+    editorial_role: EditorialRole | None = None
+    material_gap: str = Field(default="", max_length=500)
 
 
 class SceneCardInput(SceneCardDraft):
@@ -45,3 +49,5 @@ class SceneCards(StudioContract):
 class SaveSceneCard(StudioContract):
     expected_revision: int = Field(ge=1)
     card: SceneCardInput
+    attach_from_library: bool = False
+    candidate_checksum: str | None = Field(default=None, pattern=SHA256_PATTERN)

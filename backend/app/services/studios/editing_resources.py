@@ -1,6 +1,8 @@
 """Workspace catalog over LibraryAsset and the existing object store."""
 
+import re
 import tempfile
+import unicodedata
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -27,15 +29,13 @@ def analysis_only(asset):
     )
 
 
+def resource_tokens(value):
+    value = unicodedata.normalize("NFKD", value.casefold()).encode("ascii", "ignore").decode()
+    return set(re.findall(r"[a-z0-9]{3,}", value)) - {"para", "com", "uma", "que", "the", "and"}
+
+
 def catalog(db, workspace_id, query="", kind=None, *, asset_id=None):
-    import re
-    import unicodedata
-
-    def tokens(value):
-        value = unicodedata.normalize("NFKD", value.casefold()).encode("ascii", "ignore").decode()
-        return set(re.findall(r"[a-z0-9]{3,}", value)) - {"para", "com", "uma", "que", "the", "and"}
-
-    terms = tokens(query)
+    terms = resource_tokens(query)
     statement = (
         select(LibraryAsset)
         .where(LibraryAsset.workspace_id == workspace_id, LibraryAsset.lifecycle_status == "active")
@@ -54,7 +54,7 @@ def catalog(db, workspace_id, query="", kind=None, *, asset_id=None):
         metadata = (asset.object_metadata or {}).get("editingResource", {})
         if not asset.storage_key or (kind and metadata.get("kind") != kind):
             continue
-        searchable = tokens(
+        searchable = resource_tokens(
             " ".join(
                 [
                     asset.title,
@@ -78,7 +78,7 @@ def catalog(db, workspace_id, query="", kind=None, *, asset_id=None):
                 ]
             )
         )
-        score = 4 * len(terms & tokens(asset.title)) + len(terms & searchable)
+        score = 4 * len(terms & resource_tokens(asset.title)) + len(terms & searchable)
         if not terms or score:
             result.append(
                 {

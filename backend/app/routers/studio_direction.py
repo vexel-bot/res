@@ -1,6 +1,7 @@
 """Direction tools for the active video assembly studio."""
 
 import subprocess
+from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query
 from fastapi.responses import Response
@@ -9,14 +10,15 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..database import get_db
-from ..domain.studios.contracts import CreativeDocumentV1, ReplaceStudioDocumentRequest, SHA256_PATTERN
-from ..domain.studios.scene_cards import SaveSceneCard, SceneCard, SceneCards, SceneEvidence
+from ..domain.studios.contracts import AssetReferenceV1, CreativeDocumentV1, ReplaceStudioDocumentRequest, SHA256_PATTERN
+from ..domain.studios.scene_cards import EditorialRole, SaveSceneCard, SceneCard, SceneCards, SceneEvidence
 from ..domain.studios.video_direction import DirectionRequest
-from ..models import User, VideoDirectionRevision
+from ..models import LibraryAsset, User, VideoDirectionRevision
 from ..providers.studios import direction_scene, direction_templates, sequence_review
 from ..providers.studios.media_runtime import resolve_tool
 from ..security import get_current_user
 from ..services.studios import video_direction as direction
+from ..services.studios import scene_materials
 from ..services.studios.compatibility import record_to_contract
 from ..services.studios.kernel import replace_document
 from ..services.object_storage import get_object_storage, sha256_file
@@ -72,17 +74,34 @@ def save_scene_card(document_id: str, data: SaveSceneCard,
         if data.card.evidence:
             window = data.card.evidence
             previous = by_id.get(data.card.id)
-            if previous and previous.evidence and previous.evidence.model_dump(exclude={"checksum"}) == window.model_dump():
+            if (not data.candidate_checksum and previous and previous.evidence
+                    and previous.evidence.model_dump(exclude={"checksum"}) == window.model_dump()):
                 evidence = previous.evidence
             else:
-                asset = direction.project_assets(db, record).get(window.asset_id)
+                project_assets = direction.project_assets(db, record)
+                asset = project_assets.get(window.asset_id)
+                if asset is None and data.attach_from_library:
+                    asset = db.scalar(scene_materials.eligible_library_video(record.workspace_id).where(
+                        LibraryAsset.id == window.asset_id,
+                    ))
                 if not asset or not (asset.media_type or "").startswith("video/") or not asset.checksum_sha256:
                     raise HTTPException(404, detail={"code": "sequence_video_not_found"})
+                if data.candidate_checksum and data.candidate_checksum != asset.checksum_sha256:
+                    raise ValueError("direction_material_changed")
+                access = scene_materials.video_access(asset, project_assets, scene_materials.restricted_asset_ids(current))
+                if access not in {"linked", "attach"}:
+                    raise HTTPException(422, detail={"code": "scene_material_" + access})
                 with get_object_storage(asset.storage_backend).materialize(asset.storage_key) as source:
                     if sha256_file(source) != asset.checksum_sha256:
                         raise ValueError("direction_material_changed")
                     sequence_review.probe_window(source, window.start_ms, window.end_ms)
                 evidence = SceneEvidence(**window.model_dump(), checksum=asset.checksum_sha256)
+                if access == "attach":
+                    current = current.model_copy(update={"assets": [*current.assets, AssetReferenceV1(
+                        id=asset.id, media_type=asset.media_type, checksum=asset.checksum_sha256,
+                        origin="workspace", rights_status="verified",
+                        provenance={"editingResource": scene_materials.resource_metadata(asset)},
+                    )]})
         card = SceneCard(**data.card.model_dump(exclude={"evidence"}), evidence=evidence)
         if by_id.get(card.id) == card:
             return current
@@ -100,6 +119,20 @@ def save_scene_card(document_id: str, data: SaveSceneCard,
         raise HTTPException(422, detail={"code": code}) from error
     except (OSError, subprocess.SubprocessError) as error:
         raise HTTPException(422, detail={"code": "sequence_unavailable"}) from error
+
+
+@router.get("/scene-materials")
+def find_scene_materials(
+    document_id: str, q: str = Query(default="", max_length=1000), role: EditorialRole | None = None,
+    scope: Literal["project", "workspace"] = "workspace", exclude_card: str | None = Query(default=None, max_length=36),
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    record = owned_document(db, user.id, document_id)
+    contract = record_to_contract(record)
+    return {"items": scene_materials.search(
+        db, record, set(direction.project_assets(db, record)), scene_materials.restricted_asset_ids(contract),
+        q, role, exclude_card, scope == "project",
+    )}
 
 
 def revision_for(db, document, revision_id):

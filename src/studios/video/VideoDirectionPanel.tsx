@@ -175,7 +175,10 @@ export function VideoDirectionPanel({ document, plan, materials, reviewMaterials
 
   return <section className="space-y-4 rounded-lg border border-current/20 p-4" aria-label="Direção audiovisual">
     <h3 className="text-lg font-semibold">Direção audiovisual</h3>
-    <VideoSceneCards root={root} document={document} videos={reviewMaterials} disabled={working} onSaved={onDocument}
+    <VideoSceneCards root={root} document={document} videos={reviewMaterials} disabled={working} onSaved={saved => {
+      onDocument(saved);
+      if (saved.assets.length !== document.assets.length) onMaterial();
+    }}
       onReview={range => setReview(previous => ({ count: (previous?.count ?? 0) + 1, range }))} />
     <VideoSequenceReview key={review?.count ?? 0} root={root} videos={reviewMaterials} initialRange={review?.range} />
     {error && <p role="alert">{error}</p>}

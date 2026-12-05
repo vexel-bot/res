@@ -1,6 +1,7 @@
 import React from "react";
 import { apiFetch } from "../../api";
 import type { StudioDocumentRecord } from "../../api/productApi";
+import { editorialRoles, SceneMaterialSearch, type EditorialRole, type SceneMaterial } from "./SceneMaterialSearch";
 
 export type SceneEvidence = {
   assetId: string;
@@ -15,6 +16,8 @@ type SceneCard = {
   discovery: string;
   visualProof: string;
   direction: string;
+  editorialRole?: EditorialRole | null;
+  materialGap?: string;
   evidence: SceneEvidence | null;
 };
 
@@ -28,6 +31,9 @@ const errors: Record<string, string> = {
   sequence_invalid_window: "Escolha um trecho de até 30 segundos dentro do vídeo.",
   sequence_video_not_found: "O vídeo selecionado não está disponível no projeto.",
   direction_material_changed: "O arquivo mudou. Confira o material e o trecho antes de salvar.",
+  scene_material_reference: "Este vídeo está disponível apenas para referência.",
+  scene_material_review_required: "O vídeo ainda precisa de revisão visual.",
+  scene_material_usage_required: "Confirme as condições de uso antes de vincular o vídeo.",
 };
 
 export function VideoSceneCards({ root, document, videos, disabled, onSaved, onReview }: {
@@ -41,6 +47,7 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
   const stored = document.composition.narrative?.sceneCards as { schemaVersion?: number; items?: SceneCard[] } | undefined;
   const cards = stored?.schemaVersion === 1 && Array.isArray(stored.items) ? stored.items : [];
   const [draft, setDraft] = React.useState(emptyCard);
+  const [selected, setSelected] = React.useState<SceneMaterial>();
   const [assetId, setAssetId] = React.useState("");
   const [start, setStart] = React.useState("0");
   const [end, setEnd] = React.useState("10");
@@ -50,15 +57,26 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
   const startMs = ms(start);
   const endMs = ms(end);
   const valid = !assetId || (startMs >= 0 && endMs > startMs && endMs - startMs <= 30_000);
-  const unavailable = !!assetId && !videos.some(video => video.assetId === assetId);
+  const outsideProject = !!assetId && !videos.some(video => video.assetId === assetId);
+  const attachFromLibrary = outsideProject && selected?.assetId === assetId && selected.access === "attach";
 
   function load(card: SceneCard) {
     setDraft(card);
+    setSelected(undefined);
     setAssetId(card.evidence?.assetId ?? "");
     setStart(String((card.evidence?.startMs ?? 0) / 1000));
     setEnd(String((card.evidence?.endMs ?? 10_000) / 1000));
     setError("");
     setMessage("");
+  }
+
+  function useMaterial(material: SceneMaterial) {
+    setSelected(material);
+    setAssetId(material.assetId);
+    setStart(String((material.window?.startMs ?? 0) / 1000));
+    setEnd(String((material.window?.endMs ?? 10000) / 1000));
+    setMessage("Material selecionado. Confira o intervalo e salve a ficha.");
+    setError("");
   }
 
   async function save(event: React.FormEvent) {
@@ -71,10 +89,13 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
         method: "PUT",
         body: JSON.stringify({
           expectedRevision: document.revision,
+          attachFromLibrary,
+          candidateChecksum: selected?.assetId === assetId ? selected.checksum : undefined,
           card: { ...draft, title: draft.title.trim(), evidence: assetId ? { assetId, startMs, endMs } : null },
         }),
       });
       onSaved(saved);
+      setSelected(undefined);
       setMessage("Ficha de cena salva.");
     } catch (cause) {
       setError(errors[cause instanceof Error ? cause.message : ""] || "Não foi possível salvar a ficha de cena.");
@@ -115,11 +136,25 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
         <label className="grid gap-1">Decisão de direção
           <textarea rows={2} value={draft.direction} maxLength={1000} onChange={e => setDraft({ ...draft, direction: e.target.value })} />
         </label>
+        <label className="grid gap-1">Função editorial
+          <select aria-label="Função editorial" value={draft.editorialRole ?? ""}
+            onChange={e => setDraft({ ...draft, editorialRole: (e.target.value as EditorialRole) || null })}>
+            <option value="">Qualquer função</option>
+            {Object.entries(editorialRoles).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </label>
+        <SceneMaterialSearch key={draft.id} root={root} cardId={draft.id}
+          proposal={([draft.visualProof.trim(), draft.discovery.trim()].filter(Boolean).join(" ") || draft.title).slice(0, 1000)}
+          role={draft.editorialRole ?? null} disabled={disabled || busy} onUse={useMaterial} />
+        <label className="grid gap-1">Material que falta
+          <input value={draft.materialGap ?? ""} maxLength={500}
+            onChange={e => setDraft({ ...draft, materialGap: e.target.value })} />
+        </label>
         <div className="flex flex-wrap gap-3">
           <label className="grid gap-1">Material da cena
             <select aria-label="Material da cena" value={assetId} onChange={e => setAssetId(e.target.value)}>
               <option value="">Vincular depois</option>
-              {unavailable && <option value={assetId}>Vídeo indisponível</option>}
+              {outsideProject && <option value={assetId}>{selected?.assetId === assetId ? selected.title : "Vídeo indisponível"}</option>}
               {videos.map(video => <option key={video.assetId} value={video.assetId}>{video.title}</option>)}
             </select>
           </label>

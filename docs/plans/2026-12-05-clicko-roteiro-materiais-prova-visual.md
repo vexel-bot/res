@@ -61,3 +61,7 @@ Construir uma ficha reabrível, selecionar um intervalo de material existente, v
 ### Validação da primeira entrega
 
 As fichas foram salvas e reabertas em três projetos de ensaio no perfil DEV. No Chrome, o atalho abriu Startups inicial em 12–24 s, Startups releitura em 13–23 s e Volta em 11–33 s. A API conferiu os arquivos originais e devolveu 48, 40 e 88 janelas de áudio. A revisão permitiu navegar até os quadros de 21 s, 15,50 s e 28 s. As verificações de código passaram com TypeScript e nove testes de API. O ensaio custou US$ 0.
+
+### Validação da busca no acervo
+
+No Chrome, três consultas recuperaram o intervalo esperado em primeiro lugar. Em Startups inicial, a comparação por grade abriu 12–24 s. Na releitura, a comparação por gráfico, preço e entrega abriu 13–23 s. As duas buscas recuperaram os dois cortes pelo dado comum de 3 e 14 compras e ordenaram primeiro o que correspondia aos demais termos. Em Volta, a função de consequência recuperou o campo de orçamento em 11–33 s como único resultado. Os resultados vieram de fichas preparadas a partir do acervo. O ensaio conferiu a prévia do original, a seleção, a gravação do intervalo, o salto para a revisão e uma lacuna após uma busca vazia. Custo de API de US$ 0.

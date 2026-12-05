@@ -8,6 +8,8 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from app.database import SessionLocal
+from app.models import LibraryAsset
 from app.providers.studios import assembly_ffmpeg
 from app.providers.studios.timeline_ffmpeg import probe
 from app.services.studios import video_direction
@@ -67,7 +69,7 @@ def test_real_preview_mix_and_revision_history(monkeypatch, tmp_path):
         assert overview.json()["hasAudio"] is False and overview.json()["levels"] == []
         assert client.get(review_path, headers=auth, params={**window, "end_ms": 6001}).status_code == 422
         assert client.get(review_path, headers=auth, params={**window, "asset_id": voice_id}).status_code == 404
-        card = {"id": str(uuid4()), "title": "Demonstrar a mudança", "discovery": "A ação mudou",
+        card = {"id": str(uuid4()), "title": "Demonstrar a mudança", "discovery": "A ação mudou", "editorialRole": "comparacao",
                 "visualProof": "O mesmo objeto em outro estado",
                 "evidence": {"assetId": video_id, "startMs": 1234, "endMs": 1345}}
         card_path = root + "/direction/scene-cards"
@@ -80,6 +82,14 @@ def test_real_preview_mix_and_revision_history(monkeypatch, tmp_path):
         assert reopened["revision"] == doc["revision"] + 1
         evidence = reopened["composition"]["narrative"]["sceneCards"]["items"][0]["evidence"]
         assert evidence == {**card["evidence"], "checksum": overview.json()["checksum"]}
+        materials = root + "/direction/scene-materials"
+        found = client.get(materials, headers=auth, params={"q": "estado", "role": "comparacao"}).json()["items"]
+        assert len(found) == 1
+        assert found[0]["window"] == evidence and found[0]["matchedTerms"] == ["estado"]
+        assert found[0]["access"] == "linked"
+        assert client.get(materials, headers=auth, params={"q": "estado", "role": "retorno"}).json()["items"] == []
+        assert client.get(materials, headers=auth, params={"q": "estado", "exclude_card": card["id"]}).json()["items"] == []
+        assert client.get(materials, headers=headers(module="create-video", client="foreign")).status_code == 404
         assert client.put(card_path, headers=auth, json=payload).status_code == 409
         assert client.get(review_path, headers=auth, params={**window, "expected_checksum": "0" * 64}).status_code == 409
         doc = reopened
@@ -149,6 +159,26 @@ def test_real_preview_mix_and_revision_history(monkeypatch, tmp_path):
             "expectedRevision": created.json()["revision"], "card": card,
         })
         assert foreign_card.status_code == 404
+        library = other_root + "/scene-materials"
+        assert client.get(library, headers=auth, params={"q": "estado", "scope": "project"}).json()["items"] == []
+        assert client.get(library, headers=auth, params={"q": "estado"}).json()["items"][0]["access"] == "usage_required"
+        request = {"expectedRevision": created.json()["revision"], "card": card, "attachFromLibrary": True}
+        assert client.put(other_root + "/scene-cards", headers=auth, json=request).status_code == 422
+        with SessionLocal() as db:
+            asset = db.get(LibraryAsset, video_id)
+            asset.object_metadata = {**asset.object_metadata, "editingResource": {"usageEvidence": "Acervo do projeto"},
+                                     "usageRole": "reference_only"}
+            db.commit()
+        assert client.get(library, headers=auth, params={"q": "estado"}).json()["items"][0]["access"] == "reference"
+        assert client.put(other_root + "/scene-cards", headers=auth, json=request).status_code == 422
+        with SessionLocal() as db:
+            asset = db.get(LibraryAsset, video_id)
+            asset.object_metadata = {k: v for k, v in asset.object_metadata.items() if k != "usageRole"}
+            db.commit()
+        chosen = client.put(other_root + "/scene-cards", headers=auth, json=request)
+        assert chosen.status_code == 200, chosen.text
+        assert chosen.json()["assets"][0]["id"] == video_id
+        assert client.get(other_root + "/sequence-review", headers=auth, params=window).status_code == 200
         assert client.get(f"{other_root}/{preview}/{media_id}/content", headers=auth).status_code == 404
 
 

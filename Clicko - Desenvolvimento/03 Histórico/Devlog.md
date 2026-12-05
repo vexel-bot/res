@@ -2,6 +2,10 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 05/12/2026 · Busca por função editorial na ficha
+
+A busca filtra vídeos por função e pontua palavras de fichas salvas e metadados do acervo. O Estúdio mostra o motivo do resultado, abre o original e leva o intervalo anotado à ficha. No Chrome, cada uma das três consultas trouxe o trecho esperado no primeiro resultado. A seleção abriu a Revisão de sequência nos MP4 originais. O ensaio também confirmou a busca sem correspondência e o registro da lacuna. A API preserva o escopo do workspace e exige base de uso para vincular vídeo de outro projeto. Gasto de API de US$ 0. Veja [[Estúdio de Vídeo]].
+
 ## 05/12/2026 · Fichas de cena ligadas à revisão
 
 O Estúdio salva a descoberta, a prova visual, a decisão e o intervalo de um material já existente. A ficha reabre no projeto e leva à Revisão de sequência com o checksum original. No Chrome, o ensaio reabriu as fichas dos dois cortes de Startups e do Volta e confirmou os três intervalos. Os testes da API verificam reabertura, conflito de revisão, intervalo inválido, material de outro projeto e mudança de checksum. Gasto de API de US$ 0. Veja [[Estúdio de Vídeo]].
