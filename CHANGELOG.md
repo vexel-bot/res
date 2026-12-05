@@ -3,6 +3,10 @@
 Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workflows/devlog.yml), seguindo [SemVer](https://semver.org/lang/pt-BR/) e Conventional Commits. Não edite o bloco abaixo à mão.
 
 <!-- versions:start -->
+## [0.9.0] — 05/12/2026
+
+- Funcionalidade · **video:** revisa imagem, texto e som na mesma sequência ([`8199a8b`](https://github.com/vexel-bot/res/commit/8199a8ba3f26668333e0874c4a0341be4654b792)) — Codex (@codex)
+
 ## [0.8.0] — 04/12/2026
 
 - Funcionalidade · **video:** disponibiliza decisões editoriais da Sol ([`15ac31d`](https://github.com/vexel-bot/res/commit/15ac31d57b8332874caad01a5e0b7fe3ce1b2148)) — Codex (@codex)
