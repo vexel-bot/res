@@ -5,7 +5,7 @@
 ### Estúdios de imagem, vídeo e publicidade com IA, governança comercial e execução local
 
 <!-- version-badge:start -->
-[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.14.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.15.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
 <!-- version-badge:end -->
 
 ![Node](https://img.shields.io/badge/Node-22-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
@@ -31,6 +31,31 @@
 Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link do commit e arquivos alterados. Clique para abrir. Os 15 mais recentes ficam aqui; o histórico completo por versão está no [CHANGELOG](CHANGELOG.md). Este bloco é regenerado pelo workflow, não edite à mão.
 
 <!-- devlog:start -->
+<details>
+<summary><b>v0.15.0</b> · 05/12/2026 · Funcionalidade(video): busca referências externas pela lacuna da ficha — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`a8de15ad7`](https://github.com/vexel-bot/res/commit/a8de15ad789c580060cda99375879f2737922a36)
+- **Versão:** `0.15.0` (antes `0.14.0`)
+- **Tipo:** Funcionalidade · escopo `video`
+
+**Arquivos (12)**
+
+- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
+- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- alterado: `backend/app/domain/studios/scene_cards.py`
+- alterado: `backend/app/routers/studio_direction.py`
+- alterado: `backend/app/services/studios/craft_material_search.py`
+- adicionado: `backend/app/services/studios/scene_reference_search.py`
+- alterado: `backend/tests/test_video_direction.py`
+- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
+- alterado: `src/studios/video/SceneExternalReferences.tsx`
+- adicionado: `src/studios/video/SceneReferenceSearch.tsx`
+- alterado: `src/studios/video/VideoSceneCards.tsx`
+
+</details>
+
 <details>
 <summary><b>v0.14.0</b> · 05/12/2026 · Funcionalidade(video): cadastra referências externas nas fichas de cena — <i>Codex (@codex)</i></summary>
 
@@ -329,60 +354,6 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 **Arquivos (1)**
 
 - alterado: `tests/video-assembly/assembly.spec.ts`
-
-</details>
-
-<details>
-<summary><b>v0.6.1</b> · 04/12/2026 · Refatoração(studios): organiza acervo e valida a montagem — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`ed01f9350`](https://github.com/vexel-bot/res/commit/ed01f93500fb7663250b2c34d374f78f5307a6d1)
-- **Versão:** `0.6.1` (antes `0.6.0`)
-- **Tipo:** Refatoração · escopo `studios`
-
-**Arquivos (4919)**
-
-- alterado: `.github/workflows/studios-video-assembly.yml`
-- alterado: `.gitignore`
-- removido: `CLICKO_AUDITORIA_FUNCIONAL_AUDIOVISUAL_2026-10-23.md`
-- removido: `CLICKO_ETAPA3_HOMOLOGACAO_STUDIOS_2026-10-22.md`
-- removido: `CLICKO_RELATORIO_TECNICO_ATUALIZADO_2026-10-21.md`
-- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
-- alterado: `Clicko - Desenvolvimento/01 Produto/Mapa do produto.md`
-- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- adicionado: `Dockerfile.dockerignore`
-- alterado: `README.md`
-- removido: `STITCH_IMPLEMENTATION_REPORT.md`
-- removido: `ai-studios-novo/.env.example`
-- removido: `ai-studios-novo/.gitignore`
-- removido: `ai-studios-novo/README.md`
-- removido: `ai-studios-novo/bun.lock`
-- removido: `ai-studios-novo/index.html`
-- removido: `ai-studios-novo/metadata.json`
-- removido: `ai-studios-novo/package.json`
-- removido: `ai-studios-novo/public/assets/aistudio/Imagem_do_ChatGPT_19_de_out._de_2026__20_15_36_9a81667d.png`
-- removido: `ai-studios-novo/src/App.tsx`
-- removido: `ai-studios-novo/src/components/ParticleSphereCanvas.tsx`
-- removido: `ai-studios-novo/src/index.css`
-- removido: `ai-studios-novo/src/main.tsx`
-- removido: `ai-studios-novo/src/types.ts`
-- removido: `ai-studios-novo/src/utils/sphereGenerator.ts`
-- removido: `ai-studios-novo/src/utils/voiceAnalyzer.ts`
-- removido: `ai-studios-novo/tsconfig.json`
-- removido: `ai-studios-novo/vite.config.ts`
-- alterado: `backend/app/main.py`
-- adicionado: `backend/app/routers/studio_archive.py`
-- adicionado: `backend/app/routers/studio_assembly_materials.py`
-- alterado: `backend/app/routers/studio_video.py`
-- alterado: `backend/app/services/studios/ad_materials.py`
-- alterado: `backend/app/services/studios/agent_orchestrator.py`
-- alterado: `backend/app/services/studios/assembly_interchange.py`
-- alterado: `backend/app/services/studios/craft.py`
-- alterado: `backend/app/services/studios/craft_blender.py`
-- alterado: `backend/app/services/studios/craft_direction.py`
-- alterado: `backend/app/services/studios/craft_motion_reference.py`
-- … e mais 4879 arquivos
 
 </details>
 

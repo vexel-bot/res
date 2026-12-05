@@ -3,6 +3,10 @@
 Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workflows/devlog.yml), seguindo [SemVer](https://semver.org/lang/pt-BR/) e Conventional Commits. Não edite o bloco abaixo à mão.
 
 <!-- versions:start -->
+## [0.15.0] — 05/12/2026
+
+- Funcionalidade · **video:** busca referências externas pela lacuna da ficha ([`a8de15a`](https://github.com/vexel-bot/res/commit/a8de15ad789c580060cda99375879f2737922a36)) — Codex (@codex)
+
 ## [0.14.0] — 05/12/2026
 
 - Funcionalidade · **video:** cadastra referências externas nas fichas de cena ([`2964fd8`](https://github.com/vexel-bot/res/commit/2964fd8e031958c00c326f04955bf2c430a69582)) — Codex (@codex)
