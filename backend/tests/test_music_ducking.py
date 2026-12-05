@@ -26,8 +26,10 @@ def samples(path):
 
 def amplitude(pcm, frequency, start, end):
     signal = pcm[round(start * 48000):round(end * 48000)]
-    return abs(sum(value * math.sin(2 * math.pi * frequency * index / 48000)
-                   for index, value in enumerate(signal))) / len(signal)
+    angular_step = 2 * math.pi * frequency / 48000
+    in_phase = sum(value * math.cos(angular_step * index) for index, value in enumerate(signal))
+    quadrature = sum(value * math.sin(angular_step * index) for index, value in enumerate(signal))
+    return math.hypot(in_phase, quadrature) / len(signal)
 
 
 def test_music_ducking_reduces_only_music_and_releases(tmp_path):
@@ -51,5 +53,5 @@ def test_music_ducking_reduces_only_music_and_releases(tmp_path):
     assert result["musicDucking"]["releaseMs"] == 300
     for frequency, start, end in ((400, .2, .6), (400, 3.2, 3.6), (1000, 1.4, 1.8), (700, 1.4, 1.8)):
         assert amplitude(processed, frequency, start, end) == pytest.approx(
-            amplitude(original, frequency, start, end), rel=.03)
+            amplitude(original, frequency, start, end), rel=.03), (frequency, start, end)
     assert amplitude(processed, 400, 1.4, 1.8) < .6 * amplitude(original, 400, 1.4, 1.8)
