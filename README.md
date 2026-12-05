@@ -5,7 +5,7 @@
 ### Estúdios de imagem, vídeo e publicidade com IA, governança comercial e execução local
 
 <!-- version-badge:start -->
-[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.16.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.17.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
 <!-- version-badge:end -->
 
 ![Node](https://img.shields.io/badge/Node-22-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
@@ -31,6 +31,30 @@
 Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link do commit e arquivos alterados. Clique para abrir. Os 15 mais recentes ficam aqui; o histórico completo por versão está no [CHANGELOG](CHANGELOG.md). Este bloco é regenerado pelo workflow, não edite à mão.
 
 <!-- devlog:start -->
+<details>
+<summary><b>v0.17.0</b> · 05/12/2026 · Funcionalidade(video): compara alternativas na ficha de cena — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`d7771e987`](https://github.com/vexel-bot/res/commit/d7771e98730dea0f35f290288531e0158faf6a53)
+- **Versão:** `0.17.0` (antes `0.16.0`)
+- **Tipo:** Funcionalidade · escopo `video`
+
+**Arquivos (11)**
+
+- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
+- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- alterado: `backend/app/domain/studios/scene_cards.py`
+- alterado: `backend/app/routers/studio_direction.py`
+- alterado: `backend/app/services/studios/scene_materials.py`
+- alterado: `backend/tests/test_video_direction.py`
+- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
+- adicionado: `src/studios/video/SceneMaterialComparison.tsx`
+- alterado: `src/studios/video/SceneMaterialSearch.tsx`
+- alterado: `src/studios/video/VideoSceneCards.tsx`
+
+</details>
+
 <details>
 <summary><b>v0.16.0</b> · 05/12/2026 · Funcionalidade(video): marca momentos editoriais na revisão de cena — <i>Codex (@codex)</i></summary>
 
@@ -350,21 +374,6 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 - adicionado: `workers/direction-templates/project.ts`
 - adicionado: `workers/direction-templates/render.mjs`
 - adicionado: `workers/direction-templates/render.sh`
-
-</details>
-
-<details>
-<summary><b>v0.6.1</b> · 04/12/2026 · Testes(studios): usa perfil curto no navegador Linux — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`f20699b5a`](https://github.com/vexel-bot/res/commit/f20699b5aa3eed3717cd49730c1df14bd61cd9ac)
-- **Versão:** `0.6.1` (sem mudança de versão)
-- **Tipo:** Testes · escopo `studios`
-
-**Arquivos (2)**
-
-- alterado: `playwright.video-assembly.config.ts`
-- alterado: `tests/video-assembly/legacy_fixture.py`
 
 </details>
 

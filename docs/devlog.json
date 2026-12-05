@@ -1,7 +1,67 @@
 {
-  "version": "0.16.0",
-  "lastSha": "599111b93606f15ff343511dee50613790e4fe39",
+  "version": "0.17.0",
+  "lastSha": "d7771e98730dea0f35f290288531e0158faf6a53",
   "entries": [
+    {
+      "sha": "d7771e98730dea0f35f290288531e0158faf6a53",
+      "version": "0.17.0",
+      "previousVersion": "0.16.0",
+      "date": "2026-12-05T13:45:27-03:00",
+      "author": "Codex",
+      "login": "codex",
+      "type": "feat",
+      "scope": "video",
+      "breaking": false,
+      "subject": "compara alternativas na ficha de cena",
+      "body": "",
+      "fileCount": 11,
+      "files": [
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/01 Produto/Est\\303\\272dio de V\\303\\255deo.md\""
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "backend/app/domain/studios/scene_cards.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/routers/studio_direction.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/scene_materials.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/tests/test_video_direction.py"
+        },
+        {
+          "status": "M",
+          "path": "docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md"
+        },
+        {
+          "status": "A",
+          "path": "src/studios/video/SceneMaterialComparison.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/studios/video/SceneMaterialSearch.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/studios/video/VideoSceneCards.tsx"
+        }
+      ]
+    },
     {
       "sha": "599111b93606f15ff343511dee50613790e4fe39",
       "version": "0.16.0",
