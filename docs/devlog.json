@@ -1,7 +1,27 @@
 {
   "version": "0.7.0",
-  "lastSha": "6cd3f4aea7b48f6298638b11e7f699cf1417fa01",
+  "lastSha": "473512a792568891834e3b656cd603b6face2328",
   "entries": [
+    {
+      "sha": "473512a792568891834e3b656cd603b6face2328",
+      "version": "0.7.0",
+      "previousVersion": "0.7.0",
+      "date": "2026-12-04T21:29:32-03:00",
+      "author": "Codex",
+      "login": "codex",
+      "type": "test",
+      "scope": "video",
+      "breaking": false,
+      "subject": "mede o nível da trilha sem depender da fase",
+      "body": "",
+      "fileCount": 1,
+      "files": [
+        {
+          "status": "M",
+          "path": "backend/tests/test_music_ducking.py"
+        }
+      ]
+    },
     {
       "sha": "7315da0857cd6978cdf6d5fd881cfd7e32701f08",
       "version": "0.7.0",

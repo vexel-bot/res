@@ -32,6 +32,20 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 
 <!-- devlog:start -->
 <details>
+<summary><b>v0.7.0</b> · 04/12/2026 · Testes(video): mede o nível da trilha sem depender da fase — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`473512a79`](https://github.com/vexel-bot/res/commit/473512a792568891834e3b656cd603b6face2328)
+- **Versão:** `0.7.0` (sem mudança de versão)
+- **Tipo:** Testes · escopo `video`
+
+**Arquivos (1)**
+
+- alterado: `backend/tests/test_music_ducking.py`
+
+</details>
+
+<details>
 <summary><b>v0.7.0</b> · 04/12/2026 · Funcionalidade(video): cartelas de marca e trilha sob a fala — <i>Codex (@codex)</i></summary>
 
 - **Autor:** Codex (@codex)
@@ -419,28 +433,6 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 
 - alterado: `README.md`
 - alterado: `scripts/devlog.mjs`
-
-</details>
-
-<details>
-<summary><b>v0.0.0</b> · 02/12/2026 · Documentação(readme): enxuga seções, adiciona ícones na stack e sobe o devlog — <i>Raphael Sparda (@raphasparda)</i></summary>
-
-- **Autor:** Raphael Sparda (@raphasparda)
-- **Commit:** [`d92ce3f08`](https://github.com/vexel-bot/res/commit/d92ce3f08e62f7aad6d4f1b2131360c7a2e4ae4c)
-- **Versão:** `0.0.0` (sem mudança de versão)
-- **Tipo:** Documentação · escopo `readme`
-
-**Descrição**
-
-> - Remove Arquitetura, Estrutura, Começando, Scripts e Verificação
-> - Stack com ícones por camada
-> - Devlog em dropdown movido para o topo
-> 
-> Co-Authored-By: Claude Sonnet 5.5 &lt;noreply@anthropic.com&gt;
-
-**Arquivos (1)**
-
-- alterado: `README.md`
 
 </details>
 
