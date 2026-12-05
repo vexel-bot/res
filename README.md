@@ -5,7 +5,7 @@
 ### Estúdios de imagem, vídeo e publicidade com IA, governança comercial e execução local
 
 <!-- version-badge:start -->
-[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.10.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.11.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
 <!-- version-badge:end -->
 
 ![Node](https://img.shields.io/badge/Node-22-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
@@ -31,6 +31,31 @@
 Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link do commit e arquivos alterados. Clique para abrir. Os 15 mais recentes ficam aqui; o histórico completo por versão está no [CHANGELOG](CHANGELOG.md). Este bloco é regenerado pelo workflow, não edite à mão.
 
 <!-- devlog:start -->
+<details>
+<summary><b>v0.11.0</b> · 05/12/2026 · Funcionalidade(video): busca materiais por função editorial — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`c97e050b9`](https://github.com/vexel-bot/res/commit/c97e050b93c5e30ab883f841520e57b71edfee24)
+- **Versão:** `0.11.0` (antes `0.10.0`)
+- **Tipo:** Funcionalidade · escopo `video`
+
+**Arquivos (12)**
+
+- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
+- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- alterado: `backend/app/domain/studios/scene_cards.py`
+- alterado: `backend/app/routers/studio_direction.py`
+- alterado: `backend/app/services/studios/editing_resources.py`
+- adicionado: `backend/app/services/studios/scene_materials.py`
+- alterado: `backend/tests/test_video_direction.py`
+- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
+- adicionado: `src/studios/video/SceneMaterialSearch.tsx`
+- alterado: `src/studios/video/VideoDirectionPanel.tsx`
+- alterado: `src/studios/video/VideoSceneCards.tsx`
+
+</details>
+
 <details>
 <summary><b>v0.10.0</b> · 05/12/2026 · Funcionalidade(video): vincula fichas de cena à revisão do original — <i>Codex (@codex)</i></summary>
 
@@ -381,20 +406,6 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 - adicionado: `scripts/validation/assembly_queue.py`
 - alterado: `src/studios/video/VideoAssemblyStudio.tsx`
 - alterado: `src/studios/video/VideoDirectionPanel.tsx`
-
-</details>
-
-<details>
-<summary><b>v0.3.1</b> · 04/12/2026 · Correção(build): sincroniza dependências opcionais no Linux — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`047cb3b87`](https://github.com/vexel-bot/res/commit/047cb3b873e675d0a6c466a1b108ffdde4c8bb4a)
-- **Versão:** `0.3.1` (antes `0.3.0`)
-- **Tipo:** Correção · escopo `build`
-
-**Arquivos (1)**
-
-- alterado: `package-lock.json`
 
 </details>
 
