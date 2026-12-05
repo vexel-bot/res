@@ -13,7 +13,7 @@ O objetivo é descobrir o que uma pessoa consegue explicar após a primeira exib
 
 Reúna os JSON exportados em uma pasta exclusiva. Execute `python benchmarks/studios/editing/consolidar_primeira_exibicao.py pasta-de-respostas pasta-de-analise` a partir do repositório, com as pastas fora do Git.
 
-- `coleta.json` mostra as contagens por corte, familiaridade e ordem de sessão. Uma reexportação idêntica conta uma vez. Ensaios técnicos são excluídos.
+- `coleta.json` mostra as contagens por corte, familiaridade, ordem de sessão e versão do questionário. Uma reexportação idêntica conta uma vez. Ensaios técnicos são excluídos.
 - `leitura-cega.json` guarda o relato espontâneo e um identificador, sem revelar qual corte a pessoa viu. É a entrada da primeira classificação editorial.
 - `equipe.json` permite ligar os identificadores ao corte e consultar o relato completo, a evidência e as pausas após a leitura cega.
 
@@ -31,6 +31,8 @@ As contagens descrevem a amostra disponível. Marque interrupções externas ant
 ## Como interpretar
 
 Primeiro leia `spontaneous`, sem abrir `detail` ou `evidence`. Se possível, entregue as respostas sem o código do corte a uma segunda pessoa para classificação independente. Depois leia as respostas de detalhe e anote as diferenças. Use três estados por critério. **Completo** quando a ideia aparece com o sentido esperado. **Parcial** quando há um elemento correto sem a relação que o torna explicativo. **Ausente ou contraditório** quando falta a ideia ou o participante afirma outra. Preserve uma frase curta do participante que justifique o registro.
+
+Marque **inconclusivo** quando a pessoa interpreta a pergunta de outra forma ou só diz que entendeu, sem descrever o que entendeu. Registre gosto pela imagem ou pelo som à parte. O questionário 2 explicita que a pergunta de detalhe é sobre a situação dentro do vídeo. A pergunta espontânea permanece igual. Considere essa diferença ao comparar respostas de detalhe entre versões do questionário.
 
 | Critério | Evidência de compreensão completa | O que ajuda a diagnosticar |
 |---|---|---|

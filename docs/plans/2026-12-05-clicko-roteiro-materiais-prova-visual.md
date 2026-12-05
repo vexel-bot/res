@@ -111,3 +111,7 @@ O Estúdio deixou de exibir a consulta dos planos. O backend de direção contin
 O [protocolo de coleta](../../benchmarks/studios/editing/primeira-exibicao.md) alterna a ordem de uma versão de Startups e de Volta para cada sessão. A página local pede primeiro o relato espontâneo e depois a evidência que sustentou a leitura. As quatro ordens foram conferidas no Chrome com os MP4 originais e exportação de JSON. A coleta com espectadores e a interpretação das respostas permanecem abertas. Custo de API de US$ 0.
 
 A consolidação foi verificada com uma pasta vazia e com exportações sintéticas para testar familiaridade, ordem da sessão, duplicidade e preservação do relato. O arquivo de leitura cega fica separado do mapa que revela os cortes. A contagem local de respostas humanas continua em zero.
+
+### Primeira sessão recebida
+
+Uma sessão incluiu Startups inicial e Volta. A avaliação de Startups registrou compreensão percebida e ficou inconclusiva sobre o que foi compreendido. A resposta sobre Volta registrou incompreensão sem localizar o ponto da quebra. A etapa seguinte mantém o relato espontâneo e esclarece a pergunta de detalhe. A coleta ainda precisa incluir a releitura de Startups e mais respostas de Volta para verificar se o sinal se repete.

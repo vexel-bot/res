@@ -20,6 +20,9 @@ def load_session(path):
         return None
     if data.get("mode") != "participante":
         raise ValueError("Modo de sessão inválido.")
+    questionnaire = data.get("questionnaireVersion", 1)
+    if type(questionnaire) is not int or questionnaire not in (1, 2):
+        raise ValueError("Versão do questionário inválida.")
     identifier = str(UUID(data["sessionId"]))
     code = data.get("session")
     answers = data.get("answers")
@@ -39,7 +42,7 @@ def load_session(path):
         if type(answer.get("durationMs")) is not int or answer["durationMs"] <= 0:
             raise ValueError("Duração inválida.")
         cleaned.append({key: answer[key] for key in ("stimulus", "seenBefore", "spontaneous", "detail", "evidence", "pauses", "durationMs")})
-    return identifier, code, cleaned
+    return identifier, code, questionnaire, cleaned
 
 
 def consolidate(source):
@@ -51,19 +54,19 @@ def consolidate(source):
             if session is None:
                 skipped["ensaio_tecnico"] += 1
                 continue
-            identifier, code, answers = session
+            identifier, code, questionnaire, answers = session
             if identifier in sessions:
-                if sessions[identifier] != (code, answers):
+                if sessions[identifier] != (code, questionnaire, answers):
                     raise ValueError("Já existe uma exportação diferente para esta sessão.")
                 skipped["duplicadas"] += 1
                 continue
-            sessions[identifier] = (code, answers)
+            sessions[identifier] = (code, questionnaire, answers)
         except (KeyError, OSError, TypeError, ValueError) as error:
             raise ValueError(f"{path.name}: {error}") from error
 
     counts = {title: dict.fromkeys(FAMILIARITY.values(), 0) for title in CUTS.values()}
     blinded, team = [], []
-    for session_id, (code, answers) in sessions.items():
+    for session_id, (code, questionnaire, answers) in sessions.items():
         for answer in answers:
             stimulus, group = answer["stimulus"], FAMILIARITY[answer["seenBefore"]]
             cut = CUTS[stimulus]
@@ -71,12 +74,13 @@ def consolidate(source):
             key = str(uuid5(NAMESPACE_URL, f"clicko:first-view:{session_id}:{stimulus}"))
             if group == "primeira_exibicao":
                 blinded.append({"respostaId": key, "relato": answer["spontaneous"]})
-            team.append({"respostaId": key, "sessaoId": session_id, "ordem": code, "corte": cut,
+            team.append({"respostaId": key, "sessaoId": session_id, "ordem": code, "versaoQuestionario": questionnaire, "corte": cut,
                          "familiaridade": group, "pausas": answer["pauses"], "duracaoMs": answer["durationMs"],
                          "relato": answer["spontaneous"], "detalhe": answer["detail"], "evidencia": answer["evidence"]})
     blinded.sort(key=lambda row: row["respostaId"])
     summary = {"sessoes": len(sessions), "respostasDePrimeiraExibicao": len(blinded), "porCorte": counts,
-               "porOrdem": dict(Counter(code for code, _ in sessions.values())), "excluidas": dict(skipped)}
+               "porOrdem": dict(Counter(code for code, _, _ in sessions.values())),
+               "porVersaoQuestionario": dict(Counter(version for _, version, _ in sessions.values())), "excluidas": dict(skipped)}
     return {"coleta.json": summary, "leitura-cega.json": blinded, "equipe.json": team}
 
 

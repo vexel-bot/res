@@ -56,7 +56,8 @@
     <button>Continuar</button>
   </form>
   <form id="detail" hidden>
-    <label><span id="detailQuestion"></span><textarea id="answer" rows="3" maxlength="1200" required></textarea></label>
+    <label><span id="detailQuestion"></span><textarea id="answer" rows="3" maxlength="1200" required aria-describedby="detailHelp"></textarea></label>
+    <p id="detailHelp" class="muted">Responda sobre o vídeo que acabou de ver. Se não conseguiu identificar o que mudou, diga onde se perdeu.</p>
     <label>Que imagem, texto ou momento fez você chegar a essa leitura?
       <textarea id="evidence" rows="3" maxlength="1200" required></textarea>
     </label>
@@ -78,7 +79,8 @@
   const get = id => document.getElementById(id);
   const video = get("player");
   const testMode = new URLSearchParams(location.search).get("ensaio") === "1";
-  const experiment = { schemaVersion: 1, mode: testMode ? "ensaio_tecnico" : "participante", sessionId: crypto.randomUUID(), session: "", answers: [] };
+  const experiment = { schemaVersion: 1, questionnaireVersion: 2, mode: testMode ? "ensaio_tecnico" : "participante",
+    sessionId: crypto.randomUUID(), session: "", answers: [] };
   const pages = ["setup", "presentation", "recall", "detail", "done"];
   let stimulus;
   let playback;
@@ -161,7 +163,7 @@
     playback.spontaneous = answer;
     get("detailQuestion").textContent = stimulus === "x3"
       ? "O que a pessoa tentou fazer e o que aconteceu no final?"
-      : "Que diferenças você notou entre as tentativas? O que dá para concluir sobre o resultado?";
+      : "Do começo ao fim deste vídeo, o que mudou na situação mostrada? Que conclusão você tirou?";
     show("detail", "O que sustentou sua leitura?");
   });
 

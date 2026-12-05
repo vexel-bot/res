@@ -2,6 +2,10 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 05/12/2026 · Primeira resposta e revisão do questionário
+
+A primeira sessão cobriu Startups inicial e Volta. Em Startups, a compreensão declarada ficou sem evidência na resposta e a pergunta de detalhe foi interpretada como uma comparação entre vídeos. Em Volta, a pessoa relatou confusão. O questionário 2 explicita que a pergunta de detalhe se refere ao vídeo recém-exibido. O relato espontâneo permanece igual e a consolidação identifica as versões do questionário. A amostra ainda não permite comparar os cortes de Startups.
+
 ## 05/12/2026 · Consolidação da primeira exibição
 
 O ensaio aceita as exportações locais e produz o relato espontâneo para leitura cega, o mapa da equipe e as contagens por corte, familiaridade e ordem. Dados sintéticos verificaram exclusão de ensaios técnicos, deduplicação, preservação do relato e recusa de versões conflitantes. A pasta de coleta ainda está vazia. Veja [[Estúdio de Vídeo]].
