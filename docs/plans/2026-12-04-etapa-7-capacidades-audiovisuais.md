@@ -45,3 +45,15 @@ O resultado confirma a redução dinâmica com material de produção, com custo
 | Wan 2.2 TI2V-5B | A RTX 2050 local tem 4 GB de VRAM. Essa configuração está abaixo dos 24 GB indicados para a execução oficial testada pelo projeto Wan. | A geração permanece pendente de host compatível. |
 
 As provas usam `scripts/validation/advanced_media.py` com binário ou pesos locais. Os JSONs registram a identidade do artefato, o tempo e a métrica comparativa. Origem dos candidatos. [Demucs](https://github.com/facebookresearch/demucs) · [RIFE NCNN](https://github.com/nihui/rife-ncnn-vulkan) · [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) · [BiRefNet](https://github.com/ZhengPeng7/BiRefNet) · [Requisitos do Wan 2.2](https://github.com/Wan-Video/Wan2.2#run-text-image-to-video-generation).
+
+### RIFE com planos do Café Aurora
+
+Ensaio local com RIFE v4.6 nos planos originais de servir, grãos e coar. Em cada plano, os quadros 15 e 17 (contagem a partir de zero) entraram no modelo. O quadro 16 ficou reservado para comparação. Os três quadros foram decodificados com FFmpeg e redimensionados para 320 px de largura, preservando a proporção. A tabela registra o erro absoluto médio dos canais RGB na escala 0–255. Valores menores indicam maior proximidade do quadro original.
+
+| Plano | Repetição do quadro anterior | Fusão 50/50 | RIFE |
+|---|---:|---:|---:|
+| Servir | 1,150 | 0,706 | 0,385 |
+| Grãos | 0,665 | 0,613 | 0,627 |
+| Coar | 0,304 | 0,336 | 0,296 |
+
+O RIFE teve o menor erro em dois dos três quadros. A fusão simples ficou à frente no plano dos grãos. A amostra permite recomendar comparação por plano. A fluidez em reprodução, as bordas em movimento e o resultado em resolução de entrega ainda precisam de avaliação. Custo de API de US$ 0.

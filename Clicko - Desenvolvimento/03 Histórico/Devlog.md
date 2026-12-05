@@ -2,6 +2,10 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 04/12/2026 · RIFE no Café Aurora
+
+Em três planos do acervo, a interpolação recuperou o quadro intermediário com menor erro que a fusão simples em servir e coar. Nos grãos, a fusão foi mais próxima da referência. O teste local a 320 px mediu fidelidade de quadro. A fluidez em reprodução segue em aberto. Ver [[Roadmap]].
+
 ## 04/12/2026 · Trilha sob a fala com áudio de produção
 
 As duas mixagens locais de um trecho de 10 s do Café Aurora reutilizaram a locução pt-BR e a trilha em faixas separadas. A redução padrão baixou a música em 4,45 e 6,13 dB nas duas frases medidas. O nível voltou ao original nas pausas amostradas. A diferença de loudness entre os WAVs foi de 0,2 LU. Gasto de API de US$ 0. A prova mede o comportamento do motor. A preferência e a compreensão por escuta seguem abertas. Veja [[Estúdio de Vídeo]].
