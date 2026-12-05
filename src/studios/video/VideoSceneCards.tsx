@@ -6,6 +6,7 @@ import {
 } from "./SceneExternalReferences";
 import { editorialRoles, SceneMaterialSearch, type EditorialRole, type MaterialAccess, type SceneMaterial } from "./SceneMaterialSearch";
 import { SceneMaterialComparison, validAlternative, type SceneAlternative } from "./SceneMaterialComparison";
+import { SceneCoverage, validShot, type SceneShot } from "./SceneCoverage";
 import { SceneScriptEditor, type ScriptExcerpt } from "./SceneScriptEditor";
 import { SceneReviewHistory } from "./SceneReviewHistory";
 import { SceneReferenceSearch } from "./SceneReferenceSearch";
@@ -28,6 +29,7 @@ type SceneCard = {
   materialGap?: string;
   visualAnchor?: string;
   alternatives?: SceneAlternative[];
+  shots?: SceneShot[];
   externalReferences?: SceneExternalReference[];
   script?: ScriptExcerpt | null;
   evidenceClock?: "source" | "cut";
@@ -35,10 +37,11 @@ type SceneCard = {
 };
 
 type FrameRange = { clipIndex: number; startFrame: number; endFrame: number; sourceStartFrame: number; sourceEndFrame: number };
-type Position = ({ status: "no_evidence" | "no_plan" | "no_match" | "stale_media" | "stale_plan" }
+type SceneLocation = { status: "no_evidence" | "no_plan" | "no_match" | "stale_media" | "stale_plan" }
   | { status: "cut"; startMs: number; endMs: number }
-  | { status: "mapped"; fps: number; occurrences: (FrameRange & { overlaps: FrameRange[] })[] })
-  & { reviewStatus?: ReviewStatus; alternativeAccess?: Record<string, MaterialAccess> };
+  | { status: "mapped"; fps: number; occurrences: (FrameRange & { overlaps: FrameRange[] })[] };
+type Position = SceneLocation & { reviewStatus?: ReviewStatus; alternativeAccess?: Record<string, MaterialAccess>;
+  shotPositions?: Record<string, { range: SceneLocation; reading?: SceneLocation }>; };
 
 type MaterialChoice = Pick<SceneMaterial, "assetId" | "checksum" | "access" | "title" | "window" | "evidenceClock">;
 
@@ -53,6 +56,10 @@ const errors: Record<string, string> = {
   sequence_video_not_found: "O vídeo selecionado não está disponível no projeto.",
   direction_material_changed: "O arquivo mudou. Confira o material e o trecho antes de salvar.",
   scene_alternative_unavailable: "Uma das alternativas deixou de estar disponível no acervo.",
+  scene_shot_alternative_invalid: "Escolha um trecho da comparação para adicionar o plano.",
+  scene_shot_material_unavailable: "Uma das fontes dos novos planos mudou ou ficou indisponível para uso.",
+  scene_shot_outside_source: "O plano precisa estar dentro dos limites do trecho escolhido.",
+  scene_shot_source_changed: "Uma alternativa mudou após entrar na decupagem. Remova o novo plano e adicione o trecho atualizado.",
   scene_material_reference: "Este vídeo está disponível apenas para referência.",
   scene_material_review_required: "O vídeo ainda precisa de revisão visual.",
   scene_material_usage_required: "Confirme as condições de uso antes de vincular o vídeo.",
@@ -88,6 +95,8 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
   const valid = !assetId || (startMs >= 0 && endMs > startMs && endMs - startMs <= 30_000);
   const alternatives = draft.alternatives ?? [];
   const validAlternatives = alternatives.every(item => validAlternative(item.evidence));
+  const shots = draft.shots ?? [];
+  const validShots = shots.every(shot => validShot(shot));
   const selectionChecksum = selected?.assetId === assetId ? selected.checksum : draft.evidence?.assetId === assetId ? draft.evidence.checksum : undefined;
   const currentEvidence = assetId && valid && selectionChecksum ? { assetId, startMs, endMs, checksum: selectionChecksum } : undefined;
   const comparisonsAccess = positions?.revision === document.revision ? positions.items[draft.id]?.alternativeAccess : undefined;
@@ -146,6 +155,21 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
     setError("");
   }
 
+  function addShot(item: SceneAlternative) {
+    if (shots.length >= 12) {
+      setMessage("A ficha comporta até doze planos.");
+      return;
+    }
+    const { startMs, endMs } = item.evidence;
+    setDraft(value => ({ ...value, shots: [...(value.shots ?? []), {
+      id: crypto.randomUUID(), alternativeId: item.id, startMs, endMs, role: item.role ?? value.editorialRole ?? "contexto",
+      source: { title: item.title, evidence: item.evidence, clock: item.clock },
+      visibleState: item.shows, readingWindow: null, cue: "",
+    }] }));
+    setError("");
+    setMessage("Plano adicionado. Ajuste os tempos e salve a ficha.");
+  }
+
   async function save(event: React.FormEvent) {
     event.preventDefault();
     const invalidReference = referenceError(draft.externalReferences ?? []);
@@ -168,6 +192,10 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
           card: {
             ...draft, title: draft.title.trim(), evidence: assetId ? { assetId, startMs, endMs } : null,
             alternatives: alternatives.map(({ id, evidence, clock, role, shows, missing }) => ({ id, evidence, clock, role, shows, missing })),
+            shots: shots.map(({ id, alternativeId, source, startMs, endMs, role, visibleState, readingWindow, cue }) => ({
+              id, alternativeId, startMs, endMs, role, visibleState, readingWindow, cue,
+              expectedEvidence: source.evidence, expectedClock: source.clock,
+            })),
             script: draft.script ? { id: draft.script.id, version: draft.script.version } : null,
           },
         }),
@@ -214,6 +242,18 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
           {card.visualAnchor?.trim() && <p className="text-sm">Âncora visual · {card.visualAnchor}</p>}
           {!!card.alternatives?.length && <SceneMaterialComparison items={card.alternatives} evidence={card.evidence ?? undefined}
             clock={card.evidenceClock} access={position?.alternativeAccess} />}
+          {!!card.shots?.length && <SceneCoverage shots={card.shots} position={shot => {
+            const projected = position?.shotPositions?.[shot.id];
+            if (!projected) return null;
+            return <><ScenePosition position={projected.range} />
+              {projected.reading?.status === "mapped" && <div className="text-sm">Leitura na montagem
+                <ScenePosition position={projected.reading} /></div>}
+              {projected.reading?.status === "no_match" && <p className="text-sm">A janela de leitura ficou fora da montagem salva.</p>}
+            </>;
+          }} canPreview={shot => {
+            const projected = position?.shotPositions?.[shot.id];
+            return !!projected && projected.range.status !== "stale_media";
+          }} />}
           {card.materialGap?.trim() && <p className="text-sm">Material que falta · {card.materialGap}</p>}
           {!!card.externalReferences?.length && <SceneExternalReferenceList items={card.externalReferences} />}
           {position?.reviewStatus && position.reviewStatus !== "current" &&
@@ -271,8 +311,11 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
           }} />
         {alternatives.length > 0 && <SceneMaterialComparison key={`comparacao-${draft.id}`} items={alternatives} evidence={currentEvidence}
           clock={draft.evidenceClock} access={comparisonsAccess} onChange={items => setDraft(value => ({ ...value, alternatives: items }))}
+          onAddShot={addShot}
           onUse={(item, access) => useMaterial({ assetId: item.evidence.assetId, checksum: item.evidence.checksum,
             title: item.title, window: item.evidence, evidenceClock: item.clock, access })} />}
+        {shots.length > 0 && <SceneCoverage key={`decupagem-${draft.id}`} shots={shots}
+          onChange={items => setDraft(value => ({ ...value, shots: items }))} />}
         <label className="grid gap-1">Material que falta
           <input value={draft.materialGap ?? ""} maxLength={500}
             onChange={e => setDraft({ ...draft, materialGap: e.target.value })} />
@@ -315,7 +358,7 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
         </div>
         {!valid && <p role="status">Informe um intervalo de até 30 segundos, com o fim após o início.</p>}
         <div className="flex gap-3">
-          <button type="submit" disabled={!draft.title.trim() || !valid || !validAlternatives}>{busy ? "Salvando…" : "Salvar ficha de cena"}</button>
+          <button type="submit" disabled={!draft.title.trim() || !valid || !validAlternatives || !validShots}>{busy ? "Salvando…" : "Salvar ficha de cena"}</button>
           <button type="button" onClick={() => load(emptyCard())}>Nova ficha</button>
         </div>
       </fieldset>
@@ -325,7 +368,7 @@ export function VideoSceneCards({ root, document, videos, disabled, onSaved, onR
   </details>;
 }
 
-function ScenePosition({ position }: { position: Position }) {
+function ScenePosition({ position }: { position: SceneLocation }) {
   if (position.status === "cut") return <p className="text-sm">
     No MP4 do corte · {seconds(position.startMs)}–{seconds(position.endMs)} s · Origem dos planos internos indeterminada
   </p>;

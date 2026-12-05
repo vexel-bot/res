@@ -15,7 +15,7 @@ from ..database import get_db
 from ..domain.studios.contracts import AssetReferenceV1, CreativeDocumentV1, ReplaceStudioDocumentRequest, SHA256_PATTERN
 from ..domain.studios.scene_cards import (
     AssemblyDraft, EditorialRole, SaveAssemblyDraft, SaveSceneCard, SaveSceneReview, SaveScriptExcerpt, SceneCard, SceneCards,
-    SceneEvidence, SceneScript, ScriptExcerpt, SearchSceneReferences, VideoPlanningPatch,
+    SceneEvidence, SceneScript, SceneShot, SceneShotSource, ScriptExcerpt, SearchSceneReferences, VideoPlanningPatch,
 )
 from ..domain.studios.video_direction import DirectionRequest
 from ..models import LibraryAsset, User, VideoDirectionRevision
@@ -80,6 +80,44 @@ def save_scene_alternatives(db, record, items, previous):
             sequence_review.probe_window(source, window.start_ms, window.end_ms)
         alternatives.append(scene_materials.alternative_snapshot(item, asset))
     return alternatives
+
+
+def scene_asset_reference(asset):
+    return AssetReferenceV1(id=asset.id, media_type=asset.media_type, checksum=asset.checksum_sha256,
+        origin="workspace", rights_status="verified", provenance={"editingResource": scene_materials.resource_metadata(asset)})
+
+
+def save_scene_shots(db, record, current, items, alternatives, previous):
+    old_by_id = {item.id: item for item in previous}
+    by_id = {item.id: item for item in alternatives}
+    candidates = [by_id[item.alternative_id] for item in items if item.id not in old_by_id and item.alternative_id in by_id]
+    assets = scene_materials.comparison_assets(db, record.workspace_id, candidates)
+    project_ids = {asset.id for asset in current.assets}
+    restricted = scene_materials.restricted_asset_ids(current)
+    attachments = []
+    shots = []
+    for item in items:
+        old = old_by_id.get(item.id)
+        if old and old.alternative_id == item.alternative_id:
+            source = old.source
+        else:
+            candidate = by_id.get(item.alternative_id)
+            if old or candidate is None:
+                raise HTTPException(422, detail={"code": "scene_shot_alternative_invalid"})
+            access = scene_materials.comparison_access(candidate, assets, project_ids, restricted)
+            if access not in {"linked", "attach"}:
+                raise HTTPException(409, detail={"code": "scene_shot_material_unavailable"})
+            if access == "attach":
+                asset = assets[candidate.evidence.asset_id]
+                attachments.append(scene_asset_reference(asset))
+                project_ids.add(asset.id)
+            source = SceneShotSource(evidence=candidate.evidence, clock=candidate.clock, title=candidate.title)
+        if source.evidence != item.expected_evidence or source.clock != item.expected_clock:
+            raise HTTPException(409, detail={"code": "scene_shot_source_changed"})
+        if not source.evidence.start_ms <= item.start_ms < item.end_ms <= source.evidence.end_ms:
+            raise HTTPException(422, detail={"code": "scene_shot_outside_source"})
+        shots.append(SceneShot(**item.model_dump(exclude={"expected_evidence", "expected_clock"}), source=source))
+    return shots, attachments
 
 
 @router.get("/sequence-review")
@@ -156,12 +194,8 @@ def save_scene_card(document_id: str, data: SaveSceneCard,
                     sequence_review.probe_window(source, window.start_ms, window.end_ms)
                 evidence = SceneEvidence(**window.model_dump(), checksum=asset.checksum_sha256)
                 if access == "attach":
-                    current = current.model_copy(update={"assets": [*current.assets, AssetReferenceV1(
-                        id=asset.id, media_type=asset.media_type, checksum=asset.checksum_sha256,
-                        origin="workspace", rights_status="verified",
-                        provenance={"editingResource": scene_materials.resource_metadata(asset)},
-                    )]})
-        draft = data.card.model_dump(exclude={"evidence", "script", "alternatives"})
+                    current = current.model_copy(update={"assets": [*current.assets, scene_asset_reference(asset)]})
+        draft = data.card.model_dump(exclude={"evidence", "script", "alternatives", "shots"})
         if previous:
             for field in ("external_references", "visual_anchor"):
                 if field not in data.card.model_fields_set:
@@ -169,7 +203,12 @@ def save_scene_card(document_id: str, data: SaveSceneCard,
         alternatives = previous.alternatives if previous else []
         if "alternatives" in data.card.model_fields_set:
             alternatives = save_scene_alternatives(db, record, data.card.alternatives, alternatives)
-        card = SceneCard(**draft, evidence=evidence, script=script, alternatives=alternatives)
+        shots = previous.shots if previous else []
+        if "shots" in data.card.model_fields_set:
+            shots, attachments = save_scene_shots(db, record, current, data.card.shots, alternatives, shots)
+            if attachments:
+                current = current.model_copy(update={"assets": [*current.assets, *attachments]})
+        card = SceneCard(**draft, evidence=evidence, script=script, alternatives=alternatives, shots=shots)
         if by_id.get(card.id) == card:
             return current
         by_id[card.id] = card
@@ -233,12 +272,27 @@ def read_scene_positions(document_id: str, db: Session = Depends(get_db), user: 
     positions = {}
     for card in cards.items:
         key = str(card.id)
-        positions[key] = scene_positions.positions(card, draft, checksums)
+        positions[key] = scene_positions.positions(card.evidence, card.evidence_clock, draft, checksums)
         if key in latest:
             positions[key]["reviewStatus"] = scene_review_records.status(latest[key], card, assets, restricted)
         if card.alternatives:
             positions[key]["alternativeAccess"] = {str(item.id): scene_materials.comparison_access(item, comparison, assets, restricted)
                                                     for item in card.alternatives}
+        if card.shots:
+            coverage = {}
+            for shot in card.shots:
+                source = shot.source.evidence
+                asset = assets.get(source.asset_id)
+                if not asset or scene_materials.video_access(asset, assets, restricted) != "linked":
+                    coverage[str(shot.id)] = {"range": {"status": "stale_media"}}
+                else:
+                    window = source.model_copy(update={"start_ms": shot.start_ms, "end_ms": shot.end_ms})
+                    mapped = {"range": scene_positions.positions(window, shot.source.clock, draft, checksums)}
+                    if shot.reading_window and shot.source.clock == "source":
+                        reading = source.model_copy(update=shot.reading_window.model_dump())
+                        mapped["reading"] = scene_positions.positions(reading, shot.source.clock, draft, checksums)
+                    coverage[str(shot.id)] = mapped
+            positions[key]["shotPositions"] = coverage
     return positions
 
 

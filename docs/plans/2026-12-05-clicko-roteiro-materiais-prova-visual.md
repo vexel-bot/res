@@ -91,3 +91,7 @@ As quatro fichas reabriram com 12 marcas nos MP4 existentes. Em Startups inicial
 ### Validação da comparação de materiais
 
 Os dois cortes de Startups foram salvos na mesma ficha com suas evidências e lacunas. O corte inicial conserva a unidade de contagem. A releitura explicita a pergunta causal e precisa retomar os valores depois da virada. Em Volta, os 24–30 s mostram o orçamento recuperável, enquanto os 11–33 s fornecem também o campo vazio e a volta da pilha. As duas comparações reabriram com as prévias dos MP4 originais. Escolher a releitura na ficha de Startups manteve os dois candidatos e tornou visível o aviso da revisão anterior. Custo de API de US$ 0.
+
+### Validação da decupagem com vários planos
+
+Os três planos de Startups colocaram em sequência a grade do corte inicial, a pergunta no preto e o retorno dos cartões da releitura. No rascunho salvo ficaram nos quadros 0–60, 54–84 e 84–144, com sobreposição de seis quadros. A janela de leitura da grade foi projetada nos quadros 15–53. Volta conservou três intervalos do MP4, 11–14 s, 26–30 s e 32–33 s, para tratar o campo vazio, o conteúdo disponível e a volta da pilha. Os seis planos reabriram com suas funções e janelas. O ensaio salvou apenas dados de decupagem e um rascunho de montagem. Custo de API de US$ 0.

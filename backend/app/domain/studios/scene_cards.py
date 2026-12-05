@@ -111,6 +111,45 @@ class SceneAlternative(SceneAlternativeInput):
     provenance: str | None = None
 
 
+class SceneReadingWindow(StudioContract):
+    start_ms: int = Field(ge=0)
+    end_ms: int = Field(gt=0)
+
+
+class SceneShotInput(StudioContract):
+    id: UUID4
+    alternative_id: UUID4
+    start_ms: int = Field(ge=0)
+    end_ms: int = Field(gt=0)
+    role: EditorialRole
+    visible_state: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
+    reading_window: SceneReadingWindow | None = None
+    cue: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
+
+    @model_validator(mode="after")
+    def validate_ranges(self):
+        if not 0 < self.end_ms - self.start_ms <= 30_000:
+            raise ValueError("scene_shot_invalid_window")
+        if self.reading_window and not self.start_ms <= self.reading_window.start_ms < self.reading_window.end_ms <= self.end_ms:
+            raise ValueError("scene_shot_invalid_reading_window")
+        return self
+
+
+class SceneShotSource(StudioContract):
+    evidence: SceneEvidence
+    clock: EvidenceClock
+    title: str
+
+
+class SceneShot(SceneShotInput):
+    source: SceneShotSource
+
+
+class SaveSceneShot(SceneShotInput):
+    expected_evidence: SceneEvidence
+    expected_clock: EvidenceClock
+
+
 class SceneCardDraft(StudioContract):
     id: UUID4
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -134,11 +173,14 @@ class SceneCardInput(SceneCardDraft):
     evidence: SceneEvidenceWindow | None = None
     script: ScriptExcerptRef | None = None
     alternatives: list[SceneAlternativeInput] = Field(default_factory=list, max_length=6)
+    shots: list[SaveSceneShot] = Field(default_factory=list, max_length=12)
 
     @model_validator(mode="after")
     def validate_alternatives(self):
         if len({item.id for item in self.alternatives}) != len(self.alternatives):
             raise ValueError("scene_alternative_duplicate_id")
+        if len({shot.id for shot in self.shots}) != len(self.shots):
+            raise ValueError("scene_shot_duplicate_id")
         return self
 
 
@@ -146,6 +188,7 @@ class SceneCard(SceneCardDraft):
     evidence: SceneEvidence | None = None
     script: ScriptExcerpt | None = None
     alternatives: list[SceneAlternative] = Field(default_factory=list, max_length=6)
+    shots: list[SceneShot] = Field(default_factory=list, max_length=12)
 
 
 class SceneCards(StudioContract):

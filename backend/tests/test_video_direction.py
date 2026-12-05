@@ -10,11 +10,11 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app.database import SessionLocal
-from app.domain.studios.scene_cards import SaveSceneReview
+from app.domain.studios.scene_cards import AssemblyDraft, SaveSceneReview, SaveSceneShot, SceneEvidence
 from app.models import LibraryAsset
 from app.providers.studios import assembly_ffmpeg
 from app.providers.studios.timeline_ffmpeg import probe
-from app.services.studios import scene_reference_search, video_direction
+from app.services.studios import scene_positions, scene_reference_search, video_direction
 from app.services.studios.video_repertoire import lookup_catalog, read_card
 from app.studio_app import app
 from test_clicko_studio_bridge import headers
@@ -86,6 +86,25 @@ def test_scene_comparison_requires_visible_video_and_unique_alternatives(monkeyp
         assert saved.status_code == 200, saved.text
         assert saved.json()["composition"]["narrative"]["sceneCards"]["items"][0]["visualAnchor"] == card["visualAnchor"]
         assert saved.json()["assets"] == doc["assets"]
+
+
+def test_shot_reading_window_and_assembly_position():
+    checksum = "1" * 64
+    raw = {"id": str(uuid4()), "alternativeId": str(uuid4()), "role": "comparacao", "startMs": 2000, "endMs": 4000,
+           "expectedEvidence": {"assetId": "source", "checksum": checksum, "startMs": 1000, "endMs": 5000},
+           "expectedClock": "source", "readingWindow": {"startMs": 2500, "endMs": 3500}}
+    shot = SaveSceneShot.model_validate(raw)
+    with pytest.raises(ValidationError, match="scene_shot_invalid_reading_window"):
+        SaveSceneShot.model_validate({**raw, "readingWindow": {"startMs": 1999, "endMs": 3500}})
+    plan = AssemblyDraft.model_validate({"assembly": {"clips": [{"assetId": "lead", "durationFrames": 30},
+                    {"assetId": "source", "startFrame": 60, "durationFrames": 60,
+                     "transition": {"kind": "dissolve", "durationFrames": 6}}]}, "checksums": {"source": checksum, "lead": "2" * 64}})
+    reading = SceneEvidence(asset_id="source", checksum=checksum, **shot.reading_window.model_dump())
+    result = scene_positions.positions(reading, "source", plan, plan.checksums)
+    assert result["status"] == "mapped"
+    assert [(item["startFrame"], item["endFrame"]) for item in result["occurrences"]] == [(39, 69)]
+    assert scene_positions.positions(reading, "cut", plan, plan.checksums) == {"status": "cut", "startMs": 2500, "endMs": 3500}
+    assert scene_positions.positions(reading, "source", plan, {**plan.checksums, "source": "3" * 64}) == {"status": "stale_media"}
 
 
 def test_external_references_stay_on_the_scene_card(monkeypatch, tmp_path):

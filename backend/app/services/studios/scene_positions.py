@@ -3,13 +3,12 @@
 from ...domain.studios.video_assembly import FPS
 
 
-def positions(card, draft, checksums):
-    evidence = card.evidence
+def positions(evidence, clock, draft, checksums):
     if not evidence:
         return {"status": "no_evidence"}
     if checksums.get(evidence.asset_id) != evidence.checksum:
         return {"status": "stale_media"}
-    if card.evidence_clock == "cut":
+    if clock == "cut":
         return {"status": "cut", "startMs": evidence.start_ms, "endMs": evidence.end_ms}
     if not draft:
         return {"status": "no_plan"}

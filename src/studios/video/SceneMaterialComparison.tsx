@@ -19,13 +19,14 @@ export function validAlternative(evidence: SceneEvidence) {
   return evidence.startMs >= 0 && evidence.endMs > evidence.startMs && evidence.endMs - evidence.startMs <= 30_000;
 }
 
-export function SceneMaterialComparison({ items, evidence, clock, access, onChange, onUse }: {
+export function SceneMaterialComparison({ items, evidence, clock, access, onChange, onUse, onAddShot }: {
   items: SceneAlternative[];
   evidence?: SceneEvidence;
   clock?: SceneAlternative["clock"];
   access?: Record<string, MaterialAccess>;
   onChange?: (items: SceneAlternative[]) => void;
   onUse?: (item: SceneAlternative, access: MaterialAccess) => void;
+  onAddShot?: (item: SceneAlternative) => void;
 }) {
   const [previews, setPreviews] = React.useState<string[]>([]);
 
@@ -90,6 +91,8 @@ export function SceneMaterialComparison({ items, evidence, clock, access, onChan
           </button>}
           {onUse && !selected && valid && (status === "linked" || status === "attach") && <button type="button" className="underline"
             onClick={() => onUse(item, status)}>Escolher este trecho</button>}
+          {onAddShot && valid && (status === "linked" || status === "attach") && <button type="button" className="underline"
+            onClick={() => onAddShot(item)}>Adicionar como plano</button>}
           {onChange && <button type="button" className="underline" onClick={() => onChange(items.filter(entry => entry.id !== item.id))}>
             Remover da comparação
           </button>}

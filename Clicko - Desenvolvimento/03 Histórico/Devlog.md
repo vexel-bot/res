@@ -2,6 +2,10 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 05/12/2026 · Decupagem com vários planos por ficha
+
+As alternativas alimentam uma sequência editorial ordenada com versão, recorte, função, estado visível e janela de leitura. No Chrome, três planos com material dos dois cortes de Startups foram reordenados e projetados em um rascunho com sobreposição. Três planos de Volta reabriram na minutagem do MP4. A prévia abriu diretamente no trecho. O ensaio usou US$ 0 de API. Veja [[Estúdio de Vídeo]].
+
 ## 05/12/2026 · Comparação de materiais na ficha de cena
 
 A ficha guarda âncora visual, alternativas por versão do arquivo, intervalos, função, prova observada e lacuna de cada trecho. No Chrome, os dois cortes de Startups e dois intervalos de Volta reabriram lado a lado. Trocar o trecho escolhido de Startups mostrou o aviso de mudança e conservou o parecer anterior. A comparação usou os originais e custou US$ 0 de API. Veja [[Estúdio de Vídeo]].
