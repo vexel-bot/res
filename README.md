@@ -32,6 +32,25 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 
 <!-- devlog:start -->
 <details>
+<summary><b>v0.20.0</b> · 05/12/2026 · Testes(video): esclarece pergunta após a primeira exibição — <i>Codex (@codex)</i></summary>
+
+- **Autor:** Codex (@codex)
+- **Commit:** [`e0a42730a`](https://github.com/vexel-bot/res/commit/e0a42730a64d6194a3eaf555129171b6cf1c87ae)
+- **Versão:** `0.20.0` (sem mudança de versão)
+- **Tipo:** Testes · escopo `video`
+
+**Arquivos (6)**
+
+- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- alterado: `benchmarks/studios/editing/consolidar_primeira_exibicao.py`
+- alterado: `benchmarks/studios/editing/primeira-exibicao.html`
+- alterado: `benchmarks/studios/editing/primeira-exibicao.md`
+- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
+
+</details>
+
+<details>
 <summary><b>v0.20.0</b> · 05/12/2026 · Testes(video): prepara consolidação cega da primeira exibição — <i>Codex (@codex)</i></summary>
 
 - **Autor:** Codex (@codex)
@@ -370,25 +389,6 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 - alterado: `src/studios/video/VideoAssemblyStudio.tsx`
 - alterado: `src/studios/video/VideoDirectionPanel.tsx`
 - adicionado: `src/studios/video/VideoSequenceReview.tsx`
-
-</details>
-
-<details>
-<summary><b>v0.8.0</b> · 04/12/2026 · Funcionalidade(video): disponibiliza decisões editoriais da Sol — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`15ac31d57`](https://github.com/vexel-bot/res/commit/15ac31d57b8332874caad01a5e0b7fe3ce1b2148)
-- **Versão:** `0.8.0` (antes `0.7.1`)
-- **Tipo:** Funcionalidade · escopo `video`
-
-**Arquivos (6)**
-
-- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
-- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- adicionado: `backend/app/services/studios/sol_editorial_cards.json`
-- alterado: `backend/app/services/studios/video_repertoire.py`
-- alterado: `backend/tests/test_video_direction.py`
 
 </details>
 

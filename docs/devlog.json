@@ -1,7 +1,47 @@
 {
   "version": "0.20.0",
-  "lastSha": "08a26ba058b9b12a0dad6812e75a3fc9e0fda2e1",
+  "lastSha": "e0a42730a64d6194a3eaf555129171b6cf1c87ae",
   "entries": [
+    {
+      "sha": "e0a42730a64d6194a3eaf555129171b6cf1c87ae",
+      "version": "0.20.0",
+      "previousVersion": "0.20.0",
+      "date": "2026-12-05T14:43:16-03:00",
+      "author": "Codex",
+      "login": "codex",
+      "type": "test",
+      "scope": "video",
+      "breaking": false,
+      "subject": "esclarece pergunta após a primeira exibição",
+      "body": "",
+      "fileCount": 6,
+      "files": [
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "benchmarks/studios/editing/consolidar_primeira_exibicao.py"
+        },
+        {
+          "status": "M",
+          "path": "benchmarks/studios/editing/primeira-exibicao.html"
+        },
+        {
+          "status": "M",
+          "path": "benchmarks/studios/editing/primeira-exibicao.md"
+        },
+        {
+          "status": "M",
+          "path": "docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md"
+        }
+      ]
+    },
     {
       "sha": "08a26ba058b9b12a0dad6812e75a3fc9e0fda2e1",
       "version": "0.20.0",
