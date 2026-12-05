@@ -134,15 +134,20 @@ def test_claude_catalog_receipt_and_budget(monkeypatch, tmp_path):
         if len(calls) == 1:
             index = {entry["id"]: entry for entry in json.loads(call["messages"][0]["content"])["catalog"]}
             assert index["repertorio/anything2explainer"]["availability"] == "restricted"
+            assert "revelação" in index["sol/pausa-e-revelacao"]["purpose"]
             assert not any(key.startswith("motion/") for key in index)
             content = [
                 {"type": "tool_use", "name": "ler_guia", "id": "toolu_absent", "input": {"id": "motion/ausente"}},
                 {"type": "tool_use", "name": "ler_guia", "id": "toolu_test", "input": {"id": "voice"}},
+                {"type": "tool_use", "name": "ler_guia", "id": "toolu_sol", "input": {"id": "sol/pausa-e-revelacao"}},
             ]
         else:
             replies = call["messages"][-1]["content"]
             assert json.loads(replies[0]["content"]) == {"status": "missing"}
             assert "tempo" in replies[1]["content"].lower()
+            card = json.loads(replies[2]["content"])
+            assert "59,5" in card["text"]
+            assert card["nextOffset"] is None
             content = [{"type": "text", "text": "A pausa deixa o nome mais claro."}]
         return httpx.Response(200, json={"content": content, "stop_reason": "tool_use" if len(calls) == 1 else "end_turn",
                                          "usage": {"input_tokens": 100, "output_tokens": 10}})
@@ -159,6 +164,8 @@ def test_claude_catalog_receipt_and_budget(monkeypatch, tmp_path):
         assert receipt["status"] == "succeeded", receipt
         assert receipt["costUsd"] == 0.0003 and receipt["reservedUsd"] == 0
         assert receipt["result"]["consulted"][0]["id"] == "voice"
+        card = read_card(lookup_catalog(), "sol/pausa-e-revelacao", 0)
+        assert receipt["result"]["consulted"][1] == {key: card[key] for key in ("id", "sha256", "source")}
         assert history["projectCost"] == {"costUsd": 0.0003, "reservedUsd": 0}
         assert len(calls) == 2
         out = client.post(root + "/direction", json={**data, "phase": "motion"},

@@ -2,6 +2,10 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 04/12/2026 · Decisões editoriais da Sol
+
+O catálogo de direção oferece oito fichas da Sol por pergunta editorial. Cada ficha inclui tempos, evidência, interpretação, condições de uso e uma pergunta de revisão. O histórico registra a versão do texto consultado. O Codex aplicou as fichas a Startups e Volta usando quadros de arquivos existentes. O ensaio documentado no cofre audiovisual é uma revisão informada. A conferência do catálogo usa uma resposta simulada da API do Claude. Custo de API de US$ 0.
+
 ## 04/12/2026 · RIFE no Café Aurora
 
 Em três planos do acervo, a interpolação recuperou o quadro intermediário com menor erro que a fusão simples em servir e coar. Nos grãos, a fusão foi mais próxima da referência. O teste local a 320 px mediu fidelidade de quadro. A fluidez em reprodução segue em aberto. Ver [[Roadmap]].

@@ -31,6 +31,8 @@ O Claude devolve as decisões editoriais em texto e a montagem no formato `assem
 
 Os resumos de roteiro, decupagem e som estão em `scriptDirection.ts`, `decoupageTechniques.ts` e `directionNotes.ts` no diretório do Estúdio de Vídeo. Para ampliar o acervo, atualize as fontes e os ensaios no cofre audiovisual. Registre a evidência no aprendizado de produção.
 
+O catálogo da direção por API inclui oito fichas da Sol com IDs `sol/…`. O índice informa a pergunta editorial e a finalidade. Ao escolher uma ficha com `ler_guia`, o histórico registra ID, fonte e SHA-256 do texto consultado. O cofre audiovisual tem o índice **Sol · Decisões editoriais** com o mesmo conteúdo. Quando uma ficha mudar, atualize o JSON versionado e o texto correspondente no cofre. O parecer de avaliação fica no cofre e o catálogo oferece as fichas de referência.
+
 ## Copy para anúncios em vídeo
 
 Abra **Copy para anúncios em vídeo** no projeto. O estúdio usa público, objetivo, canal e duração do briefing. Quando a ideia veio de uma campanha vinculada do mesmo cliente, o cadastro da campanha pode preencher produto, oferta, calendário, canal e CTA sugerido. Esses dados servem como contexto. Afirmações confirmadas são registradas à parte, com fonte, condições e validade quando aplicável.

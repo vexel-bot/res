@@ -15,11 +15,17 @@ CORE = {
 }
 FAMILIES = json.loads(Path(__file__).with_name("motion_catalog.json").read_text(encoding="utf-8"))
 SOURCES = {family["repository"].lower(): family for family in FAMILIES}
+SOL_EDITORIAL_CARDS = json.loads(Path(__file__).with_name("sol_editorial_cards.json").read_text(encoding="utf-8"))
+SOL_SOURCE = "https://www.instagram.com/reel/DeOan0hvOol/"
 
 
 def lookup_catalog():
     cards = {key: {"title": title, "text": text, "source": "Clicko · Segundo Cérebro"}
              for key, (title, text) in CORE.items()}
+    cards.update({
+        "sol/" + key: {**card, "source": SOL_SOURCE, "availability": "guide"}
+        for key, card in SOL_EDITORIAL_CARDS.items()
+    })
     for family in FAMILIES:
         root_url = "https://github.com/" + family["repository"]
         source = root_url + ("/tree/" + family["revision"] if family["revision"] else "")

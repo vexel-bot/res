@@ -6,6 +6,7 @@ Atualizado em 04/12/2026. Cada item precisa de uma evidência de conclusão. Qua
 |---|---|---|
 | Guias de motion | Catálogo validado localmente | 75 guias instalados. A API disponibiliza 71 guias das revisões verificadas, 10 fichas do inventário e cinco cartões internos. Pendente seleção pelo Claude real. Veja [[Estúdio de Vídeo]] |
 | Histórico e integração Claude | Verificados com API simulada | Guarda revisões e guias consultados. Falta configurar credencial de avaliação e comparar decisões do Claude real |
+| Decisões editoriais da Sol | Oito fichas no cofre e no catálogo | Consulta e histórico verificados com resposta simulada. O Codex aplicou as fichas a dois cortes de Startups e ao Volta. A avaliação cega e a avaliação do Claude real permanecem abertas |
 | Voz, emendas e direção sonora | Validados localmente | Marcação em milissegundos, janela ajustável, áudio alinhado ao exportado e escolha de mixagem com justificativa. Falta avaliação por escuta humana |
 | Análise de materiais para decupagem | Implementada com ensaio controlado | Detecção de cortes, palavras com tempo de origem, sugestões de pausas, prévia sonora, revisão e consulta pelo Claude. Falta ampliar a amostra editorial e validar a decisão com o Claude real |
 | Acabamento e exportação editável | Implementados com ensaio local | Legendas de marca, normalização por destino, fusão, passagem pelo preto, checagem e exportação de originais com OTIO/XML. Falta validar a importação nos aplicativos e o acabamento de um filme dirigido pelo Claude real |
