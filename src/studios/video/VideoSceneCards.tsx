@@ -1,0 +1,145 @@
+import React from "react";
+import { apiFetch } from "../../api";
+import type { StudioDocumentRecord } from "../../api/productApi";
+
+export type SceneEvidence = {
+  assetId: string;
+  startMs: number;
+  endMs: number;
+  checksum: string;
+};
+
+type SceneCard = {
+  id: string;
+  title: string;
+  discovery: string;
+  visualProof: string;
+  direction: string;
+  evidence: SceneEvidence | null;
+};
+
+const seconds = (ms: number) => (ms / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+const ms = (text: string) => text.trim() ? Math.round(Number(text) * 1000) : NaN;
+const emptyCard = (): SceneCard => ({
+  id: crypto.randomUUID(), title: "", discovery: "", visualProof: "", direction: "", evidence: null,
+});
+const errors: Record<string, string> = {
+  studio_document_conflict: "O projeto mudou. Reabra a versão mais recente antes de salvar a ficha.",
+  sequence_invalid_window: "Escolha um trecho de até 30 segundos dentro do vídeo.",
+  sequence_video_not_found: "O vídeo selecionado não está disponível no projeto.",
+  direction_material_changed: "O arquivo mudou. Confira o material e o trecho antes de salvar.",
+};
+
+export function VideoSceneCards({ root, document, videos, disabled, onSaved, onReview }: {
+  root: string;
+  document: StudioDocumentRecord;
+  videos: { assetId: string; title: string }[];
+  disabled: boolean;
+  onSaved: (document: StudioDocumentRecord) => void;
+  onReview: (range: SceneEvidence) => void;
+}) {
+  const stored = document.composition.narrative?.sceneCards as { schemaVersion?: number; items?: SceneCard[] } | undefined;
+  const cards = stored?.schemaVersion === 1 && Array.isArray(stored.items) ? stored.items : [];
+  const [draft, setDraft] = React.useState(emptyCard);
+  const [assetId, setAssetId] = React.useState("");
+  const [start, setStart] = React.useState("0");
+  const [end, setEnd] = React.useState("10");
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState("");
+  const [message, setMessage] = React.useState("");
+  const startMs = ms(start);
+  const endMs = ms(end);
+  const valid = !assetId || (startMs >= 0 && endMs > startMs && endMs - startMs <= 30_000);
+  const unavailable = !!assetId && !videos.some(video => video.assetId === assetId);
+
+  function load(card: SceneCard) {
+    setDraft(card);
+    setAssetId(card.evidence?.assetId ?? "");
+    setStart(String((card.evidence?.startMs ?? 0) / 1000));
+    setEnd(String((card.evidence?.endMs ?? 10_000) / 1000));
+    setError("");
+    setMessage("");
+  }
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const saved = await apiFetch<StudioDocumentRecord>(root + "/scene-cards", {
+        method: "PUT",
+        body: JSON.stringify({
+          expectedRevision: document.revision,
+          card: { ...draft, title: draft.title.trim(), evidence: assetId ? { assetId, startMs, endMs } : null },
+        }),
+      });
+      onSaved(saved);
+      setMessage("Ficha de cena salva.");
+    } catch (cause) {
+      setError(errors[cause instanceof Error ? cause.message : ""] || "Não foi possível salvar a ficha de cena.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <details className="space-y-3 rounded-lg border border-current/20 p-3">
+    <summary className="cursor-pointer font-medium">Fichas de cena</summary>
+    {cards.length > 0 && <ul className="grid gap-2">
+      {cards.map(card => {
+        const evidence = card.evidence;
+        const video = videos.find(item => item.assetId === evidence?.assetId);
+        return <li key={card.id} className="flex flex-wrap items-center gap-2">
+          <strong>{card.title}</strong>
+          {evidence && <span className="text-sm">
+            {video?.title || "Vídeo indisponível"} · {seconds(evidence.startMs)}–{seconds(evidence.endMs)} s
+          </span>}
+          <button type="button" className="underline" disabled={busy} onClick={() => load(card)}
+            aria-label={`Editar ficha: ${card.title}`}>Editar</button>
+          {evidence && video && <button type="button" className="underline" onClick={() => onReview(evidence)}
+            aria-label={`Revisar trecho: ${card.title}`}>Revisar trecho</button>}
+        </li>;
+      })}
+    </ul>}
+    <form className="space-y-3" onSubmit={event => void save(event)}>
+      <fieldset className="grid max-w-2xl gap-2" disabled={busy || disabled}>
+        <label className="grid gap-1">Título da cena
+          <input value={draft.title} maxLength={120} onChange={e => setDraft({ ...draft, title: e.target.value })} />
+        </label>
+        <label className="grid gap-1">O que o público precisa descobrir?
+          <textarea rows={2} value={draft.discovery} maxLength={1000} onChange={e => setDraft({ ...draft, discovery: e.target.value })} />
+        </label>
+        <label className="grid gap-1">O que precisa aparecer na imagem?
+          <textarea rows={2} value={draft.visualProof} maxLength={1000} onChange={e => setDraft({ ...draft, visualProof: e.target.value })} />
+        </label>
+        <label className="grid gap-1">Decisão de direção
+          <textarea rows={2} value={draft.direction} maxLength={1000} onChange={e => setDraft({ ...draft, direction: e.target.value })} />
+        </label>
+        <div className="flex flex-wrap gap-3">
+          <label className="grid gap-1">Material da cena
+            <select aria-label="Material da cena" value={assetId} onChange={e => setAssetId(e.target.value)}>
+              <option value="">Vincular depois</option>
+              {unavailable && <option value={assetId}>Vídeo indisponível</option>}
+              {videos.map(video => <option key={video.assetId} value={video.assetId}>{video.title}</option>)}
+            </select>
+          </label>
+          {assetId && <>
+            <label className="grid gap-1">Início no material (s)
+              <input type="number" className="w-28" min="0" step="0.001" value={start} onChange={e => setStart(e.target.value)} />
+            </label>
+            <label className="grid gap-1">Fim no material (s)
+              <input type="number" className="w-28" min="0.001" step="0.001" value={end} onChange={e => setEnd(e.target.value)} />
+            </label>
+          </>}
+        </div>
+        {!valid && <p role="status">Informe um intervalo de até 30 segundos, com o fim após o início.</p>}
+        <div className="flex gap-3">
+          <button type="submit" disabled={!draft.title.trim() || !valid}>{busy ? "Salvando…" : "Salvar ficha de cena"}</button>
+          <button type="button" onClick={() => load(emptyCard())}>Nova ficha</button>
+        </div>
+      </fieldset>
+    </form>
+    {error && <p role="alert">{error}</p>}
+    {message && <p role="status">{message}</p>}
+  </details>;
+}

@@ -2,6 +2,10 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 05/12/2026 · Fichas de cena ligadas à revisão
+
+O Estúdio salva a descoberta, a prova visual, a decisão e o intervalo de um material já existente. A ficha reabre no projeto e leva à Revisão de sequência com o checksum original. No Chrome, o ensaio reabriu as fichas dos dois cortes de Startups e do Volta e confirmou os três intervalos. Os testes da API verificam reabertura, conflito de revisão, intervalo inválido, material de outro projeto e mudança de checksum. Gasto de API de US$ 0. Veja [[Estúdio de Vídeo]].
+
 ## 05/12/2026 · Revisão de sequência em vídeo existente
 
 O Estúdio abre uma janela de até 30 s do original. O controle de tempo sincroniza o player, as palavras de análises anteriores, o texto anotado e o RMS da mixagem por janela de 250 ms. O teste local no Chrome conferiu o checksum do MP4 de Startups, 40 janelas entre 13 e 23 s, três anotações, limite de reprodução, exportação do JSON e recusa de um intervalo inválido. O ensaio usou o arquivo existente e custou US$ 0. Veja [[Estúdio de Vídeo]].

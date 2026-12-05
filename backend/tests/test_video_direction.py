@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from uuid import uuid4
 
 import httpx
 import pytest
@@ -66,6 +67,22 @@ def test_real_preview_mix_and_revision_history(monkeypatch, tmp_path):
         assert overview.json()["hasAudio"] is False and overview.json()["levels"] == []
         assert client.get(review_path, headers=auth, params={**window, "end_ms": 6001}).status_code == 422
         assert client.get(review_path, headers=auth, params={**window, "asset_id": voice_id}).status_code == 404
+        card = {"id": str(uuid4()), "title": "Demonstrar a mudança", "discovery": "A ação mudou",
+                "visualProof": "O mesmo objeto em outro estado",
+                "evidence": {"assetId": video_id, "startMs": 1234, "endMs": 1345}}
+        card_path = root + "/direction/scene-cards"
+        payload = {"expectedRevision": doc["revision"], "card": card}
+        invalid = {**card, "evidence": {**card["evidence"], "endMs": 6001}}
+        assert client.put(card_path, headers=auth, json={**payload, "card": invalid}).status_code == 422
+        saved = client.put(card_path, headers=auth, json=payload)
+        assert saved.status_code == 200, saved.text
+        reopened = client.get("/api/v1/studios/v1/documents/" + doc["documentId"], headers=auth).json()
+        assert reopened["revision"] == doc["revision"] + 1
+        evidence = reopened["composition"]["narrative"]["sceneCards"]["items"][0]["evidence"]
+        assert evidence == {**card["evidence"], "checksum": overview.json()["checksum"]}
+        assert client.put(card_path, headers=auth, json=payload).status_code == 409
+        assert client.get(review_path, headers=auth, params={**window, "expected_checksum": "0" * 64}).status_code == 409
+        doc = reopened
         assembly = {"aspect": "1:1", "clips": [
             {"assetId": video_id, "startFrame": 0, "durationFrames": 150},
             {"assetId": video_id, "startFrame": 2, "durationFrames": 30},
@@ -122,11 +139,16 @@ def test_real_preview_mix_and_revision_history(monkeypatch, tmp_path):
         assert comparison["projectCost"] == {"costUsd": 0, "reservedUsd": 0}
 
         other = {**draft(doc["workspaceId"]), "title": "Outro projeto", "correlationId": "separate-direction-project"}
+        other["composition"]["narrative"] = {"assemblyEngine": "moneyprinterturbo"}
         created = client.post("/api/v1/studios/v1/documents", headers=auth, json=other)
         assert created.status_code == 201, created.text
         other_root = f"/api/v1/studios/v1/video/documents/{created.json()['documentId']}/direction"
         assert client.get(other_root, headers=auth).json()["items"] == []
         assert client.get(other_root + "/sequence-review", headers=auth, params=window).status_code == 404
+        foreign_card = client.put(other_root + "/scene-cards", headers=auth, json={
+            "expectedRevision": created.json()["revision"], "card": card,
+        })
+        assert foreign_card.status_code == 404
         assert client.get(f"{other_root}/{preview}/{media_id}/content", headers=auth).status_code == 404
 
 

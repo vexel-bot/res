@@ -1,0 +1,63 @@
+# Clicko · Do roteiro à prova visual
+
+05/12/2026 · Plano de implementação e validação com o acervo existente.
+
+## Resultado esperado
+
+Ao abrir uma cena, o diretor consegue responder o que o público deve descobrir, quais imagens tornam essa descoberta possível, onde estão os trechos úteis e quanto tempo a descoberta tem para acontecer no corte. Uma mudança de roteiro, material ou montagem deixa visível o que precisa ser revisto. O diretor decide a tese, a cobertura, o ritmo e os efeitos. A Clicko liga essas decisões aos arquivos e à versão do corte.
+
+A homologação usa a referência da Sol, os dois cortes de Startups e Volta. Consiste em ler, anotar, buscar, vincular e revisar esses materiais dentro da Clicko. Os resultados são registros e pareceres em texto. As chamadas ao Claude e a geração de vídeo ficam fora desta entrega.
+
+## Decisões que o acervo permite testar
+
+| Caso | O que o espectador precisa perceber | O que a imagem permite verificar | Comportamento a validar na Clicko |
+|---|---|---|---|
+| Sol · 38–56 s | Receber mensagens e começar a tarefa são dois momentos diferentes. | Envelopes acumulados perto de 38 s, pessoa aos 43 s, notificações aos 48 s, mensagem aos 53 s. A escala muda do sistema para a tarefa. | Uma decisão pode precisar de vários planos, com funções distintas. O painel mostra de que imagem depende cada inferência. A Sol entra como referência de estudo. |
+| Startups inicial · 12–24 s | O resultado mudou de 3 de 20 para 14 de 20. | A unidade de comparação se repete. As objeções ajudam a entender que a oferta mudou. | Ligar os dois estados à mesma prova de comparação. A ficha distingue resultado observado da hipótese sobre sua causa. |
+| Startups releitura · 13–23 s | O resultado melhorou e o teste deixou a causa em aberto. | O gráfico está legível aos 15,50 s, a pergunta aparece no preto aos 17,50 s e preço e entrega retornam aos 18,50 s. | A ficha exige duas observações ligadas. A revisão mostra quando a primeira sai de cena e quanto tempo transcorre até a segunda voltar. |
+| Volta · 11–33 s | A versão certa recupera o orçamento que estava faltando. | O mesmo campo aparece vazio e depois preenchido. Por volta de 33 s, a pilha de versões retorna com a versão certa destacada. | Vincular os estados antes e depois à mesma âncora. Registrar a relação da pilha do início com a do fechamento. Uma alternativa que esconda o campo fica identificada na revisão. |
+
+Os tempos são pontos observados nas cópias estudadas. A função editorial é uma interpretação. O momento em que uma pessoa de fato entende depende de avaliação na primeira exibição. O cofre audiovisual reúne as fontes em **Estudo audiovisual da Sol**, **Sol — decisões editoriais**, **Sol, Startups e Volta — diagnóstico de direção** e **Modelo de decupagem e som**.
+
+## Conceito da ficha de cena
+
+Cena é uma unidade de compreensão. Ela pode usar um plano, vários planos, uma locução sobre planos diferentes ou um objeto retomado mais adiante. A ficha começa com uma pergunta simples e cresce apenas quando a cena exige. Três campos bastam para o primeiro rascunho.
+
+- **Descoberta.** O que o público já sabe, o que precisa entender agora e o que fica em aberto. Associar a ficha ao trecho exato do roteiro. Nos anúncios, referenciar a promessa e suas condições no contexto comercial do projeto.
+- **Prova visual.** Descrever o gesto, objeto, estado ou relação que precisa ficar visível. Registrar o que a imagem permite concluir e que inferência exigiria outra evidência. Uma ilustração, uma metáfora ou uma captura de interface têm funções diferentes de uma demonstração. Cenas de contexto, gancho ou atmosfera podem registrar sua própria função sem receber uma afirmação artificial.
+- **Decisão de direção.** Ao escolher materiais, indicar a função de cada um, a âncora que deve continuar reconhecível e o que precisa chegar antes ou depois. Acrescentar fala, texto, pausa ou som quando influírem na leitura. Um elemento pode cumprir funções diferentes em cenas diferentes.
+
+**Ficha preenchida · Releitura de Startups, 13–23 s.** Até a virada, a pessoa sabe que dois testes tiveram resultados diferentes. A nova descoberta é que duas condições mudaram juntas. A prova compara 3 com 14 na mesma unidade e mostra preço e horário lado a lado. A pergunta no preto funciona como mudança de expectativa. A revisão verifica se o tempo entre a comparação e a volta das variáveis exige mais memória do que o corte suporta. A ficha registra qual informação merece permanecer legível. O diretor decide se isso pede continuidade visual, retomada ou outra cobertura.
+
+## Fluxo dentro do Estúdio
+
+1. **Escrever a descoberta durante o roteiro.** Abrir **Decupagem** no projeto, selecionar o trecho e criar uma ficha. Um mesmo trecho do roteiro pode alimentar várias fichas. A ordem das fichas pode mudar e seus IDs permanecem. A edição do texto salva nova versão e sinaliza vínculos que dependiam do trecho anterior.
+2. **Buscar pela necessidade da cena.** A ficha preenche o contexto da busca. Em Volta, “mesmo campo de orçamento, vazio e preenchido, com contexto do documento” é mais útil do que “documento”. Separar as buscas por condição observável e por tratamento, como close, espaço para texto ou duração disponível. O diretor pode editar todos os termos.
+3. **Comparar materiais sobre os próprios arquivos.** Mostrar candidatos escolhidos pelo diretor, miniatura ou prévia, trecho útil, descrição, procedência e situação de uso. Em notas breves, registrar o que cada candidato mostra e o que falta. Exibir quando a descrição é só metadado da biblioteca. Um resultado pode ficar como referência, alternativa, escolhido ou lacuna. A Sol permanece consultável no estudo. Material escolhido precisa estar vinculado ao projeto pelo fluxo autorizado, sem copiar bytes já cadastrados.
+4. **Decupar por função.** Para um material escolhido, marcar ponto de entrada e saída no original, função no encadeamento, estado visível e âncora. A proposta pode registrar um plano de situação, uma ação, um detalhe, uma consequência ou uma reação conforme o problema. Ligar a escolha ao trecho do corte quando houver montagem. Anotar a janela legível, a chegada da fala ou texto e o que compete com a leitura.
+5. **Verificar na Revisão de sequência.** Abrir a janela do MP4 existente a partir da ficha. Usar imagem, mixagem, transcrição disponível e texto anotado no relógio da revisão. Marcar a entrada da pista, o momento em que a evidência ficou legível e o próximo estímulo relevante. Registrar decisão **preservar**, **reconsiderar** ou **evidência insuficiente**, com um trecho e um motivo. Uma nova exportação pede revisão das anotações ligadas à anterior quando o arquivo mudou.
+
+## Implementação por entregas
+
+| Ordem | Implementar | Como dar por concluído |
+|---|---|---|
+| **1. Ficha e versões** | Ampliar o Estúdio de Vídeo com uma ficha curta por descoberta. Usar o caminho existente de salvar a revisão do documento. Proposta inicial é um bloco tipado e versionado em `composition.narrative`, validado somente quando presente. Preservar a leitura de projetos antigos. Recuperar alterações concorrentes pelo controle de revisão do documento. | Em um projeto de ensaio dos cortes existentes, criar três fichas, reabrir e recuperar ordem, IDs e texto. Alterar uma tese e localizar quais escolhas precisam de revisão. Um projeto anterior à ficha continua abrindo pelo fluxo normal. |
+| **2. Busca no acervo e seleção** | Aproveitar o catálogo de ativos do workspace. Reusar da busca interna os campos de função editorial, descrição, enquadramento, ponto focal e movimento, quando existirem. Na primeira versão, usar termos, filtros explícitos e ordenação determinística. Mostrar por que um item apareceu e permitir busca manual e indicação de lacuna. Onde só houver MP4 consolidado, usar marcação do trecho no original. | Um diretor recupera no acervo o gráfico, os cartões e as regiões pertinentes do documento, por termos ou inspeção do original. Um candidato de outro projeto só pode ser usado conforme o vínculo autorizado. Um ativo de outro workspace fica inacessível. Um material com uso restrito pode ter ficha de referência quando permitido e fica fora da seleção para montagem. |
+| **3. Vínculo entre fonte, roteiro e corte** | Separar ID estável da ficha do índice dos clipes. Referenciar o trecho de roteiro com ID e versão. Guardar asset ID, checksum, faixa de tempo de origem e função por candidato. Guardar o intervalo de revisão com ID e checksum da exportação. Quando houver plano de montagem, projetar a origem para quadros a 30 fps, usando o recorte e a sobreposição do clipe. O MP4 existente usa seu tempo real no player. | Conferir os pontos de 15,50 s, 17,50 s e 18,50 s de Startups. Abrir os estados de Volta e o retorno da pilha. Testar o cálculo da projeção com corte, reordenação e transição, em memória. Se houver dois clipes na transição, manter a contribuição de ambos explícita. Se houver apenas MP4, apontar o trecho exportado e deixar a origem individual indeterminada. |
+| **4. Revisão rastreável e pesquisa adicional** | Aproveitar o JSON e o player da Revisão de sequência para vincular as observações à ficha e ao arquivo analisado. Confirmar procedência e direito de uso ao importar uma fonte nova. Preparar os candidatos externos como referências com URL e condição de uso. Começar com indicação manual de links quando houver lacuna. Busca externa automática fica como evolução após a busca interna provar valor. | Os pareceres indicam a ficha e a versão do arquivo. Substituir um material ou retirar permissão dispara aviso preciso e preserva o histórico. Fechar as quatro linhas da tabela de casos com parecer e evidência. Confirmar que o ensaio usa apenas os originais e que não houve chamadas de geração, montagem ou modelo. |
+
+## Validações que evitam conclusões erradas
+
+- **Prova factual e intenção visual são campos separados.** Em anúncio, a fonte da alegação pertence ao contexto comercial. Uma animação pode pôr em evidência uma alegação verificada. Termos de elegibilidade, validade e condições continuam vinculados ao registro comercial. Na dúvida, a ficha marca a lacuna e dá espaço para o diretor reformular.
+- **Intervalos precisam de endereço.** Um tempo de origem pertence ao ativo e seu checksum. Um tempo final pertence ao corte ou à exportação. Se o roteiro, a ordem, a duração ou o arquivo mudar, recalcular apenas as projeções que o motor consegue determinar. A decisão antiga continua acessível como histórico.
+- **Confiança da busca é diferente de qualidade editorial.** Começar com uma lista avaliada manualmente para cada caso. Registrar se pelo menos um trecho útil aparece nos cinco primeiros resultados quando existe no catálogo e tem descrição suficiente. Medir também buscas sem resultado, quantas alternativas foram verificadas e quantos vínculos ficaram sem prova. Com poucos casos, publicar os resultados por caso.
+- **A verificação humana deve distinguir leitura de descoberta.** Na releitura, perguntar quais duas coisas mudaram e o que ficou por descobrir. Em Volta, perguntar o que voltou e qual imagem provou isso. Comparar as respostas de primeira exibição com a leitura prevista, quando houver espectadores disponíveis. O teste técnico de sincronização demonstra acesso à evidência e ao instante. Para aferir compreensão, registrar a resposta espontânea do espectador.
+- **O sistema preserva a autoria.** Uma ficha pode apontar uma lacuna ou sugerir uma busca. O diretor pode manter a escolha, experimentar outra cobertura ou mudar a hipótese. Registrar o motivo e a versão. Uma ficha incompleta continua editável e assinalada.
+
+## Primeira entrega utilizável
+
+Construir uma ficha reabrível, selecionar um intervalo de material existente, vinculá-lo a uma descoberta e saltar para a Revisão de sequência. Validar Startups e Volta manualmente. Essa fatia permite comprovar o trajeto completo entre a intenção e a evidência. Depois ampliar a pesquisa, as alternativas, a cobertura de som e a projeção quando houver um plano de montagem. O mesmo registro poderá futuramente acompanhar o briefing do Claude ou entrar na consulta por ferramenta, com os candidatos, trechos selecionados e decisões anteriores.
+
+### Validação da primeira entrega
+
+As fichas foram salvas e reabertas em três projetos de ensaio no perfil DEV. No Chrome, o atalho abriu Startups inicial em 12–24 s, Startups releitura em 13–23 s e Volta em 11–33 s. A API conferiu os arquivos originais e devolveu 48, 40 e 88 janelas de áudio. A revisão permitiu navegar até os quadros de 21 s, 15,50 s e 28 s. As verificações de código passaram com TypeScript e nove testes de API. O ensaio custou US$ 0.

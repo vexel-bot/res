@@ -2,6 +2,8 @@ import React from "react";
 import { apiFetch, apiFetchBlob } from "../../api";
 import { saveDownload } from "../shared/ProjectFiles";
 import { VideoSequenceReview } from "./VideoSequenceReview";
+import { VideoSceneCards, type SceneEvidence } from "./VideoSceneCards";
+import type { StudioDocumentRecord } from "../../api/productApi";
 
 type Cue = { clipIndex: number; kind: "voice" | "reading"; label: string; startFrame: number; endFrame: number; startMs?: number; endMs?: number };
 type Layer = { assetId: string; role: "voice" | "music" | "effects" | "ambience"; offsetFrames: number; gainDb: number };
@@ -74,14 +76,17 @@ function assemblyKey(value: unknown, includeAudio = true) {
   ]);
 }
 
-export function VideoDirectionPanel({ documentId, revision, plan, materials, reviewMaterials, disabled, onPlan, onMaterial }: {
-  documentId: string; revision: number; plan: string;
+export function VideoDirectionPanel({ document, plan, materials, reviewMaterials, disabled, onPlan, onMaterial, onDocument }: {
+  document: StudioDocumentRecord; plan: string;
   materials: { assetId: string; title: string }[]; disabled: boolean;
   reviewMaterials: { assetId: string; title: string }[];
   onPlan: (value: string) => void; onMaterial: () => void;
+  onDocument: (value: StudioDocumentRecord) => void;
 }) {
+  const { documentId, revision } = document;
   const root = `/api/v1/studios/v1/video/documents/${encodeURIComponent(documentId)}/direction`;
   const [history, setHistory] = React.useState<History>();
+  const [review, setReview] = React.useState<{ count: number; range: SceneEvidence }>();
   const [older, setOlder] = React.useState<Revision[]>([]);
   const [cursor, setCursor] = React.useState<string>();
   const [cues, setCues] = React.useState<Cue[]>([]);
@@ -170,7 +175,9 @@ export function VideoDirectionPanel({ documentId, revision, plan, materials, rev
 
   return <section className="space-y-4 rounded-lg border border-current/20 p-4" aria-label="Direção audiovisual">
     <h3 className="text-lg font-semibold">Direção audiovisual</h3>
-    <VideoSequenceReview root={root} videos={reviewMaterials} />
+    <VideoSceneCards root={root} document={document} videos={reviewMaterials} disabled={working} onSaved={onDocument}
+      onReview={range => setReview(previous => ({ count: (previous?.count ?? 0) + 1, range }))} />
+    <VideoSequenceReview key={review?.count ?? 0} root={root} videos={reviewMaterials} initialRange={review?.range} />
     {error && <p role="alert">{error}</p>}
     <div className="flex flex-wrap items-end gap-3">
       <label className="grid gap-1">Material para analisar

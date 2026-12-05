@@ -15,6 +15,7 @@ from ...domain.studios.contracts import (
     ReviewReferenceV1,
     StudioDocumentVersionV1,
 )
+from ...domain.studios.scene_cards import SceneCards
 from ...models import BrandProfile, CreativeDocument, ExternalSignal, Opportunity, StudioDomainEvent, User
 from ...services.brand import brand_readiness
 from .asset_rights import project_natural_sound_rights
@@ -155,7 +156,8 @@ def create_document(
 
 
 def replace_document(
-    db: Session, record: CreativeDocument, request: ReplaceStudioDocumentRequest, user: User, *, commit: bool = True
+    db: Session, record: CreativeDocument, request: ReplaceStudioDocumentRequest, user: User, *,
+    commit: bool = True, scene_cards: SceneCards | None = None,
 ) -> CreativeDocument:
     db.refresh(record, with_for_update=True)
     if request.expected_revision != record.revision:
@@ -167,6 +169,11 @@ def replace_document(
         raise ValueError("craft_project_content_requires_native_commands_or_migration")
     if incoming.document_id != record.id or incoming.workspace_id != record.workspace_id:
         raise ValueError("studio_document_identity_mismatch")
+    if scene_cards is not None:
+        if current.content_type != "video" or current.native_editor_state or current.composition.narrative.get("assemblyEngine") != "moneyprinterturbo":
+            raise ValueError("sequence_scene_cards_unavailable")
+        narrative = {**current.composition.narrative, "sceneCards": scene_cards.model_dump(by_alias=True, mode="json")}
+        incoming = incoming.model_copy(update={"composition": current.composition.model_copy(update={"narrative": narrative})})
     next_contract = incoming.model_copy(
         update={
             "revision": record.revision + 1,

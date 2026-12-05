@@ -11,14 +11,18 @@ BUCKET_MS = 250
 SAMPLE_RATE = 16_000
 
 
-def review(path, start_ms, end_ms):
+def probe_window(path, start_ms, end_ms):
     info = probe(path)
     if not any(stream["codec_type"] == "video" for stream in info["streams"]):
         raise ValueError("sequence_video_required")
     duration_ms = round(float(info["format"]["duration"]) * 1000)
     if not 0 <= start_ms < end_ms <= duration_ms or end_ms - start_ms > 30_000:
         raise ValueError("sequence_invalid_window")
+    return info, duration_ms
 
+
+def review(path, start_ms, end_ms):
+    info, duration_ms = probe_window(path, start_ms, end_ms)
     has_audio = any(stream["codec_type"] == "audio" for stream in info["streams"])
     levels = []
     if has_audio:

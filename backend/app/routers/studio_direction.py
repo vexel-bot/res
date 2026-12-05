@@ -9,12 +9,16 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..database import get_db
+from ..domain.studios.contracts import CreativeDocumentV1, ReplaceStudioDocumentRequest, SHA256_PATTERN
+from ..domain.studios.scene_cards import SaveSceneCard, SceneCard, SceneCards, SceneEvidence
 from ..domain.studios.video_direction import DirectionRequest
 from ..models import User, VideoDirectionRevision
 from ..providers.studios import direction_scene, direction_templates, sequence_review
 from ..providers.studios.media_runtime import resolve_tool
 from ..security import get_current_user
 from ..services.studios import video_direction as direction
+from ..services.studios.compatibility import record_to_contract
+from ..services.studios.kernel import replace_document
 from ..services.object_storage import get_object_storage, sha256_file
 from .assets import download_asset
 from .studios import owned_document
@@ -25,6 +29,7 @@ router = APIRouter(prefix="/studios/v1/video/documents/{document_id}/direction",
 @router.get("/sequence-review")
 def review_sequence(
     document_id: str, asset_id: str, start_ms: int = Query(ge=0), end_ms: int = Query(gt=0),
+    expected_checksum: str | None = Query(default=None, pattern=SHA256_PATTERN),
     db: Session = Depends(get_db), user: User = Depends(get_current_user),
 ):
     document = owned_document(db, user.id, document_id)
@@ -36,6 +41,8 @@ def review_sequence(
         raise HTTPException(422, detail={"code": "sequence_invalid_window"})
     try:
         with get_object_storage(asset.storage_backend).materialize(asset.storage_key) as source:
+            if expected_checksum and (asset.checksum_sha256 != expected_checksum or sha256_file(source) != expected_checksum):
+                raise HTTPException(409, detail={"code": "direction_material_changed"})
             report = sequence_review.review(source, start_ms, end_ms)
     except ValueError as error:
         code = "sequence_invalid_window" if str(error) == "sequence_invalid_window" else "sequence_unavailable"
@@ -46,6 +53,53 @@ def review_sequence(
     end = min(end_ms, index.get(asset_id, {}).get("durationMs", 0))
     analysis = direction.analysis_window(db, document, index, asset_id, start_ms, end) if end > start_ms else None
     return {**report, "assetId": asset_id, "checksum": asset.checksum_sha256, "analysis": analysis}
+
+
+@router.put("/scene-cards", response_model=CreativeDocumentV1)
+def save_scene_card(document_id: str, data: SaveSceneCard,
+                    db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    record = owned_document(db, user.id, document_id)
+    current = record_to_contract(record)
+    narrative = current.composition.narrative
+    if current.content_type != "video" or current.native_editor_state or narrative.get("assemblyEngine") != "moneyprinterturbo":
+        raise HTTPException(422, detail={"code": "sequence_scene_cards_unavailable"})
+    if current.revision != data.expected_revision:
+        raise HTTPException(409, detail={"code": "studio_document_conflict"})
+    try:
+        cards = SceneCards.model_validate(narrative.get("sceneCards", {}))
+        by_id = {card.id: card for card in cards.items}
+        evidence = None
+        if data.card.evidence:
+            window = data.card.evidence
+            previous = by_id.get(data.card.id)
+            if previous and previous.evidence and previous.evidence.model_dump(exclude={"checksum"}) == window.model_dump():
+                evidence = previous.evidence
+            else:
+                asset = direction.project_assets(db, record).get(window.asset_id)
+                if not asset or not (asset.media_type or "").startswith("video/") or not asset.checksum_sha256:
+                    raise HTTPException(404, detail={"code": "sequence_video_not_found"})
+                with get_object_storage(asset.storage_backend).materialize(asset.storage_key) as source:
+                    if sha256_file(source) != asset.checksum_sha256:
+                        raise ValueError("direction_material_changed")
+                    sequence_review.probe_window(source, window.start_ms, window.end_ms)
+                evidence = SceneEvidence(**window.model_dump(), checksum=asset.checksum_sha256)
+        card = SceneCard(**data.card.model_dump(exclude={"evidence"}), evidence=evidence)
+        if by_id.get(card.id) == card:
+            return current
+        by_id[card.id] = card
+        updated = replace_document(db, record, ReplaceStudioDocumentRequest(
+            expected_revision=data.expected_revision, document=current,
+        ), user, scene_cards=SceneCards(items=list(by_id.values())))
+        return record_to_contract(updated)
+    except ValueError as error:
+        code = str(error)
+        if code in {"studio_document_conflict", "direction_material_changed"}:
+            raise HTTPException(409, detail={"code": code}) from error
+        if code != "sequence_invalid_window":
+            code = "sequence_scene_card_invalid"
+        raise HTTPException(422, detail={"code": code}) from error
+    except (OSError, subprocess.SubprocessError) as error:
+        raise HTTPException(422, detail={"code": "sequence_unavailable"}) from error
 
 
 def revision_for(db, document, revision_id):

@@ -1,6 +1,7 @@
 import React from "react";
 import { apiFetch, apiFetchBlob } from "../../api";
 import { saveDownload } from "../shared/ProjectFiles";
+import type { SceneEvidence } from "./VideoSceneCards";
 
 type TextCue = { startMs: number; endMs: number; text: string };
 type Level = { startMs: number; endMs: number; rmsDbfs: number };
@@ -18,37 +19,53 @@ const time = (ms: number) => (ms / 1000).toLocaleString("pt-BR", { minimumFracti
 const milliseconds = (seconds: string) => seconds.trim() ? Math.round(Number(seconds) * 1000) : NaN;
 const contains = (range: { startMs: number; endMs: number }, ms: number) => range.startMs <= ms && ms < range.endMs;
 
-export function VideoSequenceReview({ root, videos }: { root: string; videos: { assetId: string; title: string }[] }) {
-  const [assetId, setAssetId] = React.useState("");
-  const [start, setStart] = React.useState("0");
-  const [end, setEnd] = React.useState("10");
+export function VideoSequenceReview({ root, videos, initialRange }: {
+  root: string; videos: { assetId: string; title: string }[]; initialRange?: SceneEvidence;
+}) {
+  const [assetId, setAssetId] = React.useState(initialRange?.assetId ?? "");
+  const [start, setStart] = React.useState(String((initialRange?.startMs ?? 0) / 1000));
+  const [end, setEnd] = React.useState(String((initialRange?.endMs ?? 10_000) / 1000));
   const [report, setReport] = React.useState<Report>();
   const [error, setError] = React.useState("");
   const [busy, setBusy] = React.useState(false);
+  const summary = React.useRef<HTMLElement>(null);
   const startMs = milliseconds(start);
   const endMs = milliseconds(end);
   const current = report?.assetId === assetId && report.startMs === startMs && report.endMs === endMs;
 
-  async function open(event: React.FormEvent) {
-    event.preventDefault();
+  const load = React.useCallback(async (range: Omit<SceneEvidence, "checksum"> & { checksum?: string }, signal?: AbortSignal) => {
     setBusy(true);
     setError("");
-    const query = new URLSearchParams({ asset_id: assetId, start_ms: String(startMs), end_ms: String(endMs) });
+    const query = new URLSearchParams({ asset_id: range.assetId, start_ms: String(range.startMs), end_ms: String(range.endMs) });
+    if (range.checksum) query.set("expected_checksum", range.checksum);
     try {
-      setReport(await apiFetch<Report>(root + "/sequence-review?" + query));
+      setReport(await apiFetch<Report>(root + "/sequence-review?" + query, { signal }));
     } catch (cause) {
+      if (signal?.aborted) return;
       const code = cause instanceof Error ? cause.message : "";
       setError(code === "sequence_invalid_window"
         ? "Escolha um trecho de até 30 segundos dentro da duração do vídeo."
-        : "Não foi possível abrir a revisão deste vídeo.");
+        : code === "direction_material_changed" ? "O arquivo mudou desde que o trecho foi vinculado à ficha."
+          : "Não foi possível abrir a revisão deste vídeo.");
     } finally {
-      setBusy(false);
+      if (!signal?.aborted) setBusy(false);
     }
-  }
+  }, [root]);
 
-  return <details className="space-y-3 rounded-lg border border-current/20 p-3">
-    <summary className="cursor-pointer font-medium">Revisão de sequência</summary>
-    <form className="flex flex-wrap items-end gap-3" onSubmit={event => void open(event)}>
+  React.useEffect(() => {
+    if (!initialRange) return;
+    const controller = new AbortController();
+    summary.current?.focus();
+    void load(initialRange, controller.signal);
+    return () => controller.abort();
+  }, [initialRange, load]);
+
+  return <details open={initialRange ? true : undefined} className="space-y-3 rounded-lg border border-current/20 p-3">
+    <summary ref={summary} className="cursor-pointer font-medium">Revisão de sequência</summary>
+    <form className="flex flex-wrap items-end gap-3" onSubmit={event => {
+      event.preventDefault();
+      void load({ assetId, startMs, endMs, checksum: initialRange?.assetId === assetId ? initialRange.checksum : undefined });
+    }}>
       <label className="grid gap-1">Vídeo para revisar
         <select value={assetId} disabled={busy} onChange={event => setAssetId(event.target.value)}>
           <option value="">Escolha um vídeo do projeto</option>

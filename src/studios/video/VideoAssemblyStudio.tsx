@@ -249,7 +249,7 @@ function AssemblyWorkspace({ workspaceId, brandRevision, initialBrief }: {
     {available === false && <p role="status">O serviço de montagem está indisponível. Você ainda pode consultar os projetos.</p>}
     <div className="flex flex-wrap items-end gap-3">
       <label className="grid gap-1">Projeto
-        <select value={docId || ""} disabled={busy || rendering} onChange={event => open(documents.find(row => row.documentId === event.target.value))}>
+        <select aria-label="Projeto" value={docId || ""} disabled={busy || rendering} onChange={event => open(documents.find(row => row.documentId === event.target.value))}>
           <option value="">Novo projeto</option>
           {documents.map(row => <option key={row.documentId} value={row.documentId}>{row.title}</option>)}
         </select>
@@ -341,11 +341,15 @@ function AssemblyWorkspace({ workspaceId, brandRevision, initialBrief }: {
         <label className="grid max-w-2xl gap-1">Plano de montagem do Claude (JSON)
           <textarea className="font-mono" value={plan} rows={7} disabled={rendering} onChange={event => setPlan(event.target.value)} />
         </label>
-        <VideoDirectionPanel key={active.documentId} documentId={active.documentId} revision={active.revision}
+        <VideoDirectionPanel key={active.documentId} document={active}
           plan={plan} materials={[...files.filter(file => file.available && file.role === "material"),
             ...materials.map(asset => ({ assetId: asset.id, title: asset.title }))]}
           reviewMaterials={files.filter(file => file.available && file.mediaType?.startsWith("video/"))}
-          disabled={busy || rendering} onPlan={setPlan} onMaterial={refreshMaterials} />
+          disabled={busy || rendering} onPlan={setPlan} onMaterial={refreshMaterials}
+          onDocument={saved => {
+            setActive(current => current?.documentId === saved.documentId && current.revision <= saved.revision ? saved : current);
+            setDocuments(rows => rows.map(row => row.documentId === saved.documentId && row.revision <= saved.revision ? saved : row));
+          }} />
         <button type="button" className="rounded-lg bg-blue-600 px-4 py-2 text-white" disabled={!available || !plan.trim() || busy || rendering} onClick={() => void run(assemble)}>Montar vídeo</button>
         {job && <div role="status">
           {job.status === "cancel_requested" ? "Cancelando montagem…"
